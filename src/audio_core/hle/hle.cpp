@@ -402,11 +402,11 @@ void DspHle::Impl::AudioPipeWriteStructAddresses() {
         0x8000 + offsetof(HLE::SharedMemory, intermediate_mix_samples) / 2,
         0x8000 + offsetof(HLE::SharedMemory, compressor) / 2,
         0x8000 + offsetof(HLE::SharedMemory, dsp_debug) / 2,
-        0x8000 + offsetof(HLE::SharedMemory, unknown10) / 2,
-        0x8000 + offsetof(HLE::SharedMemory, unknown11) / 2,
-        0x8000 + offsetof(HLE::SharedMemory, unknown12) / 2,
-        0x8000 + offsetof(HLE::SharedMemory, unknown13) / 2,
-        0x8000 + offsetof(HLE::SharedMemory, unknown14) / 2,
+        0x8000 + offsetof(HLE::SharedMemory, surround_special_filter) / 2,
+        0x8000 + offsetof(HLE::SharedMemory, surround_speaker_fir) / 2,
+        0x8000 + offsetof(HLE::SharedMemory, surround_headphone_fir) / 2,
+        0x8000 + offsetof(HLE::SharedMemory, surround_speaker_iir) / 2,
+        0x8000 + offsetof(HLE::SharedMemory, surround_headphone_iir) / 2,
     };
 
     // Begin with a u16 denoting the number of structs.
