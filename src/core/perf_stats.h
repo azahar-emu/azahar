@@ -203,6 +203,8 @@ public:
     void SetFrameAdvancing(bool value);
     void AdvanceFrame();
     void WaitOnce();
+    /// Whether the emulation thread is stopped until the next frame advance.
+    bool IsWaitingForFrameAdvance() const;
 
     using WaitCallback = std::function<void(std::chrono::steady_clock::time_point deadline)>;
 
@@ -231,6 +233,8 @@ private:
 
     /// Event to advance the frame when frame advancing is enabled
     Common::Event frame_advance_event;
+
+    std::atomic_bool waiting_for_frame_advance{false};
 };
 
 } // namespace Core

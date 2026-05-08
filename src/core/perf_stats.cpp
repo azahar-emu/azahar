@@ -220,6 +220,7 @@ double PerfStats::GetStableFrameTimeScale() const {
 }
 
 void FrameLimiter::WaitForFrameAdvance() {
+    waiting_for_frame_advance = true;
     if (wait_callback) {
         // Let the callback wait in short steps, checking for the frame advance in between
         constexpr auto check_interval = std::chrono::milliseconds(2);
@@ -229,6 +230,11 @@ void FrameLimiter::WaitForFrameAdvance() {
     }
     frame_advance_event.Wait();
     frame_advance_event.Reset();
+    waiting_for_frame_advance = false;
+}
+
+bool FrameLimiter::IsWaitingForFrameAdvance() const {
+    return waiting_for_frame_advance;
 }
 
 void FrameLimiter::SetWaitCallback(WaitCallback callback) {
