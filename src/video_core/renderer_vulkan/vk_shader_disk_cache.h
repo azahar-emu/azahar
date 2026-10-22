@@ -28,10 +28,15 @@ class ShaderDiskCache {
 public:
     ShaderDiskCache(PipelineCache& _parent, u64 _title_id) : parent(_parent), title_id(_title_id) {}
 
+    struct VertexProgram {
+        Shader* shader{};
+        u64 program_id{};
+    };
+
     void Init(const std::atomic_bool& stop_loading,
               const VideoCore::DiskResourceLoadCallback& callback);
 
-    std::optional<std::pair<u64, Shader* const>> UseProgrammableVertexShader(
+    std::optional<std::pair<u64, VertexProgram>> UseProgrammableVertexShader(
         const Pica::RegsInternal& regs, Pica::ShaderSetup& setup, const VertexLayout& layout);
     std::optional<std::pair<u64, Shader* const>> UseFragmentShader(
         const Pica::RegsInternal& regs, const Pica::Shader::UserConfig& user);
@@ -349,7 +354,7 @@ private:
     u64 title_id;
 
     std::unordered_map<u64, Shader> programmable_vertex_cache;
-    std::unordered_map<u64, Shader*> programmable_vertex_map;
+    std::unordered_map<u64, VertexProgram> programmable_vertex_map;
     std::unordered_set<u64> known_vertex_programs;
 
     std::unordered_map<u64, Shader> fragment_shaders;

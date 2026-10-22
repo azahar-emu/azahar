@@ -174,6 +174,7 @@ private:
 
     std::array<u64, MAX_SHADER_STAGES> shader_hashes;
     std::array<Shader*, MAX_SHADER_STAGES> current_shaders;
+    u64 vertex_program_id{};
 
     Shader trivial_vertex_shader;
 

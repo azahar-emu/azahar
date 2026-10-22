@@ -581,8 +581,9 @@ bool PipelineCache::UseProgrammableVertexShader(const Pica::RegsInternal& regs,
     auto res = curr_disk_cache->UseProgrammableVertexShader(regs, setup, layout);
 
     if (res.has_value()) {
-        current_shaders[ProgramType::VS] = (*res).second;
+        current_shaders[ProgramType::VS] = (*res).second.shader;
         shader_hashes[ProgramType::VS] = (*res).first;
+        vertex_program_id = (*res).second.program_id;
         return true;
     }
 
@@ -592,6 +593,7 @@ bool PipelineCache::UseProgrammableVertexShader(const Pica::RegsInternal& regs,
 void PipelineCache::UseTrivialVertexShader() {
     current_shaders[ProgramType::VS] = &trivial_vertex_shader;
     shader_hashes[ProgramType::VS] = 0;
+    vertex_program_id = 0;
 }
 
 bool PipelineCache::UseFixedGeometryShader(const Pica::RegsInternal& regs) {
