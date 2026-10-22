@@ -141,6 +141,11 @@ public:
         return extended_dynamic_state;
     }
 
+    /// Returns true when the driver loses some dynamic states when a new pipeline is bound
+    bool LosesDynamicStateOnPipelineChange() const {
+        return loses_dynamic_state_on_pipeline_change;
+    }
+
     /// Returns true when VK_EXT_vertex_input_dynamic_state is supported
     bool IsVertexInputDynamicStateSupported() const {
         return vertex_input_dynamic_state;
@@ -353,6 +358,7 @@ protected:
     u32 min_vertex_stride_alignment{1};
     bool timeline_semaphores{};
     bool extended_dynamic_state{};
+    bool loses_dynamic_state_on_pipeline_change{};
     bool dynamic_blend_equation{};
     bool vertex_input_dynamic_state{};
     bool dynamic_color_write_mask{};

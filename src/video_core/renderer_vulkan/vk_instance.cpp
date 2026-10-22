@@ -465,8 +465,7 @@ bool Instance::CreateDevice() {
                       "it is broken on Qualcomm drivers");
     const bool has_portability_subset = add_extension(VK_KHR_PORTABILITY_SUBSET_EXTENSION_NAME);
     const bool has_extended_dynamic_state =
-        add_extension(VK_EXT_EXTENDED_DYNAMIC_STATE_EXTENSION_NAME, is_arm || is_qualcomm,
-                      "it is broken on Qualcomm and ARM drivers");
+        add_extension(VK_EXT_EXTENDED_DYNAMIC_STATE_EXTENSION_NAME);
     const bool has_extended_dynamic_state3 =
         add_extension(VK_EXT_EXTENDED_DYNAMIC_STATE_3_EXTENSION_NAME);
     const u32 nvidia_version = (properties.driverVersion >> 22) << 16 |
@@ -610,6 +609,16 @@ bool Instance::CreateDevice() {
     if (has_extended_dynamic_state) {
         FEAT_SET(vk::PhysicalDeviceExtendedDynamicStateFeaturesEXT, extendedDynamicState,
                  extended_dynamic_state)
+
+        // Arm erratum 3809538. ARM driver versions read as r<major>p<minor>
+        const u32 version = properties.driverVersion;
+        loses_dynamic_state_on_pipeline_change =
+            is_arm && (VK_API_VERSION_MAJOR(version) < 44 ||
+                       (VK_API_VERSION_MAJOR(version) == 44 && VK_API_VERSION_MINOR(version) < 1));
+        if (loses_dynamic_state_on_pipeline_change) {
+            LOG_INFO(Render_Vulkan, "Setting dynamic state again on pipeline changes (ARM driver "
+                                    "older than r44p1)");
+        }
     } else {
         device_chain.unlink<vk::PhysicalDeviceExtendedDynamicStateFeaturesEXT>();
     }

@@ -434,6 +434,18 @@ bool PipelineCache::BindPipeline(PipelineInfo& info, bool wait_built) {
                       current_write_mask = current_info.GetFinalColorWriteMask(instance),
                       write_mask =
                           info.GetFinalColorWriteMask(instance)](vk::CommandBuffer cmdbuf) {
+        if (pipeline_dirty) {
+            if (!pipeline->IsDone()) {
+                pipeline->WaitDone();
+            }
+            cmdbuf.bindPipeline(vk::PipelineBindPoint::eGraphics, pipeline->Handle());
+        }
+
+        // ARM drivers before r44p1 do not apply some dynamic states after a pipeline change
+        // (Arm erratum 3809538), so set those again after binding a new pipeline
+        const bool reset_lost_state =
+            is_dirty || (pipeline_dirty && instance.LosesDynamicStateOnPipelineChange());
+
         if (dynamic.viewport != current_dynamic.viewport || is_dirty) {
             const vk::Viewport vk_viewport = {
                 .x = static_cast<f32>(dynamic.viewport.left),
@@ -465,7 +477,7 @@ bool PipelineCache::BindPipeline(PipelineInfo& info, bool wait_built) {
                                          dynamic.stencil_compare_mask);
         }
 
-        if (dynamic.stencil_write_mask != current_dynamic.stencil_write_mask || is_dirty) {
+        if (dynamic.stencil_write_mask != current_dynamic.stencil_write_mask || reset_lost_state) {
             cmdbuf.setStencilWriteMask(vk::StencilFaceFlagBits::eFrontAndBack,
                                        dynamic.stencil_write_mask);
         }
@@ -484,24 +496,24 @@ bool PipelineCache::BindPipeline(PipelineInfo& info, bool wait_built) {
             const bool needs_flip =
                 rasterization.flip_viewport != current_rasterization.flip_viewport;
             if (rasterization.cull_mode != current_rasterization.cull_mode || needs_flip ||
-                is_dirty) {
+                reset_lost_state) {
                 cmdbuf.setCullModeEXT(
                     PicaToVK::CullMode(rasterization.cull_mode, rasterization.flip_viewport));
                 cmdbuf.setFrontFaceEXT(PicaToVK::FrontFace(rasterization.cull_mode));
             }
 
             if (depth_stencil.depth_compare_op != current_depth_stencil.depth_compare_op ||
-                is_dirty) {
+                reset_lost_state) {
                 cmdbuf.setDepthCompareOpEXT(PicaToVK::CompareFunc(depth_stencil.depth_compare_op));
             }
 
             if (depth_stencil.depth_test_enable != current_depth_stencil.depth_test_enable ||
-                is_dirty) {
+                reset_lost_state) {
                 cmdbuf.setDepthTestEnableEXT(depth_stencil.depth_test_enable);
             }
 
             if (depth_stencil.depth_write_enable != current_depth_stencil.depth_write_enable ||
-                is_dirty) {
+                reset_lost_state) {
                 cmdbuf.setDepthWriteEnableEXT(depth_stencil.depth_write_enable);
             }
 
@@ -510,7 +522,7 @@ bool PipelineCache::BindPipeline(PipelineInfo& info, bool wait_built) {
             }
 
             if (depth_stencil.stencil_test_enable != current_depth_stencil.stencil_test_enable ||
-                is_dirty) {
+                reset_lost_state) {
                 cmdbuf.setStencilTestEnableEXT(depth_stencil.stencil_test_enable);
             }
 
@@ -519,7 +531,7 @@ bool PipelineCache::BindPipeline(PipelineInfo& info, bool wait_built) {
                 depth_stencil.stencil_depth_fail_op !=
                     current_depth_stencil.stencil_depth_fail_op ||
                 depth_stencil.stencil_compare_op != current_depth_stencil.stencil_compare_op ||
-                is_dirty) {
+                reset_lost_state) {
                 cmdbuf.setStencilOpEXT(vk::StencilFaceFlagBits::eFrontAndBack,
                                        PicaToVK::StencilOp(depth_stencil.stencil_fail_op),
                                        PicaToVK::StencilOp(depth_stencil.stencil_pass_op),
@@ -544,13 +556,6 @@ bool PipelineCache::BindPipeline(PipelineInfo& info, bool wait_built) {
         if (instance.IsDynamicColorWriteMaskSupported() &&
             (write_mask != current_write_mask || is_dirty)) {
             cmdbuf.setColorWriteMaskEXT(0, static_cast<vk::ColorComponentFlags>(write_mask));
-        }
-
-        if (pipeline_dirty) {
-            if (!pipeline->IsDone()) {
-                pipeline->WaitDone();
-            }
-            cmdbuf.bindPipeline(vk::PipelineBindPoint::eGraphics, pipeline->Handle());
         }
 
         cmdbuf.bindDescriptorSets(vk::PipelineBindPoint::eGraphics, *pipeline_layout, 0,
