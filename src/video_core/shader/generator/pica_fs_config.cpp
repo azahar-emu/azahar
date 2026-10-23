@@ -56,6 +56,17 @@ void FramebufferConfig::ApplyProfile(const Profile& profile) {
     }
 }
 
+/// A stage that replaces with the previous output, which is skipped when its multipliers are 1
+static bool IsPassThroughTevStage(const Pica::TexturingRegs::TevStageConfig& stage) {
+    using TevStageConfig = Pica::TexturingRegs::TevStageConfig;
+    return stage.color_op == TevStageConfig::Operation::Replace &&
+           stage.alpha_op == TevStageConfig::Operation::Replace &&
+           stage.color_source1 == TevStageConfig::Source::Previous &&
+           stage.alpha_source1 == TevStageConfig::Source::Previous &&
+           stage.color_modifier1 == TevStageConfig::ColorModifier::SourceColor &&
+           stage.alpha_modifier1 == TevStageConfig::AlphaModifier::SourceAlpha;
+}
+
 TextureConfig::TextureConfig(const Pica::TexturingRegs& regs) {
     texture0_type.Assign(regs.texture0.type);
     texture2_use_coord1.Assign(regs.main_config.texture2_use_coord1 != 0);
@@ -85,6 +96,12 @@ TextureConfig::TextureConfig(const Pica::TexturingRegs& regs) {
             tev_stages[i].sources_raw &= 0xFFF;
             tev_stages[i].modifiers_raw &= 0xFFF;
             tev_stages[i].ops_raw &= 0xF;
+        }
+
+        // The multipliers are uniforms. The config only keeps them where they decide whether
+        // the stage passes the previous output through unchanged.
+        if (!IsPassThroughTevStage(tev_stage)) {
+            tev_stages[i].scales_raw = 0;
         }
     }
 }
@@ -136,8 +153,6 @@ LightConfig::LightConfig(const Pica::LightingRegs& regs) {
         lights[light_index].two_sided_diffuse.Assign(light.config.two_sided_diffuse != 0);
         lights[light_index].geometric_factor_0.Assign(light.config.geometric_factor_0 != 0);
         lights[light_index].geometric_factor_1.Assign(light.config.geometric_factor_1 != 0);
-        lights[light_index].dist_atten_enable.Assign(!regs.IsDistAttenDisabled(num));
-        lights[light_index].spot_atten_enable.Assign(!regs.IsSpotAttenDisabled(num));
         lights[light_index].shadow_enable.Assign(!regs.IsShadowDisabled(num));
     }
 
@@ -145,48 +160,41 @@ LightConfig::LightConfig(const Pica::LightingRegs& regs) {
     if (lut_d0.enable) {
         lut_d0.abs_input.Assign(regs.abs_lut_input.disable_d0 == 0);
         lut_d0.type.Assign(regs.lut_input.d0.Value());
-        lut_d0.SetScale(regs.lut_scale.GetScale(regs.lut_scale.d0));
     }
 
     lut_d1.enable.Assign(regs.config1.disable_lut_d1 == 0);
     if (lut_d1.enable) {
         lut_d1.abs_input.Assign(regs.abs_lut_input.disable_d1 == 0);
         lut_d1.type.Assign(regs.lut_input.d1.Value());
-        lut_d1.SetScale(regs.lut_scale.GetScale(regs.lut_scale.d1));
     }
 
     // This is a dummy field due to lack of the corresponding register
     lut_sp.enable.Assign(1);
     lut_sp.abs_input.Assign(regs.abs_lut_input.disable_sp == 0);
     lut_sp.type.Assign(regs.lut_input.sp.Value());
-    lut_sp.SetScale(regs.lut_scale.GetScale(regs.lut_scale.sp));
 
     lut_fr.enable.Assign(regs.config1.disable_lut_fr == 0);
     if (lut_fr.enable) {
         lut_fr.abs_input.Assign(regs.abs_lut_input.disable_fr == 0);
         lut_fr.type.Assign(regs.lut_input.fr.Value());
-        lut_fr.SetScale(regs.lut_scale.GetScale(regs.lut_scale.fr));
     }
 
     lut_rr.enable.Assign(regs.config1.disable_lut_rr == 0);
     if (lut_rr.enable) {
         lut_rr.abs_input.Assign(regs.abs_lut_input.disable_rr == 0);
         lut_rr.type.Assign(regs.lut_input.rr.Value());
-        lut_rr.SetScale(regs.lut_scale.GetScale(regs.lut_scale.rr));
     }
 
     lut_rg.enable.Assign(regs.config1.disable_lut_rg == 0);
     if (lut_rg.enable) {
         lut_rg.abs_input.Assign(regs.abs_lut_input.disable_rg == 0);
         lut_rg.type.Assign(regs.lut_input.rg.Value());
-        lut_rg.SetScale(regs.lut_scale.GetScale(regs.lut_scale.rg));
     }
 
     lut_rb.enable.Assign(regs.config1.disable_lut_rb == 0);
     if (lut_rb.enable) {
         lut_rb.abs_input.Assign(regs.abs_lut_input.disable_rb == 0);
         lut_rb.type.Assign(regs.lut_input.rb.Value());
-        lut_rb.SetScale(regs.lut_scale.GetScale(regs.lut_scale.rb));
     }
 }
 
