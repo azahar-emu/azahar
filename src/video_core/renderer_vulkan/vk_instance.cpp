@@ -398,6 +398,8 @@ bool Instance::CreateDevice() {
     const vk::StructureChain feature_chain = physical_device.getFeatures2<
         vk::PhysicalDeviceFeatures2, vk::PhysicalDevicePortabilitySubsetFeaturesKHR,
         vk::PhysicalDeviceExtendedDynamicStateFeaturesEXT,
+        vk::PhysicalDeviceExtendedDynamicState3FeaturesEXT,
+        vk::PhysicalDeviceVertexInputDynamicStateFeaturesEXT,
         vk::PhysicalDeviceTimelineSemaphoreFeaturesKHR,
         vk::PhysicalDeviceCustomBorderColorFeaturesEXT, vk::PhysicalDeviceIndexTypeUint8FeaturesEXT,
         vk::PhysicalDeviceRobustness2FeaturesEXT,
@@ -446,7 +448,9 @@ bool Instance::CreateDevice() {
     const bool is_moltenvk = driver_id == vk::DriverIdKHR::eMoltenvk;
     const bool is_arm = driver_id == vk::DriverIdKHR::eArmProprietary;
     const bool is_qualcomm = driver_id == vk::DriverIdKHR::eQualcommProprietary;
+    const bool is_samsung = driver_id == vk::DriverIdKHR::eSamsungProprietary;
     const bool is_turnip = driver_id == vk::DriverIdKHR::eMesaTurnip;
+    const bool is_intel_windows = driver_id == vk::DriverIdKHR::eIntelProprietaryWindows;
 
     add_extension(VK_KHR_SWAPCHAIN_EXTENSION_NAME);
     image_format_list = add_extension(VK_KHR_IMAGE_FORMAT_LIST_EXTENSION_NAME);
@@ -463,6 +467,17 @@ bool Instance::CreateDevice() {
     const bool has_extended_dynamic_state =
         add_extension(VK_EXT_EXTENDED_DYNAMIC_STATE_EXTENSION_NAME, is_arm || is_qualcomm,
                       "it is broken on Qualcomm and ARM drivers");
+    const bool has_extended_dynamic_state3 =
+        add_extension(VK_EXT_EXTENDED_DYNAMIC_STATE_3_EXTENSION_NAME);
+    const u32 nvidia_version = (properties.driverVersion >> 22) << 16 |
+                               ((properties.driverVersion >> 14) & 0xff) << 8 |
+                               ((properties.driverVersion >> 6) & 0xff);
+    const bool is_nvidia_before_580_119_02 =
+        is_nvidia && nvidia_version < (580 << 16 | 119 << 8 | 2);
+    const bool has_vertex_input_dynamic_state =
+        add_extension(VK_EXT_VERTEX_INPUT_DYNAMIC_STATE_EXTENSION_NAME,
+                      is_intel_windows || is_nvidia_before_580_119_02,
+                      "it is broken on Intel Windows and Nvidia drivers older than 580.119.02");
     const bool has_custom_border_color =
         add_extension(VK_EXT_CUSTOM_BORDER_COLOR_EXTENSION_NAME, is_qualcomm,
                       "it is broken on most Qualcomm driver versions");
@@ -534,6 +549,8 @@ bool Instance::CreateDevice() {
         vk::PhysicalDevicePortabilitySubsetFeaturesKHR{},
         vk::PhysicalDeviceTimelineSemaphoreFeaturesKHR{},
         vk::PhysicalDeviceExtendedDynamicStateFeaturesEXT{},
+        vk::PhysicalDeviceExtendedDynamicState3FeaturesEXT{},
+        vk::PhysicalDeviceVertexInputDynamicStateFeaturesEXT{},
         vk::PhysicalDeviceCustomBorderColorFeaturesEXT{},
         vk::PhysicalDeviceIndexTypeUint8FeaturesEXT{},
         vk::PhysicalDeviceRobustness2FeaturesEXT{},
@@ -595,6 +612,29 @@ bool Instance::CreateDevice() {
                  extended_dynamic_state)
     } else {
         device_chain.unlink<vk::PhysicalDeviceExtendedDynamicStateFeaturesEXT>();
+    }
+
+    if (has_extended_dynamic_state3) {
+        FEAT_SET(vk::PhysicalDeviceExtendedDynamicState3FeaturesEXT,
+                 extendedDynamicState3ColorBlendEquation, dynamic_blend_equation)
+        FEAT_SET(vk::PhysicalDeviceExtendedDynamicState3FeaturesEXT,
+                 extendedDynamicState3ColorWriteMask, dynamic_color_write_mask)
+        if (is_samsung && dynamic_blend_equation) {
+            LOG_WARNING(Render_Vulkan, "Dynamic color blend equation has been blacklisted because "
+                                       "it is broken on Samsung drivers");
+            dynamic_blend_equation = false;
+            device_chain.get<vk::PhysicalDeviceExtendedDynamicState3FeaturesEXT>()
+                .extendedDynamicState3ColorBlendEquation = false;
+        }
+    } else {
+        device_chain.unlink<vk::PhysicalDeviceExtendedDynamicState3FeaturesEXT>();
+    }
+
+    if (has_vertex_input_dynamic_state) {
+        FEAT_SET(vk::PhysicalDeviceVertexInputDynamicStateFeaturesEXT, vertexInputDynamicState,
+                 vertex_input_dynamic_state)
+    } else {
+        device_chain.unlink<vk::PhysicalDeviceVertexInputDynamicStateFeaturesEXT>();
     }
 
     if (has_custom_border_color) {

@@ -426,7 +426,14 @@ bool PipelineCache::BindPipeline(PipelineInfo& info, bool wait_built) {
                       current_rasterization = current_info.state.rasterization,
                       current_depth_stencil = current_info.state.depth_stencil,
                       rasterization = info.state.rasterization,
-                      depth_stencil = info.state.depth_stencil](vk::CommandBuffer cmdbuf) {
+                      depth_stencil = info.state.depth_stencil,
+                      current_vertex_layout = current_info.state.vertex_layout,
+                      vertex_layout = info.state.vertex_layout,
+                      current_blending = current_info.state.blending,
+                      blending = info.state.blending,
+                      current_write_mask = current_info.GetFinalColorWriteMask(instance),
+                      write_mask =
+                          info.GetFinalColorWriteMask(instance)](vk::CommandBuffer cmdbuf) {
         if (dynamic.viewport != current_dynamic.viewport || is_dirty) {
             const vk::Viewport vk_viewport = {
                 .x = static_cast<f32>(dynamic.viewport.left),
@@ -519,6 +526,24 @@ bool PipelineCache::BindPipeline(PipelineInfo& info, bool wait_built) {
                                        PicaToVK::StencilOp(depth_stencil.stencil_depth_fail_op),
                                        PicaToVK::CompareFunc(depth_stencil.stencil_compare_op));
             }
+        }
+
+        if (instance.IsVertexInputDynamicStateSupported() &&
+            (std::memcmp(&vertex_layout, &current_vertex_layout, sizeof(VertexLayout)) != 0 ||
+             is_dirty)) {
+            const VertexInputState vertex_input = MakeVertexInputState(instance, vertex_layout);
+            cmdbuf.setVertexInputEXT(vertex_input.binding_count, vertex_input.bindings.data(),
+                                     vertex_input.attribute_count, vertex_input.attributes.data());
+        }
+
+        if (instance.IsDynamicBlendEquationSupported() &&
+            (blending.value != current_blending.value || is_dirty)) {
+            cmdbuf.setColorBlendEquationEXT(0, MakeBlendEquation(blending));
+        }
+
+        if (instance.IsDynamicColorWriteMaskSupported() &&
+            (write_mask != current_write_mask || is_dirty)) {
+            cmdbuf.setColorWriteMaskEXT(0, static_cast<vk::ColorComponentFlags>(write_mask));
         }
 
         if (pipeline_dirty) {

@@ -144,6 +144,8 @@ struct BlendingState {
 };
 static_assert(std::is_trivial_v<BlendingState>);
 
+[[nodiscard]] vk::ColorBlendEquationEXT MakeBlendEquation(const BlendingState& blending);
+
 union VertexBinding {
     u16 value;
     BitField<0, 4, u16> binding;
@@ -213,6 +215,16 @@ struct VertexLayout {
     }
 };
 static_assert(std::is_trivial_v<VertexLayout>);
+
+struct VertexInputState {
+    std::array<vk::VertexInputBindingDescription2EXT, MAX_VERTEX_BINDINGS> bindings{};
+    std::array<vk::VertexInputAttributeDescription2EXT, MAX_VERTEX_ATTRIBUTES> attributes{};
+    u32 binding_count{};
+    u32 attribute_count{};
+};
+
+[[nodiscard]] VertexInputState MakeVertexInputState(const Instance& instance,
+                                                    const VertexLayout& layout);
 
 struct AttachmentInfo {
     VideoCore::PixelFormat color;
