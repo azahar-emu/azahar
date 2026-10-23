@@ -65,6 +65,8 @@ static_assert(std::has_unique_object_representations_v<BlendConfig>);
 struct FramebufferConfig {
     explicit FramebufferConfig(const Pica::RegsInternal& regs);
 
+    void Normalize();
+
     union {
         u32 raw{};
         BitField<0, 3, Pica::FramebufferRegs::CompareFunc> alpha_test_func;
@@ -159,6 +161,8 @@ static_assert(std::has_unique_object_representations_v<TextureBorder>);
 
 struct TextureConfig {
     explicit TextureConfig(const Pica::TexturingRegs& regs);
+
+    void Normalize();
 
     union {
         u32 raw{};
@@ -266,7 +270,10 @@ struct LutConfig {
 static_assert(std::has_unique_object_representations_v<LutConfig>);
 
 struct LightConfig {
+    LightConfig() = default;
     explicit LightConfig(const Pica::LightingRegs& regs);
+
+    void Normalize();
 
     union {
         u32 raw{};
@@ -322,6 +329,7 @@ struct LightConfig {
 static_assert(std::has_unique_object_representations_v<LightConfig>);
 
 struct ProcTexConfig {
+    ProcTexConfig() = default;
     explicit ProcTexConfig(const Pica::TexturingRegs& regs);
 
     union {
@@ -382,6 +390,8 @@ static_assert(std::has_unique_object_representations_v<UserConfig>);
 
 struct FSConfig {
     explicit FSConfig(const Pica::RegsInternal& regs);
+
+    void Normalize();
 
     [[nodiscard]] bool TevStageUpdatesCombinerBufferColor(u32 stage_index) const {
         return (stage_index < 4) && (texture.combiner_buffer_input & (1 << stage_index));

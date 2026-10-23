@@ -417,6 +417,10 @@ void RasterizerVulkan::SetupFixedAttribs() {
     binding.fixed.Assign(1);
     binding.byte_count.Assign(offset);
 
+    // Clear the bindings left by previous draws, as they are hashed into the pipeline key
+    std::fill(layout.bindings.begin() + layout.binding_count, layout.bindings.end(),
+              VertexBinding{});
+
     stream_buffer.Commit(offset);
 }
 
