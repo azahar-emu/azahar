@@ -404,7 +404,11 @@ bool RasterizerCache<T>::AccelerateDisplayTransfer(const Pica::DisplayTransferCo
         .src_rect = src_rect,
         .dst_rect = dst_rect,
     };
-    runtime.BlitTextures(src_surface, dst_surface, texture_blit);
+    if (!runtime.BlitTextures(src_surface, dst_surface, texture_blit)) {
+        // The GPU blit was skipped (e.g. null backing image); fall back to the
+        // software blitter instead of marking unwritten data as valid.
+        return false;
+    }
     MarkDebugUsage(src_surface, SurfaceUsageBits::TransferSource);
     MarkDebugUsage(dst_surface, SurfaceUsageBits::TransferDest);
     RecordDebugOp(SurfaceOp::Blit, dst_params.addr, dst_params.end, &dst_surface, &src_surface);
@@ -1410,7 +1414,11 @@ void RasterizerCache<T>::DownloadSurface(Surface& surface, SurfaceInterval inter
         .texture_rect = surface.GetSubRect(flush_info),
         .texture_level = surface.LevelOf(flush_start),
     };
-    surface.Download(download, staging);
+    if (!surface.Download(download, staging)) {
+        // The backing image is gone; staging was never written so there is nothing
+        // to encode back to guest memory.
+        return;
+    }
     RecordDebugTransfer(SurfaceOp::Download, surface, flush_start, flush_end, download_size);
 
     MemoryRef dest_ptr = memory.GetPhysicalRef(flush_start);
