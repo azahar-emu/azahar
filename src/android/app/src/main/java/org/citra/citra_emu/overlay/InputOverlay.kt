@@ -491,13 +491,6 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
         }
     }
 
-    fun resetButtonPlacement() {
-        InputOverlaySetting.entries.forEach {
-            CitraSettings.activeSettings.setByCurrentState(it, it.defaultValue)
-        }
-        refreshControls()
-    }
-
     override fun isInEditMode(): Boolean = isInEditMode
 
     /**
