@@ -1376,9 +1376,9 @@ class EmulationFragment :
     }
 
     /**
-     * Scales a control
+     * Scales a control relative to it default value
      * Pass null to scale ALL controls, which will actually
-     * be a permanent resize with no scale value persisted
+     * be a *permanent resize* rather than a separately maintained scale factor
      */
     private fun showAdjustScaleDialog(setting: InputOverlaySetting?) {
         val sliderBinding = DialogSliderBinding.inflate(layoutInflater)
@@ -1513,7 +1513,7 @@ class EmulationFragment :
     }
 
     /** Pass null to set all controls scale
-     * Scale is from 50 to 200
+     * Scale is from 50 to 300
      * */
     private fun setControlScale(scale: Int, setting: InputOverlaySetting?) {
         val factor = scale.coerceIn(50, 300) / 100f
