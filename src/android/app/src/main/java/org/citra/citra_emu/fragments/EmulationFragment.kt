@@ -1600,11 +1600,18 @@ class EmulationFragment :
     private fun resetInputOverlay() {
         val settingsToClear = InputOverlaySetting.entries + otherOverlaySettings
         settingsToClear.forEach {
-            CitraSettings.activeSettings.clearGlobal(it)
+            if (perAppOverlay) {
+                setOverrideToDefault(it)
+            } else {
+                CitraSettings.activeSettings.clearGlobal(it)
+            }
         }
-
         saveOnDrawerClose = true
-        binding.surfaceInputOverlay.resetButtonPlacement()
+        binding.surfaceInputOverlay.refreshControls()
+    }
+
+    private fun <T> setOverrideToDefault(setting: AbstractSetting<T>) {
+        CitraSettings.activeSettings.setOverride(setting, setting.defaultValue)
     }
 
     /** Ensures all overlay settings are in the per-app settings */
