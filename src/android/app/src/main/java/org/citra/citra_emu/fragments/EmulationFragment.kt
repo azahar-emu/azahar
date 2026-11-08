@@ -1572,21 +1572,6 @@ class EmulationFragment :
         binding.surfaceInputOverlay.refreshControls()
     }
 
-    private fun resetOpacity(setting: InputOverlaySetting, refresh: Boolean = true) {
-        val currentValue = CitraSettings.activeSettings.get(setting) ?: setting.defaultValue
-        CitraSettings.activeSettings.setByCurrentState(
-            setting,
-            currentValue.copy(opacity = setting.defaultValue.opacity)
-        )
-        saveOnDrawerClose = true
-        if (refresh) binding.surfaceInputOverlay.refreshControls()
-    }
-
-    private fun resetAllOpacity() {
-        InputOverlaySetting.entries.forEach { resetOpacity(it, false) }
-        binding.surfaceInputOverlay.refreshControls()
-    }
-
     private fun showResetOverlayDialog() {
         MaterialAlertDialogBuilder(requireContext())
             .setTitle(getString(R.string.emulation_touch_overlay_reset))
