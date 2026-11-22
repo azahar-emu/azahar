@@ -72,7 +72,8 @@ public:
         const u32 height = surfaces_rect.GetHeight() / res_scale;
 
         // Determine the draw rectangle (render area + scissor)
-        Common::Rectangle viewport_rect = regs.GetViewportRect();
+        Common::Rectangle viewport_rect =
+            regs.GetViewportRect(surfaces_rect.GetWidth() / res_scale, height);
         if (flip_rect) {
             viewport_rect = viewport_rect.VerticalMirror(height);
         }
