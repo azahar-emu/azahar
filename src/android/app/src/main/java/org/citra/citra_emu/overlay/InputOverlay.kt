@@ -23,7 +23,6 @@ import android.view.SurfaceView
 import android.view.View
 import android.view.View.OnTouchListener
 import androidx.core.content.ContextCompat
-import androidx.core.view.ViewCompat
 import androidx.preference.PreferenceManager
 import java.lang.NullPointerException
 import kotlin.math.min
@@ -145,14 +144,6 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
 
             var xPosition = event.getX(pointerIndex).toInt()
             var yPosition = event.getY(pointerIndex).toInt()
-
-            if (CitraSettings.activeSettings.get(BooleanSetting.EXPAND_TO_CUTOUT_AREA)) {
-                val cutout = ViewCompat.getRootWindowInsets(this)?.displayCutout
-                val marginsX = (cutout?.safeInsetLeft?.plus(cutout.safeInsetRight)) ?: 0
-                val marginsY = (cutout?.safeInsetTop?.plus(cutout.safeInsetBottom)) ?: 0
-                xPosition += marginsX
-                yPosition += marginsY
-            }
 
             var hasActiveButtons = false
             for (button in overlayButtons) {
@@ -729,12 +720,17 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
             displayWidth = displayMetrics.widthPixels.toFloat()
             displayHeight = displayMetrics.heightPixels.toFloat()
         }
-        val cutout: DisplayCutout? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            context.display.cutout
-        } else {
-            @Suppress("DEPRECATION")
-            (context as Activity).windowManager.defaultDisplay.cutout
-        }
+        // When the display is expanded into the cutout area the overlay spans the whole
+        // window, so the cutout must not be subtracted from the usable area.
+        val cutout: DisplayCutout? =
+            if (CitraSettings.activeSettings.get(BooleanSetting.EXPAND_TO_CUTOUT_AREA)) {
+                null
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                context.display.cutout
+            } else {
+                @Suppress("DEPRECATION")
+                (context as Activity).windowManager.defaultDisplay.cutout
+            }
         val marginsX = (cutout?.safeInsetLeft?.plus(cutout.safeInsetRight)) ?: 0
         val marginsY = (cutout?.safeInsetTop?.plus(cutout.safeInsetBottom)) ?: 0
         var maxX = displayWidth - marginsX
@@ -909,12 +905,17 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
             displayWidth = displayMetrics.widthPixels.toFloat()
             displayHeight = displayMetrics.heightPixels.toFloat()
         }
-        val cutout: DisplayCutout? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            context.display.cutout
-        } else {
-            @Suppress("DEPRECATION")
-            (context as Activity).windowManager.defaultDisplay.cutout
-        }
+        // When the display is expanded into the cutout area the overlay spans the whole
+        // window, so the cutout must not be subtracted from the usable area.
+        val cutout: DisplayCutout? =
+            if (CitraSettings.activeSettings.get(BooleanSetting.EXPAND_TO_CUTOUT_AREA)) {
+                null
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                context.display.cutout
+            } else {
+                @Suppress("DEPRECATION")
+                (context as Activity).windowManager.defaultDisplay.cutout
+            }
         val marginsX = (cutout?.safeInsetLeft?.plus(cutout.safeInsetRight)) ?: 0
         val marginsY = (cutout?.safeInsetTop?.plus(cutout.safeInsetBottom)) ?: 0
         var maxX = displayWidth - marginsX
