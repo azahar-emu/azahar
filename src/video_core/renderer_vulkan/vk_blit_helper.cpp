@@ -130,14 +130,22 @@ constexpr vk::PipelineRasterizationStateCreateInfo PIPELINE_RASTERIZATION_STATE_
     .depthBiasSlopeFactor = 0.0f,
     .lineWidth = 1.0f,
 };
-constexpr vk::PipelineMultisampleStateCreateInfo PIPELINE_MULTISAMPLE_STATE_CREATE_INFO{
-    .rasterizationSamples = vk::SampleCountFlagBits::e1,
-    .sampleShadingEnable = VK_FALSE,
-    .minSampleShading = 0.0f,
+template <u8 sample_count>
+inline constexpr vk::PipelineMultisampleStateCreateInfo PIPELINE_MULTISAMPLE_STATE_CREATE_INFO{
+    .rasterizationSamples = static_cast<vk::SampleCountFlagBits>(sample_count),
+    .sampleShadingEnable = sample_count > 1 ? vk::True : vk::False,
+    .minSampleShading = sample_count > 1 ? 1.0f : 0.0f,
     .pSampleMask = nullptr,
     .alphaToCoverageEnable = VK_FALSE,
     .alphaToOneEnable = VK_FALSE,
 };
+
+const std::array<vk::PipelineMultisampleStateCreateInfo, 5> PIPELINE_MULTISAMPLE_STATE_CREATE_INFOS{
+    PIPELINE_MULTISAMPLE_STATE_CREATE_INFO<1>,  PIPELINE_MULTISAMPLE_STATE_CREATE_INFO<2>,
+    PIPELINE_MULTISAMPLE_STATE_CREATE_INFO<4>,  PIPELINE_MULTISAMPLE_STATE_CREATE_INFO<8>,
+    PIPELINE_MULTISAMPLE_STATE_CREATE_INFO<16>,
+};
+
 constexpr std::array DYNAMIC_STATES{
     vk::DynamicState::eViewport,
     vk::DynamicState::eScissor,
@@ -960,15 +968,11 @@ vk::Pipeline BlitHelper::MakeDepthStencilBlitPipeline(vk::SampleCountFlagBits sa
                                                            VideoCore::PixelFormat::D24S8, false,
                                                            static_cast<u8>(sample_count));
 
-    const u32 samples_index = static_cast<u32>(std::bit_width(static_cast<u32>(sample_count)) - 1);
+    const u32 sample_index = static_cast<u32>(std::bit_width(static_cast<u32>(sample_count)) - 1);
 
-    if (depth_blit_pipeline[samples_index]) {
-        return depth_blit_pipeline[samples_index];
+    if (depth_blit_pipeline[sample_index]) {
+        return depth_blit_pipeline[sample_index];
     }
-
-    vk::PipelineMultisampleStateCreateInfo multisample_state =
-        PIPELINE_MULTISAMPLE_STATE_CREATE_INFO;
-    multisample_state.rasterizationSamples = sample_count;
 
     const vk::GraphicsPipelineCreateInfo depth_stencil_info = {
         .stageCount = static_cast<u32>(stages.size()),
@@ -978,7 +982,7 @@ vk::Pipeline BlitHelper::MakeDepthStencilBlitPipeline(vk::SampleCountFlagBits sa
         .pTessellationState = nullptr,
         .pViewportState = &PIPELINE_VIEWPORT_STATE_CREATE_INFO,
         .pRasterizationState = &PIPELINE_RASTERIZATION_STATE_CREATE_INFO,
-        .pMultisampleState = &multisample_state,
+        .pMultisampleState = &PIPELINE_MULTISAMPLE_STATE_CREATE_INFOS.at(sample_index),
         .pDepthStencilState = &PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO,
         .pColorBlendState = &PIPELINE_COLOR_BLEND_STATE_CREATE_INFO,
         .pDynamicState = &PIPELINE_DYNAMIC_STATE_CREATE_INFO,
@@ -992,7 +996,7 @@ vk::Pipeline BlitHelper::MakeDepthStencilBlitPipeline(vk::SampleCountFlagBits sa
             SetObjectName(device, result.value, "BlitHelper: depth_blit_pipeline samples:{}",
                           static_cast<u32>(sample_count));
         }
-        depth_blit_pipeline[samples_index] = result.value;
+        depth_blit_pipeline[sample_index] = result.value;
         return result.value;
     } else {
         LOG_CRITICAL(Render_Vulkan, "Depth stencil blit pipeline creation failed!");
@@ -1216,11 +1220,7 @@ vk::Pipeline BlitHelper::MakeFilterPipeline(vk::ShaderModule fragment_shader,
 
     const std::array stages = MakeStages(full_screen_vert, fragment_shader);
 
-    vk::PipelineMultisampleStateCreateInfo multisample_state =
-        PIPELINE_MULTISAMPLE_STATE_CREATE_INFO;
-    if (sample_count > 1) {
-        multisample_state.rasterizationSamples = static_cast<vk::SampleCountFlagBits>(sample_count);
-    }
+    const u32 sample_index = static_cast<u32>(std::bit_width(static_cast<u32>(sample_count)) - 1);
 
     const vk::GraphicsPipelineCreateInfo pipeline_info = {
         .stageCount = static_cast<u32>(stages.size()),
@@ -1230,7 +1230,7 @@ vk::Pipeline BlitHelper::MakeFilterPipeline(vk::ShaderModule fragment_shader,
         .pTessellationState = nullptr,
         .pViewportState = &PIPELINE_VIEWPORT_STATE_CREATE_INFO,
         .pRasterizationState = &PIPELINE_RASTERIZATION_STATE_CREATE_INFO,
-        .pMultisampleState = &multisample_state,
+        .pMultisampleState = &PIPELINE_MULTISAMPLE_STATE_CREATE_INFOS.at(sample_index),
         .pDepthStencilState = nullptr,
         .pColorBlendState = &PIPELINE_COLOR_BLEND_STATE_CREATE_INFO,
         .pDynamicState = &PIPELINE_DYNAMIC_STATE_CREATE_INFO,
