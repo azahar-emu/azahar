@@ -1800,12 +1800,16 @@ class EmulationFragment :
     private fun setInsets() {
         if (!activeSettings.get(BooleanSetting.EXPAND_TO_CUTOUT_AREA)) {
             ViewCompat.setOnApplyWindowInsetsListener(binding.surfaceEmulation, applyCutoutInsets)
+
+            ViewCompat.setOnApplyWindowInsetsListener(
+                binding.surfaceInputOverlay,
+                applyCutoutInsets
+            )
+            ViewCompat.setOnApplyWindowInsetsListener(
+                binding.performanceOverlayShowText,
+                applyCutoutInsets
+            )
         }
-        ViewCompat.setOnApplyWindowInsetsListener(binding.surfaceInputOverlay, applyCutoutInsets)
-        ViewCompat.setOnApplyWindowInsetsListener(
-            binding.performanceOverlayShowText,
-            applyCutoutInsets
-        )
         ViewCompat.setOnApplyWindowInsetsListener(binding.inGameMenu, applyCutoutInsets)
     }
 
