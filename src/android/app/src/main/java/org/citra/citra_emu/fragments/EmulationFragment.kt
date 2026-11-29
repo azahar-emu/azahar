@@ -1392,7 +1392,7 @@ class EmulationFragment :
 
         sliderBinding.apply {
             val sliderMin = 50
-            val sliderMax = 200
+            val sliderMax = 300
             slider.valueFrom = sliderMin.toFloat()
             slider.valueTo = sliderMax.toFloat()
             slider.value = currentSliderValue
@@ -1436,7 +1436,6 @@ class EmulationFragment :
 
         MaterialAlertDialogBuilder(requireContext())
             .setTitle(R.string.emulation_control_scale)
-            .setView(sliderBinding.root)
             .setView(sliderBinding.root)
             .setNegativeButton(android.R.string.cancel) { _: DialogInterface?, _: Int ->
                 setControlScale(previousProgress, setting)
@@ -1586,6 +1585,7 @@ class EmulationFragment :
         val settingsToClear = InputOverlaySetting.entries + otherOverlaySettings
         settingsToClear.forEach {
             if (perAppOverlay) {
+                // manually set to default for this specific app
                 setOverrideToDefault(it)
             } else {
                 CitraSettings.activeSettings.clearGlobal(it)

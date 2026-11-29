@@ -14,8 +14,6 @@ import android.graphics.Rect
 import android.graphics.drawable.VectorDrawable
 import android.os.Build
 import android.util.AttributeSet
-import android.util.DisplayMetrics
-import android.view.DisplayCutout
 import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.SurfaceView
@@ -516,7 +514,8 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
     }
 
     /** Returns the size in pixels for this device, given the scaled size out of 1000 */
-    private fun sizeInPixels(size: Int): Int = (size / 1000f * min(width, height)).toInt()
+    private fun sizeInPixels(size: Int): Int =
+        (size / 1000f * min(width, height)).toInt().coerceAtLeast(2)
 
     private val isPortrait get() = resources.configuration.orientation ==
         Configuration.ORIENTATION_PORTRAIT
