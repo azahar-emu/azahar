@@ -150,10 +150,17 @@ ShaderDiskCache::UseProgrammableVertexShader(const Pica::RegsInternal& regs,
 std::optional<std::pair<u64, Shader* const>> ShaderDiskCache::UseFragmentShader(
     const Pica::RegsInternal& regs, const Pica::Shader::UserConfig& user) {
 
-    const FSConfig fs_config{regs};
+    FSConfig fs_config{regs, false};
+    const auto [it_regs, new_regs] = reg_hash_to_fs.try_emplace(fs_config.Hash());
+    if (!new_regs) {
+        return it_regs->second;
+    }
+
+    fs_config.Normalize();
     const auto fs_config_hash = fs_config.Hash();
     const auto [it, new_shader] = fragment_shaders.try_emplace(fs_config_hash, parent.instance);
     auto& shader = it->second;
+    it_regs->second = {fs_config_hash, &shader};
 
     if (new_shader) {
         LOG_NEW_OBJECT(Render_Vulkan, "New FS config {:016X}", fs_config_hash);
@@ -897,6 +904,7 @@ bool ShaderDiskCache::InitFSCache(const std::atomic_bool& stop_loading,
 
     auto cleanup_on_error = [&]() {
         fragment_shaders.clear();
+        reg_hash_to_fs.clear();
         if (regenerate_file) {
             regenerate_file->SwitchMode(CacheFile::CacheOpMode::DELETE);
         }

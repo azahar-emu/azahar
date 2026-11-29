@@ -389,7 +389,7 @@ union UserConfig {
 static_assert(std::has_unique_object_representations_v<UserConfig>);
 
 struct FSConfig {
-    explicit FSConfig(const Pica::RegsInternal& regs);
+    explicit FSConfig(const Pica::RegsInternal& regs, bool normalize = true);
 
     void Normalize();
 

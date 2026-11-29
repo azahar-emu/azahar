@@ -358,6 +358,8 @@ private:
     std::unordered_set<u64> known_vertex_programs;
 
     std::unordered_map<u64, Shader> fragment_shaders;
+    // Fragment shader of each register state, to prevent normalizing on every draw
+    std::unordered_map<u64, std::pair<u64, Shader*>> reg_hash_to_fs;
 
     std::unordered_map<size_t, Shader> fixed_geometry_shaders;
     std::unordered_set<u64> known_geometry_shaders;

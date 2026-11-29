@@ -532,9 +532,11 @@ ProcTexConfig::ProcTexConfig(const Pica::TexturingRegs& regs) {
     lut_filter.Assign(regs.proctex_lut.filter);
 }
 
-FSConfig::FSConfig(const Pica::RegsInternal& regs)
+FSConfig::FSConfig(const Pica::RegsInternal& regs, bool normalize)
     : framebuffer{regs}, texture{regs.texturing}, lighting{regs.lighting}, proctex{regs.texturing} {
-    Normalize();
+    if (normalize) {
+        Normalize();
+    }
 }
 
 void FSConfig::Normalize() {

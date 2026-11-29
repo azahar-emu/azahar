@@ -1,6 +1,6 @@
 // Copyright 2022-2026 Citra Emulator Project / Azahar Emulator Project
-// Licensed under GPLv2 or any later version
-// Refer to the misc/licenses/gplv2.txt file included.
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
 
 #include <algorithm>
 #include <mutex>
@@ -325,6 +325,8 @@ public:
     FixedGeometryShaders fixed_geometry_shaders;
 
     FragmentShaders fragment_shaders;
+    // Fragment shader of each register state, to prevent normalizing on every draw
+    std::unordered_map<u64, std::pair<u64, GLuint>> reg_hash_to_fs;
     std::unordered_map<u64, OGLProgram> program_cache;
     OGLPipeline pipeline;
     ShaderDiskCache disk_cache;
@@ -408,8 +410,16 @@ void ShaderProgramManager::UseTrivialGeometryShader() {
 
 void ShaderProgramManager::UseFragmentShader(const Pica::RegsInternal& regs,
                                              const Pica::Shader::UserConfig& user) {
-    const FSConfig fs_config{regs};
+    FSConfig fs_config{regs, false};
+    const auto [it_regs, new_regs] = impl->reg_hash_to_fs.try_emplace(fs_config.Hash());
+    if (!new_regs) {
+        std::tie(impl->current.fs_hash, impl->current.fs) = it_regs->second;
+        return;
+    }
+
+    fs_config.Normalize();
     auto [hash, handle, result] = impl->fragment_shaders.Get(fs_config, user, impl->profile);
+    it_regs->second = {hash, handle};
     impl->current.fs = handle;
     impl->current.fs_hash = hash;
     // Save FS to the disk cache if its a new shader
