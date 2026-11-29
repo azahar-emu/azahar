@@ -35,7 +35,14 @@ public:
 private:
     class Device : public Input::TouchDevice {
     public:
-        explicit Device(std::weak_ptr<TouchState>&& touch_state) : touch_state(touch_state) {}
+        explicit Device(std::weak_ptr<TouchState>&& touch_state) : touch_state(touch_state) {
+            // devices are recreated relatively often, including on certain hotkey presses
+            // so need to keep the old press_count to avoid phantom presses
+            if (auto state = touch_state.lock()) {
+                std::scoped_lock guard{state->mutex};
+                seen_press_count = state->press_count;
+            }
+        }
         std::tuple<float, float, bool> GetStatus() const override {
             if (auto state = touch_state.lock()) {
                 std::scoped_lock guard{state->mutex};
