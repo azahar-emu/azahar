@@ -21,13 +21,11 @@ import android.view.View
 import android.view.View.OnTouchListener
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.scale
-import androidx.core.view.ViewCompat
 import kotlin.math.min
 import org.citra.citra_emu.NativeLibrary
 import org.citra.citra_emu.features.input.Hotkey
 import org.citra.citra_emu.features.input.InputOverlayElement
 import org.citra.citra_emu.features.input.InputOverlaySpec
-import org.citra.citra_emu.features.settings.model.BooleanSetting
 import org.citra.citra_emu.features.settings.model.CitraSettings
 import org.citra.citra_emu.features.settings.model.InputOverlaySetting
 import org.citra.citra_emu.features.settings.utils.SettingsFile
@@ -142,14 +140,6 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
 
             var xPosition = event.getX(pointerIndex).toInt()
             var yPosition = event.getY(pointerIndex).toInt()
-
-            if (CitraSettings.activeSettings.get(BooleanSetting.EXPAND_TO_CUTOUT_AREA)) {
-                val cutout = ViewCompat.getRootWindowInsets(this)?.displayCutout
-                val marginX = cutout?.safeInsetLeft ?: 0
-                val marginY = cutout?.safeInsetTop ?: 0
-                xPosition += marginX
-                yPosition += marginY
-            }
 
             var hasActiveButtons = false
             for (button in overlayButtons) {
