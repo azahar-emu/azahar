@@ -355,13 +355,19 @@ enum class InputOverlaySetting(
             }.toMap()
 
         return defaultValue.copy(
-            visible = params["visible"]?.toBooleanStrictOrNull() ?: defaultValue.visible,
-            portraitX = params["portraitX"]?.toIntOrNull() ?: defaultValue.portraitX,
-            portraitY = params["portraitY"]?.toIntOrNull() ?: defaultValue.portraitY,
-            landscapeX = params["landscapeX"]?.toIntOrNull() ?: defaultValue.landscapeX,
-            landscapeY = params["landscapeY"]?.toIntOrNull() ?: defaultValue.landscapeY,
-            size = params["size"]?.toIntOrNull() ?: defaultValue.size,
-            opacity = params["opacity"]?.toIntOrNull() ?: defaultValue.opacity
+            visible = params["visible"]?.let {
+                it.toBoolean() || it == "1"
+            } ?: defaultValue.visible,
+            portraitX =
+                params["portraitX"]?.toIntOrNull()?.coerceIn(-20, 1000) ?: defaultValue.portraitX,
+            portraitY =
+                params["portraitY"]?.toIntOrNull()?.coerceIn(-20, 1000) ?: defaultValue.portraitY,
+            landscapeX =
+                params["landscapeX"]?.toIntOrNull()?.coerceIn(-20, 1000) ?: defaultValue.landscapeX,
+            landscapeY =
+                params["landscapeY"]?.toIntOrNull()?.coerceIn(-20, 1000) ?: defaultValue.landscapeY,
+            size = params["size"]?.toIntOrNull()?.coerceIn(10, 1000) ?: defaultValue.size,
+            opacity = params["opacity"]?.toIntOrNull()?.coerceIn(0, 100) ?: defaultValue.opacity
         )
     }
 
