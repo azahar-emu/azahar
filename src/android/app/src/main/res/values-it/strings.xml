@@ -22,6 +22,7 @@
     <string name="driver_already_installed">Driver già installato</string>
     <string name="custom_driver_not_supported">Driver personalizzato non supportato</string>
     <string name="custom_driver_not_supported_description">Il caricamento di driver personalizzati non è supportato su questo dispositivo.\nControlla di nuovo in futuro per verificare eventuali aggiornamenti!</string>
+    <string name="custom_driver_non_adreno_warning">Rilevata GPU non Adreno</string>
     <string name="share_log_not_found">Nessun file di log trovato</string>
     <string name="select_games_folder">Seleziona cartella applicazioni</string>
     <string name="select_games_folder_description">Permette ad Azahar di popolare la lista di applicazioni</string>
@@ -70,6 +71,8 @@
     <string name="done">Fatto</string>
     <string name="done_description">Adesso sei pronto.\nDivertiti usando l\'emulatore!</string>
     <string name="text_continue">Continua</string>
+    <string name="notifications_permission">Notifiche</string>
+    <string name="notifications_permission_description">Concedi il permesso di notifica usando il pulsante qui sotto.</string>
     <string name="give_permission">Concedi il permesso</string>
     <string name="notification_warning">Vuoi saltare l\'autorizzazione per le notifiche?</string>
     <string name="notification_warning_description">Azahar non avrà il permesso di notificarti con informazioni importanti.</string>
@@ -80,6 +83,9 @@
     <string name="microphone_permission_description">Concedi il permesso all\'utilizzo del microfono per emulare il microfono del 3DS.</string>
     <string name="filesystem_permission">Filesystem</string>
     <string name="filesystem_permission_description">Autorizza l\'accesso al filesystem per consentire il salvataggio dei dati.</string>
+    <string name="lan_permission">Accesso alla rete locale</string>
+    <string name="lan_permission_description">Consenti l\'accesso alla rete locale per connetterti a console 3DS reali per la configurazione di sistema e altre funzionalità.</string>
+    <string name="lan_warning_description">Azahar richiede l\'autorizzazione per accedere alla rete locale per connettersi a console 3DS reali per la configurazione del sistema e altre funzionalità.</string>
     <string name="permission_denied">Permesso negato</string>
     <string name="add_games_warning">Saltare la selezione della cartella applicazioni?</string>
     <string name="add_games_warning_description">Non verrà mostrato alcun software nella lista applicazioni se non viene selezionata alcuna cartella.</string>
@@ -87,6 +93,7 @@
     <string name="select_emulator_data_folders">Cartella dati</string>
     <string name="select_emulator_data_folders_description"><![CDATA[Seleziona la cartella dati<br/>(La cartella utente è richiesta)]]></string>
     <string name="permissions_description">Concedi permessi facoltativi per utilizzare funzionalità specifiche dell\'emulatore</string>
+    <string name="missing_permissions">Permessi mancanti</string>
     <string name="warning_help">Aiuto</string>
     <string name="warning_skip">Salta</string>
     <string name="warning_cancel">Annulla</string>
@@ -102,6 +109,8 @@
     <string name="invalid_selection">Selezione non valida</string>
     <string name="invalid_user_directory">La cartella utente selezionata non è valida.\nSelezionala di nuovo assicurandoti di partire dalla memoria principale del dispositivo.</string>
     <string name="filesystem_permission_lost">Azahar ha perso l\'autorizzazione a gestire i file su questo dispositivo. Ciò può accadere dopo alcuni aggiornamenti dell\' app o di Android. Si prega di concedere nuovamente questa autorizzazione nella schermata successiva per continuare a utilizzare l\'app.</string>
+    <string name="lan_permission_lost">Azahar ha perso l\'autorizzazione per accedere alla rete locale. Questo può succedere dopo alcuni aggiornamenti dell\'app o di Android. Concedi nuovamente questa autorizzazione nella schermata successiva per continuare a usare l\'app.</string>
+    <string name="lan_permission_manual">Concedi l\'autorizzazione \"Dispositivi nelle vicinanze\".</string>
     <string name="set_up_theme_settings">Impostazioni tema</string>
     <string name="setup_theme_settings_description">Configura le impostazioni del tema di Azahar.</string>
     <string name="setup_set_theme">Imposta tema</string>
@@ -120,6 +129,7 @@
     <string name="auto_map_image_description">Schema tasti 3DS con il tasto A evidenziato</string>
     <string name="controller_clear_all">Rimuovi tutte le assegnazioni</string>
     <string name="controller_clear_all_confirm">Tutte le assegnazioni attuali dei controller verranno rimosse.</string>
+    <string name="controller_reset_all">Ripristina tutte le assegnazioni al valore globale</string>
     <string name="controller_circlepad">Pad scorrevole</string>
     <string name="controller_c">Levetta C</string>
     <string name="controller_hotkeys">Tasti rapidi</string>
@@ -793,10 +803,6 @@
     <string name="anaglyph">Anaglifo</string>
     <string name="interlaced">Interlacciato</string>
     <string name="reverse_interlaced">Interlacciato invertito</string>
-
-    <!-- Texture filters -->
-    <string name="incompatible_texture_filter">Filtro texture non compatibile</string>
-    <string name="incompatible_texture_filter_description">Il filtro texture selezionato (Anime4K) non è compatibile con il renderer Vulkan.\nIl filtro texture verrà impostato su Nessuno.</string>
 
     <!-- Texture Sampling names -->
     <string name="game_controlled">Controllata dal gioco</string>

@@ -810,10 +810,6 @@
     <string name="interlaced">Entrelazado</string>
     <string name="reverse_interlaced">Entrelazado inverso</string>
 
-    <!-- Texture filters -->
-    <string name="incompatible_texture_filter">Filtro de textura no compatible</string>
-    <string name="incompatible_texture_filter_description">El filtro de texturas seleccionado (Anime4K) no es compatible con el renderizador Vulkan.\nEl filtro de texturas se establecerá en Ninguno.</string>
-
     <!-- Texture Sampling names -->
     <string name="game_controlled">Controlado por Juego</string>
     <string name="nearest_neighbor">Nearest Neighbor</string>

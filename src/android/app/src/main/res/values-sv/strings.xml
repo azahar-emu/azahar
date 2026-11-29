@@ -809,10 +809,6 @@
     <string name="interlaced">Interlaced</string>
     <string name="reverse_interlaced">Omvänd interlaced</string>
 
-    <!-- Texture filters -->
-    <string name="incompatible_texture_filter">Inkompatibelt texturfilter</string>
-    <string name="incompatible_texture_filter_description">Det valda texturfiltret (Anime4K) är inte kompatibelt med Vulkan-renderaren.\nTexturfiltret ställs in på Ingen.</string>
-
     <!-- Texture Sampling names -->
     <string name="game_controlled">Spelkontrollerat</string>
     <string name="nearest_neighbor">Närmaste granne</string>
