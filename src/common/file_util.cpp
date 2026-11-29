@@ -1537,12 +1537,7 @@ std::size_t IOFile::WriteImpl(const void* data, std::size_t length, std::size_t 
 
     DEBUG_ASSERT(data != nullptr);
 
-    std::size_t written;
-#if defined(HAVE_LIBRETRO_VFS)
-    written = rfwrite(data, elem_size, length, m_file) / elem_size;
-#else
-    written = std::fwrite(data, elem_size, length, m_file);
-#endif
+    std::size_t written = FWRITE(data, elem_size, length, m_file);
     if (written != length) {
         m_good = FERROR(m_file) != 0;
     }
