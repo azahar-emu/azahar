@@ -101,7 +101,13 @@ bool SDLJoystick::GetHatDirection(int hat, Uint8 direction) const {
     // no need to worry about gamecontroller here - that api treats hats as buttons
     if (!sdl_joystick)
         return false;
-    return SDL_JoystickGetHat(sdl_joystick.get(), hat) == direction;
+    const auto current_dir = SDL_JoystickGetHat(sdl_joystick.get(), hat);
+
+    if (direction == SDL_HAT_CENTERED)
+        return current_dir == SDL_HAT_CENTERED;
+
+    // bitmask means that if direction is RIGHT and current_dir = UPRIGHT, this works
+    return (direction & current_dir) == direction;
 }
 
 void SDLJoystick::SetTouchpad(float x, float y, int touchpad, bool down) {
