@@ -292,8 +292,9 @@ private:
     /// Performs blit between the scaled/unscaled images
     void BlitScale(const VideoCore::TextureBlit& blit, bool up_scale);
 
-    /// Records a copy of a rectangle of one of the images to the download buffer
-    void RecordDownload(Type image_type, const VideoCore::BufferTextureCopy& download);
+    /// Records a copy of a rectangle of one of the images to the download buffer.
+    /// Returns false when the backing image is gone and nothing was recorded.
+    bool RecordDownload(Type image_type, const VideoCore::BufferTextureCopy& download);
 
     /// Downloads scaled depth stencil data
     void DepthStencilDownload(const VideoCore::BufferTextureCopy& download,

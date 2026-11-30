@@ -2182,9 +2182,12 @@ SurfaceDebugImage RasterizerCache<T>::ReadSurfaceForDebug(u32 index, const Surfa
             .texture_rect = surface.GetSubRect(level_params),
             .texture_level = level,
         };
-        surface.Download(download, staging);
-        EncodeTexture(level_params, start, end, staging.mapped, data,
-                      runtime.NeedsConversion(surface));
+        // Skip decoding when the backing image is gone; data stays zeroed and the
+        // debugger shows a blank image instead of stale staging contents.
+        if (surface.Download(download, staging)) {
+            EncodeTexture(level_params, start, end, staging.mapped, data,
+                          runtime.NeedsConversion(surface));
+        }
     }
 
     SurfaceDebugImage image = DecodeSurfaceForDebug(level_params, data);

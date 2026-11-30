@@ -1136,7 +1136,7 @@ bool Surface::Download(const VideoCore::BufferTextureCopy& download,
         BlitScale(blit, false);
     }
 
-    RecordDownload(Type::Base, download);
+    return RecordDownload(Type::Base, download);
 }
 
 #ifdef ENABLE_SURFACE_VIEWER
@@ -1152,7 +1152,7 @@ void Surface::DownloadScaledForDebug(const VideoCore::BufferTextureCopy& downloa
 }
 #endif
 
-void Surface::RecordDownload(Type image_type, const VideoCore::BufferTextureCopy& download) {
+bool Surface::RecordDownload(Type image_type, const VideoCore::BufferTextureCopy& download) {
     const RecordParams params = {
         .aspect = Aspect(),
         .pipeline_flags = PipelineStageFlags(),
