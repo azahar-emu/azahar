@@ -496,6 +496,13 @@ static const char* android_config_default_file_content = (BOOST_HANA_STRING(R"(
 # auto (default): Auto-select
 )") DECLARE_KEY(input_device) BOOST_HANA_STRING(R"(
 
+# Enable DSP LLE JIT
+# Translates the DSP code to native code instead of interpreting it, which makes LLE audio emulation
+# faster. Only used with LLE audio emulation.
+# 0: Off, 1: On (default)
+)") DECLARE_KEY(enable_dsp_lle_jit) BOOST_HANA_STRING(R"(
+
+
 [Data Storage]
 # Whether to create a virtual SD card.
 # 1 (default): Yes, 0: No
