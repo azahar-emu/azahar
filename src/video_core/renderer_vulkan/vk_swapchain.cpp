@@ -264,12 +264,13 @@ void Swapchain::Destroy() {
         device.destroySwapchainKHR(swapchain);
         swapchain = VK_NULL_HANDLE;
     }
-    for (u32 i = 0; i < image_count; i++) {
-        device.destroySemaphore(image_acquired[i]);
-        device.destroySemaphore(present_ready[i]);
-    }
+
+    for (const auto s: image_acquired) device.destroySemaphore(s);
+    for (const auto s: present_ready) device.destroySemaphore(s);
+
     image_acquired.clear();
     present_ready.clear();
+    images.clear();
 }
 
 void Swapchain::RefreshSemaphores() {
