@@ -64,6 +64,7 @@ protected:
     virtual void DestroyContext() {}
 
     std::mutex window_mutex;
+
 protected:
     ANativeWindow* render_window{};
     ANativeWindow* host_window{};
