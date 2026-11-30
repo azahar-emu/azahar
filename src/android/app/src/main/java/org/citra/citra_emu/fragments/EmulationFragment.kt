@@ -1024,8 +1024,6 @@ class EmulationFragment :
     }
 
     private fun showButtonSlidingMenu() {
-        val editor = preferences.edit()
-
         val buttonSlidingModes = mutableListOf<String>()
         buttonSlidingModes.add(getString(R.string.emulation_button_sliding_disabled))
         buttonSlidingModes.add(getString(R.string.emulation_button_sliding_enabled))
@@ -1040,9 +1038,7 @@ class EmulationFragment :
                 EmulationMenuSettings.buttonSlide = which
                 saveOnDrawerClose = true
             }
-            .setPositiveButton(android.R.string.ok) { _: DialogInterface?, _: Int ->
-                editor.apply()
-            }
+            .setPositiveButton(android.R.string.ok, null)
             .show()
     }
 
