@@ -190,6 +190,7 @@ void EmuWindow_Android_OpenGL::PollEvents() {
     ReportFrameWork();
 
     if (render_window) {
+        std::scoped_lock lock{window_mutex};
         host_window = render_window;
         render_window = nullptr;
 
@@ -225,6 +226,7 @@ void EmuWindow_Android_OpenGL::StopPresenting() {
 }
 
 void EmuWindow_Android_OpenGL::TryPresenting() {
+    std::scoped_lock lock{window_mutex};
     if (!system.IsPoweredOn()) {
         return;
     }
