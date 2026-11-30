@@ -32,10 +32,87 @@ vk::ShaderStageFlagBits MakeShaderStage(std::size_t index) {
     return vk::ShaderStageFlagBits::eVertex;
 }
 
-u64 StaticPipelineInfo::OptimizedHash(const Instance& instance) const {
+vk::ColorBlendEquationEXT MakeBlendEquation(const BlendingState& blending) {
+    vk::ColorBlendEquationEXT equation = {
+        .srcColorBlendFactor = PicaToVK::BlendFunc(blending.src_color_blend_factor),
+        .dstColorBlendFactor = PicaToVK::BlendFunc(blending.dst_color_blend_factor),
+        .colorBlendOp = PicaToVK::BlendEquation(blending.color_blend_eq),
+        .srcAlphaBlendFactor = PicaToVK::BlendFunc(blending.src_alpha_blend_factor),
+        .dstAlphaBlendFactor = PicaToVK::BlendFunc(blending.dst_alpha_blend_factor),
+        .alphaBlendOp = PicaToVK::BlendEquation(blending.alpha_blend_eq),
+    };
+
+    // Blending with min/max equations is emulated in the fragment shader so
+    // configure blending to not modify the incoming fragment color.
+    if (blending.rgb_blend_emulation) {
+        equation.srcColorBlendFactor = vk::BlendFactor::eOne;
+        equation.dstColorBlendFactor = vk::BlendFactor::eZero;
+        equation.colorBlendOp = vk::BlendOp::eAdd;
+    }
+    if (blending.alpha_blend_emulation) {
+        equation.srcAlphaBlendFactor = vk::BlendFactor::eOne;
+        equation.dstAlphaBlendFactor = vk::BlendFactor::eZero;
+        equation.alphaBlendOp = vk::BlendOp::eAdd;
+    }
+    return equation;
+}
+
+VertexInputState MakeVertexInputState(const Instance& instance, const VertexLayout& layout) {
+    VertexInputState state{
+        .binding_count = layout.binding_count,
+        .attribute_count = layout.attribute_count,
+    };
+
+    const u32 stride_alignment = instance.GetMinVertexStrideAlignment();
+    for (u32 i = 0; i < layout.binding_count; i++) {
+        const auto& binding = layout.bindings[i];
+        state.bindings[i] = vk::VertexInputBindingDescription2EXT{
+            .binding = binding.binding,
+            .stride = Common::AlignUp(binding.byte_count.Value(), stride_alignment),
+            .inputRate = binding.fixed.Value() ? vk::VertexInputRate::eInstance
+                                               : vk::VertexInputRate::eVertex,
+            .divisor = 1,
+        };
+    }
+
+    for (u32 i = 0; i < layout.attribute_count; i++) {
+        const auto& attr = layout.attributes[i];
+        const FormatTraits& traits = instance.GetTraits(attr.type, attr.size);
+        state.attributes[i] = vk::VertexInputAttributeDescription2EXT{
+            .location = attr.location,
+            .binding = attr.binding,
+            .format = traits.native,
+            .offset = attr.offset,
+        };
+
+        // At the end there's always the fixed binding which takes up
+        // at least 16 bytes so we should always be able to alias.
+        if (traits.needs_emulation) {
+            const FormatTraits& comp_four_traits = instance.GetTraits(attr.type, 4);
+            state.attributes[i].format = comp_four_traits.native;
+        }
+    }
+    return state;
+}
+
+u64 StaticPipelineInfo::OptimizedHash(const Instance& instance, u64 vertex_program_id) const {
+    // Leave the blending state that this device sets dynamically out of the key
+    BlendingState static_blending = blending;
+    if (instance.IsDynamicBlendEquationSupported()) {
+        static_blending.value = 0;
+    }
+    if (instance.IsDynamicColorWriteMaskSupported()) {
+        static_blending.color_write_mask = 0;
+    }
+
+    // The vertex input is dynamic state too when the device supports it
+    const u64 vertex_layout_hash = instance.IsVertexInputDynamicStateSupported()
+                                       ? 0
+                                       : Common::ComputeStructHash64(vertex_layout);
+
     u64 info_hash = Common::HashCombine(
-        shader_ids[0], shader_ids[1], shader_ids[2], Common::ComputeStructHash64(vertex_layout),
-        Common::ComputeStructHash64(attachments), Common::ComputeStructHash64(blending));
+        vertex_program_id, shader_ids[1], shader_ids[2], vertex_layout_hash,
+        Common::ComputeStructHash64(attachments), Common::ComputeStructHash64(static_blending));
 
     if (!instance.IsExtendedDynamicStateSupported()) {
         info_hash = Common::HashCombine(info_hash, Common::ComputeStructHash64(rasterization),
@@ -109,41 +186,22 @@ bool GraphicsPipeline::TryBuild(bool wait_built) {
 bool GraphicsPipeline::Build(bool fail_on_compile_required) {
     MICROPROFILE_SCOPE(Vulkan_Pipeline);
 
-    const u32 stride_alignment = instance.GetMinVertexStrideAlignment();
+    const VertexInputState vertex_input = MakeVertexInputState(instance, info.state.vertex_layout);
     std::array<vk::VertexInputBindingDescription, MAX_VERTEX_BINDINGS> bindings;
-    for (u32 i = 0; i < info.state.vertex_layout.binding_count; i++) {
-        const auto& binding = info.state.vertex_layout.bindings[i];
-        bindings[i] = vk::VertexInputBindingDescription{
-            .binding = binding.binding,
-            .stride = Common::AlignUp(binding.byte_count.Value(), stride_alignment),
-            .inputRate = binding.fixed.Value() ? vk::VertexInputRate::eInstance
-                                               : vk::VertexInputRate::eVertex,
-        };
+    for (u32 i = 0; i < vertex_input.binding_count; i++) {
+        const auto& binding = vertex_input.bindings[i];
+        bindings[i] = {binding.binding, binding.stride, binding.inputRate};
     }
-
     std::array<vk::VertexInputAttributeDescription, MAX_VERTEX_ATTRIBUTES> attributes;
-    for (u32 i = 0; i < info.state.vertex_layout.attribute_count; i++) {
-        const auto& attr = info.state.vertex_layout.attributes[i];
-        const FormatTraits& traits = instance.GetTraits(attr.type, attr.size);
-        attributes[i] = vk::VertexInputAttributeDescription{
-            .location = attr.location,
-            .binding = attr.binding,
-            .format = traits.native,
-            .offset = attr.offset,
-        };
-
-        // At the end there's always the fixed binding which takes up
-        // at least 16 bytes so we should always be able to alias.
-        if (traits.needs_emulation) {
-            const FormatTraits& comp_four_traits = instance.GetTraits(attr.type, 4);
-            attributes[i].format = comp_four_traits.native;
-        }
+    for (u32 i = 0; i < vertex_input.attribute_count; i++) {
+        const auto& attribute = vertex_input.attributes[i];
+        attributes[i] = {attribute.location, attribute.binding, attribute.format, attribute.offset};
     }
 
     const vk::PipelineVertexInputStateCreateInfo vertex_input_info = {
-        .vertexBindingDescriptionCount = info.state.vertex_layout.binding_count,
+        .vertexBindingDescriptionCount = vertex_input.binding_count,
         .pVertexBindingDescriptions = bindings.data(),
-        .vertexAttributeDescriptionCount = info.state.vertex_layout.attribute_count,
+        .vertexAttributeDescriptionCount = vertex_input.attribute_count,
         .pVertexAttributeDescriptions = attributes.data(),
     };
 
@@ -169,34 +227,15 @@ bool GraphicsPipeline::Build(bool fail_on_compile_required) {
     };
 
     const auto& blending = info.state.blending;
-    auto src_color_factor = PicaToVK::BlendFunc(blending.src_color_blend_factor);
-    auto dst_color_factor = PicaToVK::BlendFunc(blending.dst_color_blend_factor);
-    auto color_op = PicaToVK::BlendEquation(blending.color_blend_eq);
-    auto src_alpha_factor = PicaToVK::BlendFunc(blending.src_alpha_blend_factor);
-    auto dst_alpha_factor = PicaToVK::BlendFunc(blending.dst_alpha_blend_factor);
-    auto alpha_op = PicaToVK::BlendEquation(blending.alpha_blend_eq);
-
-    // Blending with min/max equations is emulated in the fragment shader so
-    // configure blending to not modify the incoming fragment color.
-    if (blending.rgb_blend_emulation) {
-        src_color_factor = vk::BlendFactor::eOne;
-        dst_color_factor = vk::BlendFactor::eZero;
-        color_op = vk::BlendOp::eAdd;
-    }
-    if (blending.alpha_blend_emulation) {
-        src_alpha_factor = vk::BlendFactor::eOne;
-        dst_alpha_factor = vk::BlendFactor::eZero;
-        alpha_op = vk::BlendOp::eAdd;
-    }
-
+    const vk::ColorBlendEquationEXT equation = MakeBlendEquation(blending);
     const vk::PipelineColorBlendAttachmentState colorblend_attachment = {
         .blendEnable = blending.blend_enable,
-        .srcColorBlendFactor = src_color_factor,
-        .dstColorBlendFactor = dst_color_factor,
-        .colorBlendOp = color_op,
-        .srcAlphaBlendFactor = src_alpha_factor,
-        .dstAlphaBlendFactor = dst_alpha_factor,
-        .alphaBlendOp = alpha_op,
+        .srcColorBlendFactor = equation.srcColorBlendFactor,
+        .dstColorBlendFactor = equation.dstColorBlendFactor,
+        .colorBlendOp = equation.colorBlendOp,
+        .srcAlphaBlendFactor = equation.srcAlphaBlendFactor,
+        .dstAlphaBlendFactor = equation.dstAlphaBlendFactor,
+        .alphaBlendOp = equation.alphaBlendOp,
         .colorWriteMask =
             static_cast<vk::ColorComponentFlags>(info.GetFinalColorWriteMask(instance)),
     };
@@ -230,7 +269,7 @@ bool GraphicsPipeline::Build(bool fail_on_compile_required) {
         .pScissors = &scissor,
     };
 
-    boost::container::static_vector<vk::DynamicState, 14> dynamic_states = {
+    boost::container::static_vector<vk::DynamicState, 17> dynamic_states = {
         vk::DynamicState::eViewport,           vk::DynamicState::eScissor,
         vk::DynamicState::eStencilCompareMask, vk::DynamicState::eStencilWriteMask,
         vk::DynamicState::eStencilReference,   vk::DynamicState::eBlendConstants,
@@ -244,6 +283,15 @@ bool GraphicsPipeline::Build(bool fail_on_compile_required) {
             vk::DynamicState::eStencilOpEXT,       vk::DynamicState::eStencilTestEnableEXT,
         };
         dynamic_states.insert(dynamic_states.end(), extended.begin(), extended.end());
+    }
+    if (instance.IsDynamicBlendEquationSupported()) {
+        dynamic_states.push_back(vk::DynamicState::eColorBlendEquationEXT);
+    }
+    if (instance.IsDynamicColorWriteMaskSupported()) {
+        dynamic_states.push_back(vk::DynamicState::eColorWriteMaskEXT);
+    }
+    if (instance.IsVertexInputDynamicStateSupported()) {
+        dynamic_states.push_back(vk::DynamicState::eVertexInputEXT);
     }
 
     const vk::PipelineDynamicStateCreateInfo dynamic_info = {

@@ -28,10 +28,15 @@ class ShaderDiskCache {
 public:
     ShaderDiskCache(PipelineCache& _parent, u64 _title_id) : parent(_parent), title_id(_title_id) {}
 
+    struct VertexProgram {
+        Shader* shader{};
+        u64 program_id{};
+    };
+
     void Init(const std::atomic_bool& stop_loading,
               const VideoCore::DiskResourceLoadCallback& callback);
 
-    std::optional<std::pair<u64, Shader* const>> UseProgrammableVertexShader(
+    std::optional<std::pair<u64, VertexProgram>> UseProgrammableVertexShader(
         const Pica::RegsInternal& regs, Pica::ShaderSetup& setup, const VertexLayout& layout);
     std::optional<std::pair<u64, Shader* const>> UseFragmentShader(
         const Pica::RegsInternal& regs, const Pica::Shader::UserConfig& user);
@@ -133,7 +138,7 @@ private:
 
         Pica::Shader::FSConfig fs_config;
     };
-    static_assert(sizeof(FSConfigEntry) == 280);
+    static_assert(sizeof(FSConfigEntry) == 256);
 
     struct GSConfigEntry {
         static constexpr u8 EXPECTED_VERSION = 0;
@@ -349,10 +354,12 @@ private:
     u64 title_id;
 
     std::unordered_map<u64, Shader> programmable_vertex_cache;
-    std::unordered_map<u64, Shader*> programmable_vertex_map;
+    std::unordered_map<u64, VertexProgram> programmable_vertex_map;
     std::unordered_set<u64> known_vertex_programs;
 
     std::unordered_map<u64, Shader> fragment_shaders;
+    // Fragment shader of each register state, to prevent normalizing on every draw
+    std::unordered_map<u64, std::pair<u64, Shader*>> reg_hash_to_fs;
 
     std::unordered_map<size_t, Shader> fixed_geometry_shaders;
     std::unordered_set<u64> known_geometry_shaders;

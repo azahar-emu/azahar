@@ -211,6 +211,39 @@ void RasterizerAccelerated::SyncDrawUniforms() {
         fs_data_dirty = true;
     }
 
+    // Sync lighting LUT scale uniforms
+    if (dirty.CheckLightingLutScale()) {
+        const auto& lut_scale = regs.lighting.lut_scale;
+        const auto scale = [&](auto value) { return lut_scale.GetScale(value); };
+        fs_data.lighting_lut_scale[0] = {scale(lut_scale.d0), scale(lut_scale.d1),
+                                         scale(lut_scale.sp), scale(lut_scale.fr)};
+        fs_data.lighting_lut_scale[1] = {scale(lut_scale.rr), scale(lut_scale.rg),
+                                         scale(lut_scale.rb), 1.0f};
+        fs_data_dirty = true;
+    }
+
+    // Sync texenv multiplier uniforms
+    if (dirty.CheckTevScale()) {
+        const auto tev_stages = regs.texturing.GetTevStages();
+        for (std::size_t index = 0; index < tev_stages.size(); ++index) {
+            auto& scale = fs_data.tev_scale[index / 2];
+            scale[(index % 2) * 2] = static_cast<f32>(tev_stages[index].GetColorMultiplier());
+            scale[(index % 2) * 2 + 1] = static_cast<f32>(tev_stages[index].GetAlphaMultiplier());
+        }
+        fs_data_dirty = true;
+    }
+
+    // Sync the attenuation enables
+    if (dirty.CheckLightingConfig()) {
+        for (u32 light_index = 0; light_index < 8; light_index++) {
+            fs_data.light_src[light_index].dist_atten_enable =
+                !regs.lighting.IsDistAttenDisabled(light_index);
+            fs_data.light_src[light_index].spot_atten_enable =
+                !regs.lighting.IsSpotAttenDisabled(light_index);
+        }
+        fs_data_dirty = true;
+    }
+
     // Sync light uniforms
     for (u32 light_index = 0; light_index < 8; light_index++) {
         if (!dirty.CheckLight(light_index)) {

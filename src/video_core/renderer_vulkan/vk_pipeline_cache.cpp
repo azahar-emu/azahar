@@ -426,7 +426,26 @@ bool PipelineCache::BindPipeline(PipelineInfo& info, bool wait_built) {
                       current_rasterization = current_info.state.rasterization,
                       current_depth_stencil = current_info.state.depth_stencil,
                       rasterization = info.state.rasterization,
-                      depth_stencil = info.state.depth_stencil](vk::CommandBuffer cmdbuf) {
+                      depth_stencil = info.state.depth_stencil,
+                      current_vertex_layout = current_info.state.vertex_layout,
+                      vertex_layout = info.state.vertex_layout,
+                      current_blending = current_info.state.blending,
+                      blending = info.state.blending,
+                      current_write_mask = current_info.GetFinalColorWriteMask(instance),
+                      write_mask =
+                          info.GetFinalColorWriteMask(instance)](vk::CommandBuffer cmdbuf) {
+        if (pipeline_dirty) {
+            if (!pipeline->IsDone()) {
+                pipeline->WaitDone();
+            }
+            cmdbuf.bindPipeline(vk::PipelineBindPoint::eGraphics, pipeline->Handle());
+        }
+
+        // ARM drivers before r44p1 do not apply some dynamic states after a pipeline change
+        // (Arm erratum 3809538), so set those again after binding a new pipeline
+        const bool reset_lost_state =
+            is_dirty || (pipeline_dirty && instance.LosesDynamicStateOnPipelineChange());
+
         if (dynamic.viewport != current_dynamic.viewport || is_dirty) {
             const vk::Viewport vk_viewport = {
                 .x = static_cast<f32>(dynamic.viewport.left),
@@ -458,7 +477,7 @@ bool PipelineCache::BindPipeline(PipelineInfo& info, bool wait_built) {
                                          dynamic.stencil_compare_mask);
         }
 
-        if (dynamic.stencil_write_mask != current_dynamic.stencil_write_mask || is_dirty) {
+        if (dynamic.stencil_write_mask != current_dynamic.stencil_write_mask || reset_lost_state) {
             cmdbuf.setStencilWriteMask(vk::StencilFaceFlagBits::eFrontAndBack,
                                        dynamic.stencil_write_mask);
         }
@@ -477,24 +496,24 @@ bool PipelineCache::BindPipeline(PipelineInfo& info, bool wait_built) {
             const bool needs_flip =
                 rasterization.flip_viewport != current_rasterization.flip_viewport;
             if (rasterization.cull_mode != current_rasterization.cull_mode || needs_flip ||
-                is_dirty) {
+                reset_lost_state) {
                 cmdbuf.setCullModeEXT(
                     PicaToVK::CullMode(rasterization.cull_mode, rasterization.flip_viewport));
                 cmdbuf.setFrontFaceEXT(PicaToVK::FrontFace(rasterization.cull_mode));
             }
 
             if (depth_stencil.depth_compare_op != current_depth_stencil.depth_compare_op ||
-                is_dirty) {
+                reset_lost_state) {
                 cmdbuf.setDepthCompareOpEXT(PicaToVK::CompareFunc(depth_stencil.depth_compare_op));
             }
 
             if (depth_stencil.depth_test_enable != current_depth_stencil.depth_test_enable ||
-                is_dirty) {
+                reset_lost_state) {
                 cmdbuf.setDepthTestEnableEXT(depth_stencil.depth_test_enable);
             }
 
             if (depth_stencil.depth_write_enable != current_depth_stencil.depth_write_enable ||
-                is_dirty) {
+                reset_lost_state) {
                 cmdbuf.setDepthWriteEnableEXT(depth_stencil.depth_write_enable);
             }
 
@@ -503,7 +522,7 @@ bool PipelineCache::BindPipeline(PipelineInfo& info, bool wait_built) {
             }
 
             if (depth_stencil.stencil_test_enable != current_depth_stencil.stencil_test_enable ||
-                is_dirty) {
+                reset_lost_state) {
                 cmdbuf.setStencilTestEnableEXT(depth_stencil.stencil_test_enable);
             }
 
@@ -512,7 +531,7 @@ bool PipelineCache::BindPipeline(PipelineInfo& info, bool wait_built) {
                 depth_stencil.stencil_depth_fail_op !=
                     current_depth_stencil.stencil_depth_fail_op ||
                 depth_stencil.stencil_compare_op != current_depth_stencil.stencil_compare_op ||
-                is_dirty) {
+                reset_lost_state) {
                 cmdbuf.setStencilOpEXT(vk::StencilFaceFlagBits::eFrontAndBack,
                                        PicaToVK::StencilOp(depth_stencil.stencil_fail_op),
                                        PicaToVK::StencilOp(depth_stencil.stencil_pass_op),
@@ -521,11 +540,22 @@ bool PipelineCache::BindPipeline(PipelineInfo& info, bool wait_built) {
             }
         }
 
-        if (pipeline_dirty) {
-            if (!pipeline->IsDone()) {
-                pipeline->WaitDone();
-            }
-            cmdbuf.bindPipeline(vk::PipelineBindPoint::eGraphics, pipeline->Handle());
+        if (instance.IsVertexInputDynamicStateSupported() &&
+            (std::memcmp(&vertex_layout, &current_vertex_layout, sizeof(VertexLayout)) != 0 ||
+             is_dirty)) {
+            const VertexInputState vertex_input = MakeVertexInputState(instance, vertex_layout);
+            cmdbuf.setVertexInputEXT(vertex_input.binding_count, vertex_input.bindings.data(),
+                                     vertex_input.attribute_count, vertex_input.attributes.data());
+        }
+
+        if (instance.IsDynamicBlendEquationSupported() &&
+            (blending.value != current_blending.value || is_dirty)) {
+            cmdbuf.setColorBlendEquationEXT(0, MakeBlendEquation(blending));
+        }
+
+        if (instance.IsDynamicColorWriteMaskSupported() &&
+            (write_mask != current_write_mask || is_dirty)) {
+            cmdbuf.setColorWriteMaskEXT(0, static_cast<vk::ColorComponentFlags>(write_mask));
         }
 
         cmdbuf.bindDescriptorSets(vk::PipelineBindPoint::eGraphics, *pipeline_layout, 0,
@@ -581,8 +611,9 @@ bool PipelineCache::UseProgrammableVertexShader(const Pica::RegsInternal& regs,
     auto res = curr_disk_cache->UseProgrammableVertexShader(regs, setup, layout);
 
     if (res.has_value()) {
-        current_shaders[ProgramType::VS] = (*res).second;
+        current_shaders[ProgramType::VS] = (*res).second.shader;
         shader_hashes[ProgramType::VS] = (*res).first;
+        vertex_program_id = (*res).second.program_id;
         return true;
     }
 
@@ -592,6 +623,7 @@ bool PipelineCache::UseProgrammableVertexShader(const Pica::RegsInternal& regs,
 void PipelineCache::UseTrivialVertexShader() {
     current_shaders[ProgramType::VS] = &trivial_vertex_shader;
     shader_hashes[ProgramType::VS] = 0;
+    vertex_program_id = 0;
 }
 
 bool PipelineCache::UseFixedGeometryShader(const Pica::RegsInternal& regs) {
