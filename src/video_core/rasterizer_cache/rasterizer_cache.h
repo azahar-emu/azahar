@@ -812,13 +812,28 @@ FramebufferHelper<T> RasterizerCache<T>::GetFramebufferSurfaces(bool using_color
 
     const s32 framebuffer_width = config.GetWidth();
     const s32 framebuffer_height = config.GetHeight();
-    const auto viewport_rect = regs.rasterizer.GetViewportRect();
-    const Common::Rectangle<u32> viewport_clamped = {
-        static_cast<u32>(std::clamp(viewport_rect.left, 0, framebuffer_width)),
-        static_cast<u32>(std::clamp(viewport_rect.top, 0, framebuffer_height)),
-        static_cast<u32>(std::clamp(viewport_rect.right, 0, framebuffer_width)),
-        static_cast<u32>(std::clamp(viewport_rect.bottom, 0, framebuffer_height)),
-    };
+    Common::Rectangle<u32> viewport_clamped{};
+    bool covered = false;
+    for (const auto& [viewport, rect] : regs.rasterizer.CalculateViewportWraps()) {
+        const Common::Rectangle<u32> clamped = {
+            static_cast<u32>(std::clamp(rect.left, 0, framebuffer_width)),
+            static_cast<u32>(std::clamp(rect.top, 0, framebuffer_height)),
+            static_cast<u32>(std::clamp(rect.right, 0, framebuffer_width)),
+            static_cast<u32>(std::clamp(rect.bottom, 0, framebuffer_height)),
+        };
+        if (clamped.GetWidth() == 0 || clamped.GetHeight() == 0) {
+            continue;
+        }
+        if (!covered) {
+            viewport_clamped = clamped;
+            covered = true;
+            continue;
+        }
+        viewport_clamped.left = std::min(viewport_clamped.left, clamped.left);
+        viewport_clamped.top = std::max(viewport_clamped.top, clamped.top);
+        viewport_clamped.right = std::max(viewport_clamped.right, clamped.right);
+        viewport_clamped.bottom = std::min(viewport_clamped.bottom, clamped.bottom);
+    }
 
     SurfaceParams color_params;
     color_params.is_tiled = true;
