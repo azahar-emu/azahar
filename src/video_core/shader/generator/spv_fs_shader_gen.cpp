@@ -803,7 +803,7 @@ Id FragmentModule::CompareShadow(Id pixel, Id z) {
     const Id pixel_s8{OpConvertUToF(f32_id, OpBitwiseAnd(u32_id, pixel, ConstU32(255u)))};
     const Id s8_f32{OpFMul(f32_id, pixel_s8, ConstF32(1.f / 255.f))};
     const Id d24_leq_z{OpULessThanEqual(bool_id, pixel_d24, z)};
-    return OpSelect(f32_id, d24_leq_z, ConstF32(0.f), s8_f32);
+    return OpSelect(f16_id, d24_leq_z, ConstF16(0.f), ToF16(s8_f32));
 }
 
 Id FragmentModule::SampleShadow() {
@@ -826,8 +826,8 @@ Id FragmentModule::SampleShadow() {
     const Id coord{OpFma(f32vec_ids.Get(2), OpConvertSToF(f32vec_ids.Get(2), px_size), texcoord0,
                          ConstF32(-0.5f, -0.5f))};
     const Id coord_floor{OpFloor(f32vec_ids.Get(2), coord)};
-    const Id f{OpFSub(f32vec_ids.Get(2), coord, coord_floor)};
-    const Id i{OpConvertFToS(i32vec_ids.Get(2), coord_floor)};
+    const Id frac{ToF16(OpFSub(f32vec_ids.Get(2), coord, coord_floor), 2)};
+    const Id integer{OpConvertFToS(i32vec_ids.Get(2), coord_floor)};
 
     const auto sample_shadow2D = [&](Id uv) -> Id {
         const Id true_label{OpLabel()};
@@ -848,22 +848,22 @@ Id FragmentModule::SampleShadow() {
         const Id result{CompareShadow(px_texel_x, z)};
         OpBranch(end_label);
         AddLabel(end_label);
-        return OpPhi(f32_id, ConstF32(1.f), true_label, result, false_label);
+        return OpPhi(f16_id, ConstF16(1.f), true_label, result, false_label);
     };
 
     const Id s_xy{
-        OpCompositeConstruct(f32vec_ids.Get(2), sample_shadow2D(i),
-                             sample_shadow2D(OpIAdd(i32vec_ids.Get(2), i, ConstS32(1, 0))))};
+        OpCompositeConstruct(f16vec_ids.Get(2), sample_shadow2D(integer),
+                             sample_shadow2D(OpIAdd(i32vec_ids.Get(2), integer, ConstS32(1, 0))))};
     const Id s_zw{OpCompositeConstruct(
-        f32vec_ids.Get(2), sample_shadow2D(OpIAdd(i32vec_ids.Get(2), i, ConstS32(0, 1))),
-        sample_shadow2D(OpIAdd(i32vec_ids.Get(2), i, ConstS32(1, 1))))};
-    const Id f_yy{OpVectorShuffle(f32vec_ids.Get(2), f, f, 1, 1)};
-    const Id t{OpFMix(f32vec_ids.Get(2), s_xy, s_zw, f_yy)};
-    const Id t_x{OpCompositeExtract(f32_id, t, 0)};
-    const Id t_y{OpCompositeExtract(f32_id, t, 1)};
-    const Id a_x{OpCompositeExtract(f32_id, f, 0)};
-    const Id val{OpFMix(f32_id, t_x, t_y, a_x)};
-    return OpCompositeConstruct(f32vec_ids.Get(4), val, val, val, val);
+        f16vec_ids.Get(2), sample_shadow2D(OpIAdd(i32vec_ids.Get(2), integer, ConstS32(0, 1))),
+        sample_shadow2D(OpIAdd(i32vec_ids.Get(2), integer, ConstS32(1, 1))))};
+    const Id f_yy{OpVectorShuffle(f16vec_ids.Get(2), frac, frac, 1, 1)};
+    const Id t{OpFMix(f16vec_ids.Get(2), s_xy, s_zw, f_yy)};
+    const Id t_x{OpCompositeExtract(f16_id, t, 0)};
+    const Id t_y{OpCompositeExtract(f16_id, t, 1)};
+    const Id a_x{OpCompositeExtract(f16_id, frac, 0)};
+    const Id val{OpFMix(f16_id, t_x, t_y, a_x)};
+    return OpCompositeConstruct(f16vec_ids.Get(4), val, val, val, val);
 }
 
 Id FragmentModule::AppendProcTexShiftOffset(Id v, ProcTexShift mode, ProcTexClamp clamp_mode) {
