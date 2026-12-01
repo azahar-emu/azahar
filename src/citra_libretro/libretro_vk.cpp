@@ -5,6 +5,8 @@
 #include <algorithm>
 #include <memory>
 #include <stdexcept>
+#include <string>
+#include <string_view>
 #include <vector>
 #include <boost/container/static_vector.hpp>
 #include <fmt/format.h>
@@ -20,6 +22,17 @@
 #include <vk_mem_alloc.h>
 
 static const struct retro_hw_render_interface_vulkan* vulkan_intf;
+
+namespace {
+
+std::vector<std::string> device_extensions;
+
+bool IsDeviceExtensionEnabled(std::string_view extension_name) {
+    return std::find(device_extensions.begin(), device_extensions.end(), extension_name) !=
+           device_extensions.end();
+}
+
+} // namespace
 
 namespace LibRetro {
 
@@ -67,6 +80,7 @@ bool CreateVulkanDevice(struct retro_vulkan_context* context, VkInstance instanc
                         const VkPhysicalDeviceFeatures* required_features) {
 
     LOG_INFO(Render_Vulkan, "CreateDevice callback invoked - negotiating Vulkan device creation");
+    device_extensions.clear();
 
     // Get available extensions for this physical device
     uint32_t ext_count = 0;
@@ -115,20 +129,14 @@ bool CreateVulkanDevice(struct retro_vulkan_context* context, VkInstance instanc
     const bool has_fragment_shader_interlock = AddExtensionIfAvailable(
         enabled_exts, available_exts, VK_EXT_FRAGMENT_SHADER_INTERLOCK_EXTENSION_NAME);
 
-    // Keep VK_EXT_extended_dynamic_state off where Instance::CreateDevice() blacklists it
-    PFN_vkGetPhysicalDeviceProperties2 vkGetPhysicalDeviceProperties2 =
-        (PFN_vkGetPhysicalDeviceProperties2)get_instance_proc_addr(
-            instance, "vkGetPhysicalDeviceProperties2");
-    VkPhysicalDeviceDriverProperties driver_properties{
-        VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRIVER_PROPERTIES};
-    VkPhysicalDeviceProperties2 properties{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2};
-    properties.pNext = &driver_properties;
-    vkGetPhysicalDeviceProperties2(gpu, &properties);
-    const bool has_extended_dynamic_state =
-        driver_properties.driverID != VK_DRIVER_ID_QUALCOMM_PROPRIETARY &&
-        driver_properties.driverID != VK_DRIVER_ID_ARM_PROPRIETARY &&
-        AddExtensionIfAvailable(enabled_exts, available_exts,
-                                VK_EXT_EXTENDED_DYNAMIC_STATE_EXTENSION_NAME);
+    // Enable dynamic state extensions unconditionally when advertised; driver-specific blacklists
+    // live in Instance::CreateDevice() so LibRetro stays in sync with standalone builds
+    const bool has_extended_dynamic_state = AddExtensionIfAvailable(
+        enabled_exts, available_exts, VK_EXT_EXTENDED_DYNAMIC_STATE_EXTENSION_NAME);
+    const bool has_extended_dynamic_state3 = AddExtensionIfAvailable(
+        enabled_exts, available_exts, VK_EXT_EXTENDED_DYNAMIC_STATE_3_EXTENSION_NAME);
+    const bool has_vertex_input_dynamic_state = AddExtensionIfAvailable(
+        enabled_exts, available_exts, VK_EXT_VERTEX_INPUT_DYNAMIC_STATE_EXTENSION_NAME);
 
     // Timeline semaphores stay off: MasterSemaphoreLibRetro uses fences instead
     // AddExtensionIfAvailable(enabled_exts, available_exts,
@@ -265,6 +273,29 @@ bool CreateVulkanDevice(struct retro_vulkan_context* context, VkInstance instanc
         enable_supported_features(extended_dynamic_state_features);
     }
 
+    // Instance::CreateDevice() only uses colorBlendEquation and colorWriteMask from EDS3
+    VkPhysicalDeviceExtendedDynamicState3FeaturesEXT extended_dynamic_state3_features{
+        VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTENDED_DYNAMIC_STATE_3_FEATURES_EXT};
+    if (has_extended_dynamic_state3) {
+        VkPhysicalDeviceExtendedDynamicState3FeaturesEXT supported{
+            VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTENDED_DYNAMIC_STATE_3_FEATURES_EXT};
+        VkPhysicalDeviceFeatures2 supported_features{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2};
+        supported_features.pNext = &supported;
+        vkGetPhysicalDeviceFeatures2(gpu, &supported_features);
+        extended_dynamic_state3_features.extendedDynamicState3ColorBlendEquation =
+            supported.extendedDynamicState3ColorBlendEquation;
+        extended_dynamic_state3_features.extendedDynamicState3ColorWriteMask =
+            supported.extendedDynamicState3ColorWriteMask;
+        extended_dynamic_state3_features.pNext = enabled_features.pNext;
+        enabled_features.pNext = &extended_dynamic_state3_features;
+    }
+
+    VkPhysicalDeviceVertexInputDynamicStateFeaturesEXT vertex_input_dynamic_state_features{
+        VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VERTEX_INPUT_DYNAMIC_STATE_FEATURES_EXT};
+    if (has_vertex_input_dynamic_state) {
+        enable_supported_features(vertex_input_dynamic_state_features);
+    }
+
     VkDeviceCreateInfo device_info{VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO};
     device_info.queueCreateInfoCount = 1;
     device_info.pQueueCreateInfos = &queue_info;
@@ -283,6 +314,7 @@ bool CreateVulkanDevice(struct retro_vulkan_context* context, VkInstance instanc
         LOG_CRITICAL(Render_Vulkan, "vkCreateDevice failed: {}", static_cast<int>(result));
         return false;
     }
+    device_extensions.assign(enabled_exts.begin(), enabled_exts.end());
 
     // Get the queue
     PFN_vkGetDeviceQueue vkGetDeviceQueue =
@@ -390,19 +422,31 @@ LibRetroVKInstance::LibRetroVKInstance(Frontend::EmuWindow& window,
     // Now run device capability detection with dispatcher initialized
     CreateDevice();
 
-    // LibRetro-specific: Validate function pointers are actually available
-    // LibRetro's device may not have loaded all extension functions even if extensions are
-    // available
-    if (extended_dynamic_state) {
-        if (!VULKAN_HPP_DEFAULT_DISPATCHER.vkCmdSetCullModeEXT ||
-            !VULKAN_HPP_DEFAULT_DISPATCHER.vkCmdSetDepthTestEnableEXT ||
-            !VULKAN_HPP_DEFAULT_DISPATCHER.vkCmdSetDepthWriteEnableEXT ||
-            !VULKAN_HPP_DEFAULT_DISPATCHER.vkCmdSetFrontFaceEXT) {
-            LOG_WARNING(Render_Vulkan, "Extended dynamic state function pointers not available in "
-                                       "LibRetro context, disabling");
-            extended_dynamic_state = false;
+    // Instance::CreateDevice() checks physical device support, not what the frontend enabled on
+    // the VkDevice (e.g. if the frontend skipped CreateVulkanDevice() negotiation). Disable any
+    // dynamic state whose extension or command entry points are missing.
+    const auto disable_without = [](bool& flag, const char* extension, bool has_procs,
+                                    const char* name) {
+        if (flag && (!IsDeviceExtensionEnabled(extension) || !has_procs)) {
+            LOG_WARNING(Render_Vulkan, "{} not enabled in LibRetro context, disabling", name);
+            flag = false;
         }
-    }
+    };
+    disable_without(extended_dynamic_state, VK_EXT_EXTENDED_DYNAMIC_STATE_EXTENSION_NAME,
+                    VULKAN_HPP_DEFAULT_DISPATCHER.vkCmdSetCullModeEXT &&
+                        VULKAN_HPP_DEFAULT_DISPATCHER.vkCmdSetDepthTestEnableEXT &&
+                        VULKAN_HPP_DEFAULT_DISPATCHER.vkCmdSetDepthWriteEnableEXT &&
+                        VULKAN_HPP_DEFAULT_DISPATCHER.vkCmdSetFrontFaceEXT,
+                    "Extended dynamic state");
+    disable_without(dynamic_blend_equation, VK_EXT_EXTENDED_DYNAMIC_STATE_3_EXTENSION_NAME,
+                    VULKAN_HPP_DEFAULT_DISPATCHER.vkCmdSetColorBlendEquationEXT != nullptr,
+                    "Dynamic color blend equation");
+    disable_without(dynamic_color_write_mask, VK_EXT_EXTENDED_DYNAMIC_STATE_3_EXTENSION_NAME,
+                    VULKAN_HPP_DEFAULT_DISPATCHER.vkCmdSetColorWriteMaskEXT != nullptr,
+                    "Dynamic color write mask");
+    disable_without(vertex_input_dynamic_state, VK_EXT_VERTEX_INPUT_DYNAMIC_STATE_EXTENSION_NAME,
+                    VULKAN_HPP_DEFAULT_DISPATCHER.vkCmdSetVertexInputEXT != nullptr,
+                    "Vertex input dynamic state");
 
     if (timeline_semaphores) {
         if (!VULKAN_HPP_DEFAULT_DISPATCHER.vkGetSemaphoreCounterValueKHR) {
