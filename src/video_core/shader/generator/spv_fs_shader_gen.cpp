@@ -867,86 +867,86 @@ Id FragmentModule::SampleShadow() {
 }
 
 Id FragmentModule::AppendProcTexShiftOffset(Id v, ProcTexShift mode, ProcTexClamp clamp_mode) {
-    const Id offset{clamp_mode == ProcTexClamp::MirroredRepeat ? ConstF32(1.f) : ConstF32(0.5f)};
+    const Id offset{clamp_mode == ProcTexClamp::MirroredRepeat ? ConstF16(1.f) : ConstF16(0.5f)};
     const Id v_i32{OpConvertFToS(i32_id, v)};
 
     const auto shift = [&](bool even) -> Id {
         const Id temp1{
             OpSDiv(i32_id, even ? OpIAdd(i32_id, v_i32, ConstS32(1)) : v_i32, ConstS32(2))};
-        const Id temp2{OpConvertSToF(f32_id, OpSMod(i32_id, temp1, ConstS32(2)))};
-        return OpFMul(f32_id, offset, temp2);
+        const Id temp2{OpConvertSToF(f16_id, OpSMod(i32_id, temp1, ConstS32(2)))};
+        return OpFMul(f16_id, offset, temp2);
     };
 
     switch (mode) {
     case ProcTexShift::None:
-        return ConstF32(0.f);
+        return ConstF16(0.f);
     case ProcTexShift::Odd:
         return shift(false);
     case ProcTexShift::Even:
         return shift(true);
     default:
         LOG_CRITICAL(Render, "Unknown shift mode {}", mode);
-        return ConstF32(0.f);
+        return ConstF16(0.f);
     }
 }
 
 Id FragmentModule::AppendProcTexClamp(Id var, ProcTexClamp mode) {
-    const Id zero{ConstF32(0.f)};
-    const Id one{ConstF32(1.f)};
+    const Id zero{ConstF16(0.f)};
+    const Id one{ConstF16(1.f)};
 
     const auto mirrored_repeat = [&]() -> Id {
-        const Id fract{OpFract(f32_id, var)};
+        const Id fract{OpFract(f16_id, var)};
         const Id cond{OpIEqual(bool_id, OpSMod(i32_id, OpConvertFToS(i32_id, var), ConstS32(2)),
                                ConstS32(0))};
-        return OpSelect(f32_id, cond, fract, OpFSub(f32_id, one, fract));
+        return OpSelect(f16_id, cond, fract, OpFSub(f16_id, one, fract));
     };
 
     switch (mode) {
     case ProcTexClamp::ToZero:
-        return OpSelect(f32_id, OpFOrdGreaterThan(bool_id, var, one), zero, var);
+        return OpSelect(f16_id, OpFOrdGreaterThan(bool_id, var, one), zero, var);
     case ProcTexClamp::ToEdge:
-        return OpFMin(f32_id, var, one);
+        return OpFMin(f16_id, var, one);
     case ProcTexClamp::SymmetricalRepeat:
-        return OpFract(f32_id, var);
+        return OpFract(f16_id, var);
     case ProcTexClamp::MirroredRepeat:
         return mirrored_repeat();
     case ProcTexClamp::Pulse:
-        return OpSelect(f32_id, OpFOrdGreaterThan(bool_id, var, ConstF32(0.5f)), one, zero);
+        return OpSelect(f16_id, OpFOrdGreaterThan(bool_id, var, ConstF16(0.5f)), one, zero);
     default:
         LOG_CRITICAL(Render, "Unknown clamp mode {}", mode);
-        return OpFMin(f32_id, var, one);
+        return OpFMin(f16_id, var, one);
     }
 }
 
 Id FragmentModule::AppendProcTexCombineAndMap(ProcTexCombiner combiner, Id u, Id v, Id offset) {
     const auto combined = [&]() -> Id {
-        const Id u2v2{OpFma(f32_id, u, u, OpFMul(f32_id, v, v))};
+        const Id u2v2{OpFma(f16_id, u, u, OpFMul(f16_id, v, v))};
         switch (combiner) {
         case ProcTexCombiner::U:
             return u;
         case ProcTexCombiner::U2:
-            return OpFMul(f32_id, u, u);
+            return OpFMul(f16_id, u, u);
         case TexturingRegs::ProcTexCombiner::V:
             return v;
         case TexturingRegs::ProcTexCombiner::V2:
-            return OpFMul(f32_id, v, v);
+            return OpFMul(f16_id, v, v);
         case TexturingRegs::ProcTexCombiner::Add:
-            return OpFMul(f32_id, OpFAdd(f32_id, u, v), ConstF32(0.5f));
+            return OpFMul(f16_id, OpFAdd(f16_id, u, v), ConstF16(0.5f));
         case TexturingRegs::ProcTexCombiner::Add2:
-            return OpFMul(f32_id, u2v2, ConstF32(0.5f));
+            return OpFMul(f16_id, u2v2, ConstF16(0.5f));
         case TexturingRegs::ProcTexCombiner::SqrtAdd2:
-            return OpFMin(f32_id, OpSqrt(f32_id, u2v2), ConstF32(1.f));
+            return OpFMin(f16_id, OpSqrt(f16_id, u2v2), ConstF16(1.f));
         case TexturingRegs::ProcTexCombiner::Min:
-            return OpFMin(f32_id, u, v);
+            return OpFMin(f16_id, u, v);
         case TexturingRegs::ProcTexCombiner::Max:
-            return OpFMax(f32_id, u, v);
+            return OpFMax(f16_id, u, v);
         case TexturingRegs::ProcTexCombiner::RMax: {
-            const Id r{OpFma(f32_id, OpFAdd(f32_id, u, v), ConstF32(0.5f), OpSqrt(f32_id, u2v2))};
-            return OpFMin(f32_id, OpFMul(f32_id, r, ConstF32(0.5f)), ConstF32(1.f));
+            const Id r{OpFma(f16_id, OpFAdd(f16_id, u, v), ConstF16(0.5f), OpSqrt(f16_id, u2v2))};
+            return OpFMin(f16_id, OpFMul(f16_id, r, ConstF16(0.5f)), ConstF16(1.f));
         }
         default:
             LOG_CRITICAL(Render, "Unknown combiner {}", combiner);
-            return ConstF32(0.f);
+            return ConstF16(0.f);
         }
     }();
 
@@ -1103,60 +1103,65 @@ Id FragmentModule::ProcTexSampler() {
     // Define noise tables at the beginning of the function
     if (config.proctex.noise_enable) {
         noise1d_table =
-            DefineVar<false>(TypeArray(i32_id, ConstU32(16u)), spv::StorageClass::Function);
+            Name(DefineVar<false>(TypeArray(i32_id, ConstU32(16u)), spv::StorageClass::Function),
+                 "noise1d_table");
         noise2d_table =
-            DefineVar<false>(TypeArray(i32_id, ConstU32(16u)), spv::StorageClass::Function);
+            Name(DefineVar<false>(TypeArray(i32_id, ConstU32(16u)), spv::StorageClass::Function),
+                 "noise2d_table");
     }
-    lut_offsets = DefineVar<false>(TypeArray(i32_id, ConstU32(8u)), spv::StorageClass::Function);
+    lut_offsets =
+        Name(DefineVar<false>(TypeArray(i32_id, ConstU32(8u)), spv::StorageClass::Function),
+             "lut_offsets");
 
-    Id uv{};
+    Id uv_f32{};
     if (config.proctex.coord < 3) {
         const Id texcoord{OpLoad(f32vec_ids.Get(2), texcoord_id[config.proctex.coord.Value()])};
-        uv = OpFAbs(f32vec_ids.Get(2), texcoord);
+        uv_f32 = OpFAbs(f32vec_ids.Get(2), texcoord);
     } else {
         LOG_CRITICAL(Render, "Unexpected proctex.coord >= 3");
-        uv = OpFAbs(f32vec_ids.Get(2), OpLoad(f32vec_ids.Get(2), texcoord_id[0]));
+        uv_f32 = OpFAbs(f32vec_ids.Get(2), OpLoad(f32vec_ids.Get(2), texcoord_id[0]));
     }
+    Id uv_f16{ToF16(uv_f32, 2)};
 
     // This LOD formula is the same as the LOD upper limit defined in OpenGL.
     // f(x, y) <= m_u + m_v + m_w
     // (See OpenGL 4.6 spec, 8.14.1 - Scale Factor and Level-of-Detail)
     // Note: this is different from the one normal 2D textures use.
-    const Id uv_1{OpFAbs(f32vec_ids.Get(2), OpDPdx(f32vec_ids.Get(2), uv))};
-    const Id uv_2{OpFAbs(f32vec_ids.Get(2), OpDPdy(f32vec_ids.Get(2), uv))};
-    const Id duv{OpFMax(f32vec_ids.Get(2), uv_1, uv_2)};
+    const Id uv_1{OpFAbs(f16vec_ids.Get(2), ToF16(OpDPdx(f32vec_ids.Get(2), uv_f32), 2))};
+    const Id uv_2{OpFAbs(f16vec_ids.Get(2), ToF16(OpDPdy(f32vec_ids.Get(2), uv_f32), 2))};
+    const Id duv{OpFMax(f16vec_ids.Get(2), uv_1, uv_2)};
 
     // unlike normal texture, the bias is inside the log2
-    const Id proctex_bias{GetShaderDataMember(f32_id, ConstS32(16))};
+    const Id proctex_bias{ToF16(GetShaderDataMember(f32_id, ConstS32(16)))};
     const Id bias{
-        OpFMul(f32_id, ConstF32(static_cast<f32>(config.proctex.lut_width)), proctex_bias)};
+        OpFMul(f16_id, ConstF16(static_cast<f32>(config.proctex.lut_width)), proctex_bias)};
     const Id duv_xy{
-        OpFAdd(f32_id, OpCompositeExtract(f32_id, duv, 0), OpCompositeExtract(f32_id, duv, 1))};
+        OpFAdd(f16_id, OpCompositeExtract(f16_id, duv, 0), OpCompositeExtract(f16_id, duv, 1))};
 
-    Id lod{OpLog2(f32_id, OpFMul(f32_id, OpFAbs(f32_id, bias), duv_xy))};
-    lod = OpSelect(f32_id, OpFOrdEqual(bool_id, proctex_bias, ConstF32(0.f)), ConstF32(0.f), lod);
+    Id lod{OpLog2(f16_id, OpFMul(f16_id, OpFAbs(f16_id, bias), duv_xy))};
+    lod = OpSelect(f16_id, OpFOrdEqual(bool_id, proctex_bias, ConstF16(0.f)), ConstF16(0.f), lod);
     lod =
-        OpFClamp(f32_id, lod, ConstF32(std::max(0.0f, static_cast<float>(config.proctex.lod_min))),
-                 ConstF32(std::min(7.0f, static_cast<float>(config.proctex.lod_max))));
+        OpFClamp(f16_id, lod, ConstF16(std::max(0.0f, static_cast<float>(config.proctex.lod_min))),
+                 ConstF16(std::min(7.0f, static_cast<float>(config.proctex.lod_max))));
 
     // Get shift offset before noise generation
-    const Id u_shift{AppendProcTexShiftOffset(OpCompositeExtract(f32_id, uv, 1),
+    const Id u_shift{AppendProcTexShiftOffset(OpCompositeExtract(f16_id, uv_f16, 1),
                                               config.proctex.u_shift, config.proctex.u_clamp)};
-    const Id v_shift{AppendProcTexShiftOffset(OpCompositeExtract(f32_id, uv, 0),
+    const Id v_shift{AppendProcTexShiftOffset(OpCompositeExtract(f16_id, uv_f16, 0),
                                               config.proctex.v_shift, config.proctex.v_clamp)};
 
     // Generate noise
     if (config.proctex.noise_enable) {
-        const Id proctex_noise_a{GetShaderDataMember(f32vec_ids.Get(2), ConstS32(21))};
-        const Id noise_coef{ProcTexNoiseCoef(uv)};
-        uv = OpFAdd(f32vec_ids.Get(2), uv,
-                    OpVectorTimesScalar(f32vec_ids.Get(2), proctex_noise_a, noise_coef));
-        uv = OpFAbs(f32vec_ids.Get(2), uv);
+        const Id proctex_noise_a{ToF16(GetShaderDataMember(f32vec_ids.Get(2), ConstS32(21)), 2)};
+        const Id noise_coef{ProcTexNoiseCoef(uv_f16)};
+        uv_f16 = OpFAdd(f16vec_ids.Get(2), uv_f16,
+                        OpVectorTimesScalar(f16vec_ids.Get(2), proctex_noise_a, noise_coef));
+        uv_f16 = OpFAbs(f16vec_ids.Get(2), uv_f16);
     }
 
     // Shift
-    Id u{OpFAdd(f32_id, OpCompositeExtract(f32_id, uv, 0), u_shift)};
-    Id v{OpFAdd(f32_id, OpCompositeExtract(f32_id, uv, 1), v_shift)};
+    Id u{OpFAdd(f16_id, OpCompositeExtract(f16_id, uv_f16, 0), u_shift)};
+    Id v{OpFAdd(f16_id, OpCompositeExtract(f16_id, uv_f16, 1), v_shift)};
 
     // Clamp
     u = AppendProcTexClamp(u, config.proctex.u_clamp);
@@ -1176,16 +1181,16 @@ Id FragmentModule::ProcTexSampler() {
     }
     case ProcTexFilter::NearestMipmapNearest:
     case ProcTexFilter::LinearMipmapNearest: {
-        final_color = SampleProcTexColor(lut_coord, OpConvertFToS(i32_id, OpRound(f32_id, lod)));
+        final_color = SampleProcTexColor(lut_coord, OpConvertFToS(i32_id, OpRound(f16_id, lod)));
         break;
     }
     case ProcTexFilter::NearestMipmapLinear:
     case ProcTexFilter::LinearMipmapLinear: {
         const Id lod_i{OpConvertFToS(i32_id, lod)};
-        const Id lod_f{OpFract(f32_id, lod)};
+        const Id lod_f{OpFract(f16_id, lod)};
         const Id color1{SampleProcTexColor(lut_coord, lod_i)};
         const Id color2{SampleProcTexColor(lut_coord, OpIAdd(i32_id, lod_i, ConstS32(1)))};
-        final_color = OpFMix(f32_id, color1, color2, lod_f);
+        final_color = OpFMix(f16_id, color1, color2, lod_f);
         break;
     }
     }
@@ -1194,7 +1199,7 @@ Id FragmentModule::ProcTexSampler() {
         const Id proctex_alpha_map_offset{GetShaderDataMember(i32_id, ConstS32(13))};
         const Id final_alpha{AppendProcTexCombineAndMap(config.proctex.alpha_combiner, u, v,
                                                         proctex_alpha_map_offset)};
-        final_color = OpCompositeInsert(f32vec_ids.Get(4), final_alpha, final_color, 3);
+        final_color = OpCompositeInsert(f16vec_ids.Get(4), final_alpha, final_color, 3);
     }
 
     return final_color;
@@ -1243,17 +1248,17 @@ Id FragmentModule::Byteround(Id variable_id, u32 size) {
 }
 
 Id FragmentModule::ProcTexLookupLUT(Id offset, Id coord) {
-    coord = OpFMul(f32_id, coord, ConstF32(128.f));
-    const Id index_i{OpFClamp(f32_id, OpFloor(f32_id, coord), ConstF32(0.f), ConstF32(127.0f))};
-    const Id index_f{OpFSub(f32_id, coord, index_i)};
+    coord = OpFMul(f16_id, coord, ConstF16(128.f));
+    const Id index_i{OpFClamp(f16_id, OpFloor(f16_id, coord), ConstF16(0.f), ConstF16(127.0f))};
+    const Id index_f{OpFSub(f16_id, coord, index_i)};
     const Id p{OpIAdd(i32_id, OpConvertFToS(i32_id, index_i), offset)};
     if (!Sirit::ValidId(texture_buffer_lut_rg)) {
         texture_buffer_lut_rg = OpLoad(image_buffer_id, texture_buffer_lut_rg_id);
     }
-    const Id entry{OpImageFetch(f32vec_ids.Get(4), texture_buffer_lut_rg, p)};
-    const Id entry_r{OpCompositeExtract(f32_id, entry, 0)};
-    const Id entry_g{OpCompositeExtract(f32_id, entry, 1)};
-    return OpFClamp(f32_id, OpFma(f32_id, entry_g, index_f, entry_r), ConstF32(0.f), ConstF32(1.f));
+    const Id entry{ToF16(OpImageFetch(f32vec_ids.Get(4), texture_buffer_lut_rg, p), 4)};
+    const Id entry_r{OpCompositeExtract(f16_id, entry, 0)};
+    const Id entry_g{OpCompositeExtract(f16_id, entry, 1)};
+    return OpFClamp(f16_id, OpFma(f16_id, entry_g, index_f, entry_r), ConstF16(0.f), ConstF16(1.f));
 };
 
 Id FragmentModule::ProcTexNoiseCoef(Id x) {
@@ -1271,8 +1276,8 @@ Id FragmentModule::ProcTexNoiseCoef(Id x) {
     const auto proctex_noise_rand2D = [&](Id point) -> Id {
         InitTableS32(noise2d_table, 10, 2, 15, 8, 0, 7, 4, 5, 5, 13, 2, 6, 13, 9, 3, 14);
         const Id table_ptr{TypePointer(spv::StorageClass::Function, i32_id)};
-        const Id point_x{OpConvertFToS(i32_id, OpCompositeExtract(f32_id, point, 0))};
-        const Id point_y{OpConvertFToS(i32_id, OpCompositeExtract(f32_id, point, 1))};
+        const Id point_x{OpConvertFToS(i32_id, OpCompositeExtract(f16_id, point, 0))};
+        const Id point_y{OpConvertFToS(i32_id, OpCompositeExtract(f16_id, point, 1))};
         const Id u2{proctex_noise_rand1D(point_x)};
         const Id cond{OpIEqual(bool_id, OpBitwiseAnd(i32_id, u2, ConstS32(3)), ConstS32(1))};
         const Id table_value{OpLoad(i32_id, OpAccessChain(table_ptr, noise2d_table, u2))};
@@ -1283,37 +1288,37 @@ Id FragmentModule::ProcTexNoiseCoef(Id x) {
         v2 = OpIAdd(i32_id, v2, OpIAdd(i32_id, u2, ConstS32(10)));
         v2 = OpBitwiseAnd(i32_id, v2, ConstS32(0xF));
         v2 = OpBitwiseXor(i32_id, v2, table_value);
-        return OpFma(f32_id, OpConvertSToF(f32_id, v2), ConstF32(2.f / 15.f), ConstF32(-1.f));
+        return OpFma(f16_id, OpConvertSToF(f16_id, v2), ConstF16(2.f / 15.f), ConstF16(-1.f));
     };
 
-    const Id proctex_noise_f{GetShaderDataMember(f32vec_ids.Get(2), ConstS32(20))};
-    const Id proctex_noise_p{GetShaderDataMember(f32vec_ids.Get(2), ConstS32(22))};
-    const Id grid{OpFMul(f32vec_ids.Get(2),
-                         OpVectorTimesScalar(f32vec_ids.Get(2), proctex_noise_f, ConstF32(9.f)),
-                         OpFAbs(f32vec_ids.Get(2), OpFAdd(f32vec_ids.Get(2), x, proctex_noise_p)))};
-    const Id point{OpFloor(f32vec_ids.Get(2), grid)};
-    const Id frac{OpFSub(f32vec_ids.Get(2), grid, point)};
-    const Id frac_x{OpCompositeExtract(f32_id, frac, 0)};
-    const Id frac_y{OpCompositeExtract(f32_id, frac, 1)};
-    const Id frac_x_y{OpFAdd(f32_id, frac_x, frac_y)};
-    const Id g0{OpFMul(f32_id, proctex_noise_rand2D(point), frac_x_y)};
-    const Id frac_x_y_min_one{OpFSub(f32_id, frac_x_y, ConstF32(1.f))};
-    const Id g1{OpFMul(f32_id,
-                       proctex_noise_rand2D(OpFAdd(f32vec_ids.Get(2), point, ConstF32(1.f, 0.f))),
+    const Id proctex_noise_f{ToF16(GetShaderDataMember(f32vec_ids.Get(2), ConstS32(20)), 2)};
+    const Id proctex_noise_p{ToF16(GetShaderDataMember(f32vec_ids.Get(2), ConstS32(22)), 2)};
+    const Id grid{OpFMul(f16vec_ids.Get(2),
+                         OpVectorTimesScalar(f16vec_ids.Get(2), proctex_noise_f, ConstF16(9.f)),
+                         OpFAbs(f16vec_ids.Get(2), OpFAdd(f16vec_ids.Get(2), x, proctex_noise_p)))};
+    const Id point{OpFloor(f16vec_ids.Get(2), grid)};
+    const Id frac{OpFSub(f16vec_ids.Get(2), grid, point)};
+    const Id frac_x{OpCompositeExtract(f16_id, frac, 0)};
+    const Id frac_y{OpCompositeExtract(f16_id, frac, 1)};
+    const Id frac_x_y{OpFAdd(f16_id, frac_x, frac_y)};
+    const Id g0{OpFMul(f16_id, proctex_noise_rand2D(point), frac_x_y)};
+    const Id frac_x_y_min_one{OpFSub(f16_id, frac_x_y, ConstF16(1.f))};
+    const Id g1{OpFMul(f16_id,
+                       proctex_noise_rand2D(OpFAdd(f16vec_ids.Get(2), point, ConstF16(1.f, 0.f))),
                        frac_x_y_min_one)};
-    const Id g2{OpFMul(f32_id,
-                       proctex_noise_rand2D(OpFAdd(f32vec_ids.Get(2), point, ConstF32(0.f, 1.f))),
+    const Id g2{OpFMul(f16_id,
+                       proctex_noise_rand2D(OpFAdd(f16vec_ids.Get(2), point, ConstF16(0.f, 1.f))),
                        frac_x_y_min_one)};
-    const Id frac_x_y_min_two{OpFSub(f32_id, frac_x_y, ConstF32(2.f))};
-    const Id g3{OpFMul(f32_id,
-                       proctex_noise_rand2D(OpFAdd(f32vec_ids.Get(2), point, ConstF32(1.f, 1.f))),
+    const Id frac_x_y_min_two{OpFSub(f16_id, frac_x_y, ConstF16(2.f))};
+    const Id g3{OpFMul(f16_id,
+                       proctex_noise_rand2D(OpFAdd(f16vec_ids.Get(2), point, ConstF16(1.f, 1.f))),
                        frac_x_y_min_two)};
     const Id proctex_noise_lut_offset{GetShaderDataMember(i32_id, ConstS32(11))};
     const Id x_noise{ProcTexLookupLUT(proctex_noise_lut_offset, frac_x)};
     const Id y_noise{ProcTexLookupLUT(proctex_noise_lut_offset, frac_y)};
-    const Id x0{OpFMix(f32_id, g0, g1, x_noise)};
-    const Id x1{OpFMix(f32_id, g2, g3, x_noise)};
-    return OpFMix(f32_id, x0, x1, y_noise);
+    const Id x0{OpFMix(f16_id, g0, g1, x_noise)};
+    const Id x1{OpFMix(f16_id, g2, g3, x_noise)};
+    return OpFMix(f16_id, x0, x1, y_noise);
 }
 
 Id FragmentModule::SampleProcTexColor(Id lut_coord, Id level) {
@@ -1325,7 +1330,7 @@ Id FragmentModule::SampleProcTexColor(Id lut_coord, Id level) {
     const Id lut_offset{OpLoad(i32_id, OpAccessChain(lut_ptr, lut_offsets, level))};
     // For the color lut, coord=0.0 is lut[offset] and coord=1.0 is lut[offset+width-1]
     lut_coord =
-        OpFMul(f32_id, lut_coord, OpConvertSToF(f32_id, OpISub(i32_id, lut_width, ConstS32(1))));
+        OpFMul(f16_id, lut_coord, OpConvertSToF(f16_id, OpISub(i32_id, lut_width, ConstS32(1))));
 
     if (!Sirit::ValidId(texture_buffer_lut_rgba)) {
         texture_buffer_lut_rgba = OpLoad(image_buffer_id, texture_buffer_lut_rgba_id);
@@ -1338,22 +1343,22 @@ Id FragmentModule::SampleProcTexColor(Id lut_coord, Id level) {
     case ProcTexFilter::LinearMipmapLinear:
     case ProcTexFilter::LinearMipmapNearest: {
         const Id lut_index_i{OpIAdd(i32_id, OpConvertFToS(i32_id, lut_coord), lut_offset)};
-        const Id lut_index_f{OpFract(f32_id, lut_coord)};
+        const Id lut_index_f{OpFract(f16_id, lut_coord)};
         const Id proctex_diff_lut_offset{GetShaderDataMember(i32_id, ConstS32(15))};
         const Id p1{OpIAdd(i32_id, lut_index_i, proctex_lut_offset)};
         const Id p2{OpIAdd(i32_id, lut_index_i, proctex_diff_lut_offset)};
-        const Id texel1{OpImageFetch(f32vec_ids.Get(4), texture_buffer_lut_rgba, p1)};
-        const Id texel2{OpImageFetch(f32vec_ids.Get(4), texture_buffer_lut_rgba, p2)};
-        return OpFAdd(f32vec_ids.Get(4), texel1,
-                      OpVectorTimesScalar(f32vec_ids.Get(4), texel2, lut_index_f));
+        const Id texel1{ToF16(OpImageFetch(f32vec_ids.Get(4), texture_buffer_lut_rgba, p1), 4)};
+        const Id texel2{ToF16(OpImageFetch(f32vec_ids.Get(4), texture_buffer_lut_rgba, p2), 4)};
+        return OpFAdd(f16vec_ids.Get(4), texel1,
+                      OpVectorTimesScalar(f16vec_ids.Get(4), texel2, lut_index_f));
     }
     case ProcTexFilter::Nearest:
     case ProcTexFilter::NearestMipmapLinear:
     case ProcTexFilter::NearestMipmapNearest: {
-        lut_coord = OpFAdd(f32_id, lut_coord, OpConvertSToF(f32_id, lut_offset));
-        const Id lut_coord_rounded{OpConvertFToS(i32_id, OpRound(f32_id, lut_coord))};
+        lut_coord = OpFAdd(f16_id, lut_coord, OpConvertSToF(f16_id, lut_offset));
+        const Id lut_coord_rounded{OpConvertFToS(i32_id, OpRound(f16_id, lut_coord))};
         const Id p{OpIAdd(i32_id, lut_coord_rounded, proctex_lut_offset)};
-        return OpImageFetch(f32vec_ids.Get(4), texture_buffer_lut_rgba, p);
+        return ToF16(OpImageFetch(f32vec_ids.Get(4), texture_buffer_lut_rgba, p), 4);
     }
     }
 
