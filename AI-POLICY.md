@@ -10,7 +10,7 @@ It describes whether or not contributions which have been exposed to AI or Large
 
 <br>
 
-#### 1. Objectionable use-cases
+### 1. Objectionable use-cases
 
 The following use-cases for AI/LLMs are **not permitted**. Behaviors marked with an asterisk (\*) may result in restrictions being placed on an offending contributor's ability to engage with Azahar's development, according to the process described in Section 3.1.
 
@@ -26,7 +26,7 @@ The following use-cases for AI/LLMs are **not permitted**. Behaviors marked with
 
 <br>
 
-#### 2. Acceptable use-cases
+### 2. Acceptable use-cases
 
 The following use-cases for AI/LLMs are considered generally acceptable, given appropriate disclosure by the contributor.
 
