@@ -222,8 +222,8 @@ void FragmentModule::WriteLighting() {
 
     // Compute fragment normals and tangents
     const auto perturbation = [&]() -> Id {
-        const Id texel{ToF16(
-            OpFunctionCall(f32vec_ids.Get(4), sample_tex_unit_func[lighting.bump_selector]), 4)};
+        const Id texel{
+            OpFunctionCall(f16vec_ids.Get(4), sample_tex_unit_func[lighting.bump_selector])};
         const Id texel_rgb{OpVectorShuffle(f16vec_ids.Get(3), texel, texel, 0, 1, 2)};
         const Id rgb_mul_two{OpVectorTimesScalar(f16vec_ids.Get(3), texel_rgb, ConstF16(2.f))};
         return OpFSub(f16vec_ids.Get(3), rgb_mul_two, ConstF16(1.f, 1.f, 1.f));
@@ -324,8 +324,7 @@ void FragmentModule::WriteLighting() {
 
     Id shadow{ConstF16(1.f, 1.f, 1.f, 1.f)};
     if (lighting.enable_shadow) {
-        shadow = OpFunctionCall(f32vec_ids.Get(4), sample_tex_unit_func[lighting.shadow_selector]);
-        shadow = ToF16(shadow, 4);
+        shadow = OpFunctionCall(f16vec_ids.Get(4), sample_tex_unit_func[lighting.shadow_selector]);
         if (lighting.shadow_invert) {
             shadow = OpFSub(f16vec_ids.Get(4), ConstF16(1.f, 1.f, 1.f, 1.f), shadow);
         }
@@ -955,12 +954,13 @@ Id FragmentModule::AppendProcTexCombineAndMap(ProcTexCombiner combiner, Id u, Id
 }
 
 void FragmentModule::DefineTexSampler(u32 texture_unit) {
-    const Id func_type{TypeFunction(f32vec_ids.Get(4))};
+    const Id func_type{TypeFunction(f16vec_ids.Get(4))};
     sample_tex_unit_func[texture_unit] =
-        OpFunction(f32vec_ids.Get(4), spv::FunctionControlMask::MaskNone, func_type);
+        Name(OpFunction(f16vec_ids.Get(4), spv::FunctionControlMask::MaskNone, func_type),
+             fmt::format("sample_tex_unit_{}", texture_unit));
     AddLabel(OpLabel());
 
-    const Id zero_vec{ConstF32(0.f, 0.f, 0.f, 0.f)};
+    const Id zero_vec{ConstF16(0.f, 0.f, 0.f, 0.f)};
 
     if (texture_unit == 0 &&
         config.texture.texture0_type == TexturingRegs::TextureConfig::Disabled) {
@@ -985,15 +985,17 @@ void FragmentModule::DefineTexSampler(u32 texture_unit) {
     u32 texcoord_num = texture_unit == 2 && config.texture.texture2_use_coord1 ? 1 : texture_unit;
     const Id texcoord{OpLoad(f32vec_ids.Get(2), texcoord_id[texcoord_num])};
 
-    const auto& texture_border_color = config.texture.texture_border_color[texture_unit];
+    const Pica::Shader::TextureBorder& texture_border_color =
+        config.texture.texture_border_color[texture_unit];
     if (texture_border_color.enable_s || texture_border_color.enable_t) {
-        const Id texcoord_s{OpCompositeExtract(f32_id, texcoord, 0)};
-        const Id texcoord_t{OpCompositeExtract(f32_id, texcoord, 1)};
+        const Id texcoord_f16{ToF16(texcoord, 2)};
+        const Id texcoord_s{OpCompositeExtract(f16_id, texcoord_f16, 0)};
+        const Id texcoord_t{OpCompositeExtract(f16_id, texcoord_f16, 1)};
 
-        const Id s_lt_zero{OpFOrdLessThan(bool_id, texcoord_s, ConstF32(0.0f))};
-        const Id s_gt_one{OpFOrdGreaterThan(bool_id, texcoord_s, ConstF32(1.0f))};
-        const Id t_lt_zero{OpFOrdLessThan(bool_id, texcoord_t, ConstF32(0.0f))};
-        const Id t_gt_one{OpFOrdGreaterThan(bool_id, texcoord_t, ConstF32(1.0f))};
+        const Id s_lt_zero{OpFOrdLessThan(bool_id, texcoord_s, ConstF16(0.0f))};
+        const Id s_gt_one{OpFOrdGreaterThan(bool_id, texcoord_s, ConstF16(1.0f))};
+        const Id t_lt_zero{OpFOrdLessThan(bool_id, texcoord_t, ConstF16(0.0f))};
+        const Id t_gt_one{OpFOrdGreaterThan(bool_id, texcoord_t, ConstF16(1.0f))};
 
         Id cond{};
         if (texture_border_color.enable_s && texture_border_color.enable_t) {
@@ -1010,7 +1012,7 @@ void FragmentModule::DefineTexSampler(u32 texture_unit) {
 
         AddLabel(border_label);
         const Id border_color{
-            GetShaderDataMember(f32vec_ids.Get(4), ConstS32(28), ConstU32(texture_unit))};
+            ToF16(GetShaderDataMember(f32vec_ids.Get(4), ConstS32(28), ConstU32(texture_unit)), 4)};
         OpReturnValue(border_color);
 
         AddLabel(not_border_label);
@@ -1026,16 +1028,19 @@ void FragmentModule::DefineTexSampler(u32 texture_unit) {
         const Id tex_size{OpImageQuerySizeLod(i32vec_ids.Get(2), tex_image, ConstS32(0))};
         const Id coord{
             OpFMul(f32vec_ids.Get(2), texcoord, OpConvertSToF(f32vec_ids.Get(2), tex_size))};
-        const Id abs_dfdx_coord{OpFAbs(f32vec_ids.Get(2), OpDPdx(f32vec_ids.Get(2), coord))};
-        const Id abs_dfdy_coord{OpFAbs(f32vec_ids.Get(2), OpDPdy(f32vec_ids.Get(2), coord))};
-        const Id d{OpFMax(f32vec_ids.Get(2), abs_dfdx_coord, abs_dfdy_coord)};
+        const Id abs_dfdx_coord{
+            OpFAbs(f16vec_ids.Get(2), ToF16(OpDPdx(f32vec_ids.Get(2), coord), 2))};
+        const Id abs_dfdy_coord{
+            OpFAbs(f16vec_ids.Get(2), ToF16(OpDPdy(f32vec_ids.Get(2), coord), 2))};
+        const Id d{OpFMax(f16vec_ids.Get(2), abs_dfdx_coord, abs_dfdy_coord)};
         const Id dx_dy_max{
-            OpFMax(f32_id, OpCompositeExtract(f32_id, d, 0), OpCompositeExtract(f32_id, d, 1))};
-        const Id lod{OpLog2(f32_id, dx_dy_max)};
-        const Id lod_bias{GetShaderDataMember(f32_id, ConstS32(27), ConstU32(texture_unit))};
-        const Id biased_lod{OpFAdd(f32_id, lod, lod_bias)};
-        return OpImageSampleExplicitLod(f32vec_ids.Get(4), sampled_image, texcoord,
-                                        spv::ImageOperandsMask::Lod, biased_lod);
+            OpFMax(f16_id, OpCompositeExtract(f16_id, d, 0), OpCompositeExtract(f16_id, d, 1))};
+        const Id lod{OpLog2(f16_id, dx_dy_max)};
+        const Id lod_bias{ToF16(GetShaderDataMember(f32_id, ConstS32(27), ConstU32(texture_unit)))};
+        const Id biased_lod{OpFAdd(f16_id, lod, lod_bias)};
+        return ToF16(OpImageSampleExplicitLod(f32vec_ids.Get(4), sampled_image, texcoord,
+                                              spv::ImageOperandsMask::Lod, ToF32(biased_lod)),
+                     4);
     };
 
     const auto sample_3d = [&](Id tex_id, bool projection) {
@@ -1046,9 +1051,9 @@ void FragmentModule::DefineTexSampler(u32 texture_unit) {
                                             OpCompositeExtract(f32_id, texcoord, 0),
                                             OpCompositeExtract(f32_id, texcoord, 1), texcoord0_w)};
         if (projection) {
-            return OpImageSampleProjImplicitLod(f32vec_ids.Get(4), sampled_image, coord);
+            return ToF16(OpImageSampleProjImplicitLod(f32vec_ids.Get(4), sampled_image, coord), 4);
         } else {
-            return OpImageSampleImplicitLod(f32vec_ids.Get(4), sampled_image, coord);
+            return ToF16(OpImageSampleImplicitLod(f32vec_ids.Get(4), sampled_image, coord), 4);
         }
     };
 
@@ -1381,13 +1386,13 @@ Id FragmentModule::GetSource(TevStageConfig::Source source, s32 index) {
     case Source::SecondaryFragmentColor:
         return secondary_fragment_color;
     case Source::Texture0:
-        return ToF16(OpFunctionCall(f32vec_ids.Get(4), sample_tex_unit_func[0]), 4);
+        return OpFunctionCall(f16vec_ids.Get(4), sample_tex_unit_func[0]);
     case Source::Texture1:
-        return ToF16(OpFunctionCall(f32vec_ids.Get(4), sample_tex_unit_func[1]), 4);
+        return OpFunctionCall(f16vec_ids.Get(4), sample_tex_unit_func[1]);
     case Source::Texture2:
-        return ToF16(OpFunctionCall(f32vec_ids.Get(4), sample_tex_unit_func[2]), 4);
+        return OpFunctionCall(f16vec_ids.Get(4), sample_tex_unit_func[2]);
     case Source::Texture3:
-        return ToF16(OpFunctionCall(f32vec_ids.Get(4), sample_tex_unit_func[3]), 4);
+        return OpFunctionCall(f16vec_ids.Get(4), sample_tex_unit_func[3]);
     case Source::PreviousBuffer:
         return combiner_buffer;
     case Source::Constant:
