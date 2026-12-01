@@ -84,6 +84,19 @@ struct RasterizerRegs {
         };
         const s32 width = size(viewport_size_x);
         const s32 height = size(viewport_size_y);
+
+        // Nearly every viewport ends inside the window on both axes, early exit.
+        const s32 left = viewport_corner.x;
+        const s32 bottom = viewport_corner.y;
+        const s32 right = left + width;
+        const s32 top = bottom + height;
+        boost::container::static_vector<ViewportWrapData, 25> wraps;
+        if (right > 0 && right <= WindowFragmentWrap && top > 0 && top <= WindowFragmentWrap) {
+            const Common::Rectangle<s32> rect{left, top, right, bottom};
+            wraps.push_back({rect, rect});
+            return wraps;
+        }
+
         const s32 reachable_width = std::min(width, MaxViewportPosition);
         const s32 reachable_height = std::min(height, MaxViewportPosition);
 
@@ -95,9 +108,8 @@ struct RasterizerRegs {
             return out;
         };
 
-        const auto xs = offsets(viewport_corner.x, reachable_width);
-        boost::container::static_vector<ViewportWrapData, 25> wraps;
-        for (const s32 y : offsets(viewport_corner.y, reachable_height)) {
+        const auto xs = offsets(left, reachable_width);
+        for (const s32 y : offsets(bottom, reachable_height)) {
             for (const s32 x : xs) {
                 // left, top, right, bottom
                 wraps.push_back({{x, y + height, x + width, y},

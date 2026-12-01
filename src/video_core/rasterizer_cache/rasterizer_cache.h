@@ -814,7 +814,8 @@ FramebufferHelper<T> RasterizerCache<T>::GetFramebufferSurfaces(bool using_color
     const s32 framebuffer_height = config.GetHeight();
     Common::Rectangle<u32> viewport_clamped{};
     bool covered = false;
-    for (const auto& [viewport, rect] : regs.rasterizer.CalculateViewportWraps()) {
+    const auto viewport_wraps = regs.rasterizer.CalculateViewportWraps();
+    for (const auto& [viewport, rect] : viewport_wraps) {
         const Common::Rectangle<u32> clamped = {
             static_cast<u32>(std::clamp(rect.left, 0, framebuffer_width)),
             static_cast<u32>(std::clamp(rect.top, 0, framebuffer_height)),
@@ -927,8 +928,12 @@ FramebufferHelper<T> RasterizerCache<T>::GetFramebufferSurfaces(bool using_color
         it->second = slot_framebuffers.insert(runtime, fb_params, color_surface, depth_surface);
     }
 
-    return FramebufferHelper<T>{this, &slot_framebuffers[it->second],
-                                regs.framebuffer.framebuffer.IsFlipped(), regs.rasterizer, fb_rect};
+    return FramebufferHelper<T>{this,
+                                &slot_framebuffers[it->second],
+                                regs.framebuffer.framebuffer.IsFlipped(),
+                                regs.rasterizer,
+                                viewport_wraps,
+                                fb_rect};
 }
 
 template <class T>

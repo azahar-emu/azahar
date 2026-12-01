@@ -72,16 +72,18 @@ class RasterizerCache;
 template <class T>
 class FramebufferHelper {
 public:
-    explicit FramebufferHelper(RasterizerCache<T>* res_cache_, typename T::Framebuffer* fb_,
-                               bool flip_rect, const Pica::RasterizerRegs& regs,
-                               Common::Rectangle<u32> surfaces_rect)
+    explicit FramebufferHelper(
+        RasterizerCache<T>* res_cache_, typename T::Framebuffer* fb_, bool flip_rect,
+        const Pica::RasterizerRegs& regs,
+        std::span<const Pica::RasterizerRegs::ViewportWrapData> viewport_wraps,
+        Common::Rectangle<u32> surfaces_rect)
         : res_cache{res_cache_}, fb{fb_} {
         const u32 res_scale = fb->Scale();
         const u32 height = surfaces_rect.GetHeight() / res_scale;
 
         // Determine the viewport and draw rectangle (render area + scissor) of every wrap of the
         // viewport that reaches the framebuffer, and the draw rectangle that covers them all
-        for (auto [viewport_rect, reachable_rect] : regs.CalculateViewportWraps()) {
+        for (auto [viewport_rect, reachable_rect] : viewport_wraps) {
             if (flip_rect) {
                 viewport_rect = viewport_rect.VerticalMirror(height);
                 reachable_rect = reachable_rect.VerticalMirror(height);
