@@ -425,7 +425,8 @@ void FragmentModule::WriteLighting() {
 
     // Scale of a lighting LUT (0 to 6 for d0, d1, sp, fr, rr, rg, rb), from the uniforms
     const auto lut_scale = [this](s32 lut) -> Id {
-        return GetShaderDataMember(f32_id, ConstS32(30), ConstS32(lut / 4), ConstS32(lut % 4));
+        return ToF16(
+            GetShaderDataMember(f32_id, ConstS32(30), ConstS32(lut / 4), ConstS32(lut % 4)));
     };
 
     // Load the LUT texture outside the conditional attenuation blocks, so that every lookup can
@@ -442,9 +443,13 @@ void FragmentModule::WriteLighting() {
             const Id member_type = member < 6 ? f32vec_ids.Get(3) : member < 8 ? f32_id : i32_id;
             const Id light_num{
                 ConstS32(static_cast<s32>(lighting.lights[light_index].num.Value()))};
-            return ToF16(
-                GetShaderDataMember(member_type, ConstS32(24), light_num, ConstS32(member)),
-                member < 6 ? 3 : 1);
+            const Id member_value{
+                GetShaderDataMember(member_type, ConstS32(24), light_num, ConstS32(member))};
+            if (member < 8) {
+                return ToF16(member_value, member < 6 ? 3 : 1);
+            } else {
+                return member_value;
+            }
         };
 
         // Compute light vector (directional or positional)
@@ -488,7 +493,7 @@ void FragmentModule::WriteLighting() {
             AddLabel(disabled_label);
             OpBranch(end_label);
             AddLabel(end_label);
-            return OpPhi(f32_id, value, enabled_label, ConstF32(1.f), disabled_label);
+            return OpPhi(f16_id, value, enabled_label, ConstF16(1.f), disabled_label);
         };
 
         // If enabled, compute spot light attenuation value
@@ -717,9 +722,9 @@ void FragmentModule::WriteTevStage(s32 index) {
         }
 
         const Id color_scale{ToF16(GetShaderDataMember(f32_id, ConstS32(31), ConstS32(index / 2),
-                                                 ConstS32((index % 2) * 2)))};
+                                                       ConstS32((index % 2) * 2)))};
         const Id alpha_scale{ToF16(GetShaderDataMember(f32_id, ConstS32(31), ConstS32(index / 2),
-                                                 ConstS32((index % 2) * 2 + 1)))};
+                                                       ConstS32((index % 2) * 2 + 1)))};
         color_output = OpVectorTimesScalar(f16vec_ids.Get(3), color_output, color_scale);
         color_output = OpFClamp(f16vec_ids.Get(3), color_output, ConstF16(0.f, 0.f, 0.f),
                                 ConstF16(1.f, 1.f, 1.f));
@@ -1636,22 +1641,24 @@ void FragmentModule::DefineEntryPoint() {
 
 void FragmentModule::DefineUniformStructs() {
     const Id light_src_struct_id{TypeStruct(f32vec_ids.Get(3), f32vec_ids.Get(3), f32vec_ids.Get(3),
-                                            f32vec_ids.Get(3), f32vec_ids.Get(3), f32vec_ids.Get(3), f32_id,
-                                            f32_id, i32_id, i32_id)};
+                                            f32vec_ids.Get(3), f32vec_ids.Get(3), f32vec_ids.Get(3),
+                                            f32_id, f32_id, i32_id, i32_id)};
 
     const Id light_src_array_id{TypeArray(light_src_struct_id, ConstU32(NUM_LIGHTS))};
-    const Id lighting_lut_array_id{TypeArray(i32vec_ids.Get(4), ConstU32(NUM_LIGHTING_SAMPLERS / 4))};
+    const Id lighting_lut_array_id{
+        TypeArray(i32vec_ids.Get(4), ConstU32(NUM_LIGHTING_SAMPLERS / 4))};
     const Id const_color_array_id{TypeArray(f32vec_ids.Get(4), ConstU32(NUM_TEV_STAGES))};
     const Id border_color_array_id{TypeArray(f32vec_ids.Get(4), ConstU32(NUM_NON_PROC_TEX_UNITS))};
     const Id lut_scale_array_id{TypeArray(f32vec_ids.Get(4), ConstU32(2u))};
     const Id tev_scale_array_id{TypeArray(f32vec_ids.Get(4), ConstU32(3u))};
 
-    const Id shader_data_struct_id{TypeStruct(
-        i32_id, i32_id, f32_id, f32_id, f32_id, f32_id, i32_id, i32_id, i32_id, i32_id, i32_id,
-        i32_id, i32_id, i32_id, i32_id, i32_id, f32_id, i32_id, lighting_lut_array_id,
-        f32vec_ids.Get(3), f32vec_ids.Get(2), f32vec_ids.Get(2), f32vec_ids.Get(2), f32vec_ids.Get(3),
-        light_src_array_id, const_color_array_id, f32vec_ids.Get(4), f32vec_ids.Get(3),
-        border_color_array_id, f32vec_ids.Get(4), lut_scale_array_id, tev_scale_array_id)};
+    const Id shader_data_struct_id{
+        TypeStruct(i32_id, i32_id, f32_id, f32_id, f32_id, f32_id, i32_id, i32_id, i32_id, i32_id,
+                   i32_id, i32_id, i32_id, i32_id, i32_id, i32_id, f32_id, i32_id,
+                   lighting_lut_array_id, f32vec_ids.Get(3), f32vec_ids.Get(2), f32vec_ids.Get(2),
+                   f32vec_ids.Get(2), f32vec_ids.Get(3), light_src_array_id, const_color_array_id,
+                   f32vec_ids.Get(4), f32vec_ids.Get(3), border_color_array_id, f32vec_ids.Get(4),
+                   lut_scale_array_id, tev_scale_array_id)};
 
     constexpr std::array light_src_offsets{0u, 16u, 32u, 48u, 64u, 80u, 92u, 96u, 100u, 104u};
     constexpr std::array shader_data_offsets{0u,   4u,    8u,    12u,   16u,   20u,   24u,   28u,
