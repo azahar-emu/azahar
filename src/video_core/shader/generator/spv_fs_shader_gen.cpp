@@ -460,8 +460,10 @@ void FragmentModule::WriteLighting() {
             light_vector = OpFAdd(f16vec_ids.Get(3), light_position, view);
         }
 
-        light_distance = OpLength(f16_id, light_vector);
-        light_vector = OpNormalize(f16vec_ids.Get(3), light_vector);
+        // These values can overflow fp16 at times. Compute normalize and length as fp32 and cast
+        // back down to fp16.
+        light_distance = ToF16(OpLength(f32_id, ToF32(light_vector, 3)));
+        light_vector = ToF16(OpNormalize(f32vec_ids.Get(3), ToF32(light_vector, 3)), 3);
 
         spot_dir = GetLightMember(5);
         half_vector = OpFAdd(f16vec_ids.Get(3), OpNormalize(f16vec_ids.Get(3), view), light_vector);
