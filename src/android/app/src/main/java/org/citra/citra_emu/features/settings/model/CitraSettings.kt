@@ -121,6 +121,20 @@ class CitraSettings {
         }
     }
 
+    fun copyGlobalToOverride(setting: AbstractSetting<*>) {
+        if (globalValues.containsKey(setting.key) && globalValues.get(setting.key) != null) {
+            perAppOverrides[setting.key] = globalValues.get(setting.key)!!
+        } else {
+            perAppOverrides[setting.key] = setting.defaultValue as Any
+        }
+    }
+
+    fun copyOverrideToGlobal(setting: AbstractSetting<*>) {
+        if (perAppOverrides.containsKey(setting.key) && perAppOverrides.get(setting.key) != null) {
+            globalValues[setting.key] = perAppOverrides.get(setting.key)!!
+        }
+    }
+
     fun hasOverride(setting: AbstractSetting<*>): Boolean = perAppOverrides.containsKey(setting.key)
 
     fun getAllOverrides(): Map<String, Any> = perAppOverrides.toMap()
@@ -152,6 +166,7 @@ class CitraSettings {
         const val SECTION_SYSTEM = "System"
         const val SECTION_CAMERA = "Camera"
         const val SECTION_CONTROLS = "Controls"
+        const val SECTION_OVERLAY = "Input Overlay"
         const val SECTION_RENDERER = "Renderer"
         const val SECTION_LAYOUT = "Layout"
         const val SECTION_UTILITY = "Utility"
