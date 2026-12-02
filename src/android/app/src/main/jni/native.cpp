@@ -160,6 +160,11 @@ static bool HandleCoreError(Core::System::ResultStatus result, const std::string
                                         env->NewStringUTF(details.c_str())) != JNI_FALSE;
 }
 
+static void NotifyNativeStarted() {
+    JNIEnv* env = IDCache::GetEnvForThread();
+    env->CallStaticVoidMethod(IDCache::GetNativeLibraryClass(), IDCache::GetNativeStarted());
+}
+
 static void LoadDiskCacheProgress(VideoCore::LoadCallbackStage stage, int progress, int max,
                                   const std::string& object) {
     JNIEnv* env = IDCache::GetEnvForThread();
@@ -379,7 +384,7 @@ static Core::System::ResultStatus RunCitra(const std::string& filepath) {
 
     stop_run = false;
     pause_emulation = false;
-
+    NotifyNativeStarted();
     LoadDiskCacheProgress(VideoCore::LoadCallbackStage::Prepare, 0, 0, "");
 
     system.GPU().ApplyPerProgramSettings(program_id);
