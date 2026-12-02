@@ -603,6 +603,7 @@ private:
 
     boost::optional<Service::APT::DeliverArg> restore_deliver_arg;
     boost::optional<Service::APT::SysMenuArg> restore_sys_menu_arg;
+    boost::optional<Service::APT::ApplicationJumpParameters> restore_app_jump_parameters;
     boost::optional<Service::PLGLDR::PLG_LDR::PluginLoaderContext> restore_plugin_context;
     std::unique_ptr<IPCDebugger::Recorder> restore_ipc_recorder;
     std::vector<u8> restore_wireless_reboot_info;
