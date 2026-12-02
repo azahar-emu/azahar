@@ -543,6 +543,8 @@ void Java_org_citra_citra_1emu_NativeLibrary_secondarySurfaceDestroyed(
     std::scoped_lock lock(surface_mutex);
 
     if (s_secondary_surface != nullptr) {
+        if (secondary_window)
+            secondary_window->OnSurfaceChanged(nullptr);
         ANativeWindow_release(s_secondary_surface);
         s_secondary_surface = nullptr;
     }
@@ -555,11 +557,10 @@ void Java_org_citra_citra_1emu_NativeLibrary_surfaceDestroyed([[maybe_unused]] J
     std::scoped_lock lock(surface_mutex);
 
     if (s_surface != nullptr) {
+        if (window)
+            window->OnSurfaceChanged(nullptr);
         ANativeWindow_release(s_surface);
         s_surface = nullptr;
-        if (window) {
-            window->OnSurfaceChanged(s_surface);
-        }
     }
 }
 

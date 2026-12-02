@@ -238,6 +238,10 @@ class EmulationFragment :
                 binding.surfaceInputOverlay.isFocusable = true
                 binding.surfaceInputOverlay.isFocusableInTouchMode = true
                 binding.surfaceInputOverlay.requestFocus()
+                if (drawerView == binding.inGameMenu) {
+                    binding.inGameMenu.menu.findItem(R.id.menu_secondary_screen_layout).isVisible =
+                        emulationActivity.secondaryDisplayManager.availableDisplays.isNotEmpty()
+                }
             }
 
             override fun onDrawerStateChanged(newState: Int) {
