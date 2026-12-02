@@ -189,8 +189,9 @@ std::unique_ptr<Frontend::GraphicsContext> EmuWindow_Android_OpenGL::CreateShare
 void EmuWindow_Android_OpenGL::PollEvents() {
     ReportFrameWork();
 
+    std::scoped_lock lock{window_mutex};
     if (render_window) {
-        std::scoped_lock lock{window_mutex};
+
         host_window = render_window;
         render_window = nullptr;
 
@@ -199,6 +200,7 @@ void EmuWindow_Android_OpenGL::PollEvents() {
         OnFramebufferSizeChanged();
         presenting_state = PresentingState::Initial;
     }
+    std::scoped_lock unlock{window_mutex};
 
     {
         std::scoped_lock lock{frame_mutex};
