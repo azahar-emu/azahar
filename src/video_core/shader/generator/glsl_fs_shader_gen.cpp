@@ -196,6 +196,7 @@ vec4 secondary_fragment_color = vec4(0.0);
         // Round the final fragment color to maintain the PICA's 8 bits of precision
         out += "combiner_output = byteround(combiner_output);\n";
         WriteBlending();
+        WriteColorTruncation();
         out += "color = combiner_output;\n";
     }
 
@@ -902,6 +903,25 @@ void FragmentModule::WriteLogicOp() {
         LOG_CRITICAL(HW_GPU, "Unhandled logic_op {:x}", logic_op);
         UNIMPLEMENTED();
     }
+}
+
+void FragmentModule::WriteColorTruncation() {
+    if (!config.framebuffer.truncate_color) {
+        return;
+    }
+    const auto factors = config.framebuffer.GetColorTruncation();
+    const auto vec4 = [](const std::array<u32, 4>& v) {
+        return fmt::format("vec4({}.0, {}.0, {}.0, {}.0)", v[0], v[1], v[2], v[3]);
+    };
+    // Quirk: On hardware, the color is truncated to the bit depth of the color buffer, while host
+    // GPUs may round it. The truncated value is written with the high bits repeated to the new low
+    // bits (10111 -> 10111101, 1100 -> 11001100). We cannot turn off the rounding on host GPUs, so
+    // instead we do the truncation manually so that when the host does the rounding, it has no
+    // effect and we get the color we would have gotten on the PICA.
+    out += fmt::format("vec4 color_field = floor(round(combiner_output * 255.0) / {});\n",
+                       vec4(factors.divisor));
+    out += fmt::format("combiner_output = (color_field * {} + floor(color_field / {})) / 255.0;\n",
+                       vec4(factors.multiplier), vec4(factors.low_divisor));
 }
 
 void FragmentModule::WriteBlending() {

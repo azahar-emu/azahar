@@ -79,6 +79,10 @@ void FragmentModule::Generate() {
     }
 
     Id color{Byteround(combiner_output, 4)};
+    if (config.framebuffer.truncate_color) {
+        color = TruncateColor(color);
+    }
+
     switch (config.framebuffer.logic_op) {
     case FramebufferRegs::LogicOp::Clear:
         color = ConstF32(0.f, 0.f, 0.f, 0.f);
@@ -1177,6 +1181,25 @@ Id FragmentModule::ProcTexSampler() {
     }
 
     return final_color;
+}
+
+Id FragmentModule::TruncateColor(Id color) {
+    const auto factors = config.framebuffer.GetColorTruncation();
+    const Id vec4_id{vec_ids.Get(4)};
+    const auto vec4 = [this](const std::array<u32, 4>& v) {
+        return ConstF32(static_cast<f32>(v[0]), static_cast<f32>(v[1]), static_cast<f32>(v[2]),
+                        static_cast<f32>(v[3]));
+    };
+    // Quirk: On hardware, the color is truncated to the bit depth of the color buffer, while host
+    // GPUs may round it. The truncated value is written with the high bits repeated to the new low
+    // bits (10111 -> 10111101, 1100 -> 11001100). We cannot turn off the rounding on host GPUs, so
+    // instead we do the truncation manually so that when the host does the rounding, it has no
+    // effect and we get the color we would have gotten on the PICA.
+    const Id color_8bit{OpRound(vec4_id, OpVectorTimesScalar(vec4_id, color, ConstF32(255.f)))};
+    const Id field{OpFloor(vec4_id, OpFDiv(vec4_id, color_8bit, vec4(factors.divisor)))};
+    const Id low_bits{OpFloor(vec4_id, OpFDiv(vec4_id, field, vec4(factors.low_divisor)))};
+    const Id repeated{OpFAdd(vec4_id, OpFMul(vec4_id, field, vec4(factors.multiplier)), low_bits)};
+    return OpVectorTimesScalar(vec4_id, repeated, ConstF32(1.f / 255.f));
 }
 
 Id FragmentModule::Byteround(Id variable_id, u32 size) {

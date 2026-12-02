@@ -162,6 +162,7 @@ void RasterizerVulkan::LoadDefaultDiskResources(
     }
 
     pipeline_cache.SetAccurateMul(accurate_mul);
+    pipeline_cache.SetAccurateColorTruncation(accurate_color_truncation);
     if (pipeline_cache.LoadCacheCrashed(program_id)) {
         LOG_WARNING(Render_Vulkan,
                     "Last load of the shader cache of title_id={:016X} crashed, not loading it",
@@ -1123,6 +1124,7 @@ void RasterizerVulkan::SwitchDiskResources(u64 title_id) {
     }
 
     pipeline_cache.SetAccurateMul(accurate_mul);
+    pipeline_cache.SetAccurateColorTruncation(accurate_color_truncation);
     pipeline_cache.SwitchCache(title_id, stop_loading, switch_disk_resources_callback);
 
     if (switch_disk_resources_callback) {

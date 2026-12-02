@@ -4,6 +4,7 @@
 
 #pragma once
 
+#include <array>
 #include <memory>
 #include <unordered_map>
 #include <vector>
@@ -39,6 +40,8 @@ public:
     bool BlitDepthStencil(Surface& source, Surface& dest, const VideoCore::TextureBlit& blit);
 
     bool ConvertDS24S8ToRGBA8(Surface& source, Surface& dest, const VideoCore::TextureCopy& copy);
+
+    bool ReinterpretColor16(Surface& source, Surface& dest, const VideoCore::TextureCopy& copy);
 
     bool DepthToBuffer(Surface& source, vk::Buffer buffer,
                        const VideoCore::BufferTextureCopy& copy);
@@ -107,6 +110,7 @@ private:
     vk::ShaderModule refine_frag;
     vk::ShaderModule x_gradient_frag;
     vk::ShaderModule y_gradient_frag;
+    std::array<std::array<vk::ShaderModule, 3>, 3> color16_reinterpret_frag{};
 
     /// Render passes of the Anime4K intermediate images (R16G16 and R16 float)
     vk::RenderPass xy_renderpass;

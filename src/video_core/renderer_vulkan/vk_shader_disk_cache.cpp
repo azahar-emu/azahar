@@ -150,7 +150,7 @@ ShaderDiskCache::UseProgrammableVertexShader(const Pica::RegsInternal& regs,
 std::optional<std::pair<u64, Shader* const>> ShaderDiskCache::UseFragmentShader(
     const Pica::RegsInternal& regs, const Pica::Shader::UserConfig& user) {
 
-    FSConfig fs_config{regs, false};
+    FSConfig fs_config{regs, false, parent.accurate_color_truncation};
     const auto [it_regs, new_regs] = reg_hash_to_fs.try_emplace(fs_config.Hash());
     if (!new_regs) {
         return it_regs->second;
