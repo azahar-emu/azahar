@@ -28,6 +28,10 @@ class SecondaryDisplay(val context: Context) : DisplayManager.DisplayListener {
 
         private var sharedVd: VirtualDisplay? = null
 
+        // stores how many references we have to the sharedVD to avoid
+        // tearing it down if another copy of SecondaryDisplayManager is talking to it
+        private var refCount = 0
+
         @Synchronized
         fun getOrCreateVirtualDisplay(displayManager: DisplayManager): VirtualDisplay =
             sharedVd ?: displayManager.createVirtualDisplay(
@@ -37,12 +41,18 @@ class SecondaryDisplay(val context: Context) : DisplayManager.DisplayListener {
                 160,
                 null,
                 DisplayManager.VIRTUAL_DISPLAY_FLAG_PRESENTATION
-            ).also { sharedVd = it }
+            ).also {
+                sharedVd = it
+                refCount++
+            }
 
         @Synchronized
         fun releaseSharedVirtualDisplay() {
-            sharedVd?.release()
-            sharedVd = null
+            refCount = (refCount - 1).coerceAtLeast(0)
+            if (refCount == 0) {
+                sharedVd?.release()
+                sharedVd = null
+            }
         }
     }
 
