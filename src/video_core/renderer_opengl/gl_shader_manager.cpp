@@ -261,10 +261,11 @@ using FragmentShaders = ShaderCache<FSConfig, &GLSL::GenerateFragmentShader, GL_
 
 class ShaderProgramManager::Impl {
 public:
-    explicit Impl(const Driver& driver, u64 title_id, bool separable)
-        : separable(separable), programmable_vertex_shaders(separable),
-          trivial_vertex_shader(driver, separable), fixed_geometry_shaders(separable),
-          fragment_shaders(separable), disk_cache(title_id, separable) {
+    explicit Impl(const Driver& driver, u64 title_id, bool separable, bool color_truncation)
+        : separable(separable), accurate_color_truncation(color_truncation),
+          programmable_vertex_shaders(separable), trivial_vertex_shader(driver, separable),
+          fixed_geometry_shaders(separable), fragment_shaders(separable),
+          disk_cache(title_id, separable) {
         if (separable) {
             pipeline.Create();
         }
@@ -316,6 +317,7 @@ public:
                   "ShaderTuple layout changed!");
 
     bool separable;
+    bool accurate_color_truncation;
     Pica::Shader::Profile profile{};
     ShaderTuple current;
 
@@ -350,10 +352,10 @@ public:
 };
 
 ShaderProgramManager::ShaderProgramManager(Frontend::EmuWindow& emu_window_, const Driver& driver_,
-                                           u64 title_id, bool separable)
+                                           u64 title_id, bool separable, bool color_truncation)
     : emu_window{emu_window_}, driver{driver_},
       strict_context_required{emu_window.StrictContextRequired()},
-      impl{std::make_unique<Impl>(driver_, title_id, separable)} {}
+      impl{std::make_unique<Impl>(driver_, title_id, separable, color_truncation)} {}
 
 ShaderProgramManager::~ShaderProgramManager() = default;
 
@@ -410,7 +412,7 @@ void ShaderProgramManager::UseTrivialGeometryShader() {
 
 void ShaderProgramManager::UseFragmentShader(const Pica::RegsInternal& regs,
                                              const Pica::Shader::UserConfig& user) {
-    FSConfig fs_config{regs, false};
+    FSConfig fs_config{regs, false, impl->accurate_color_truncation};
     const auto [it_regs, new_regs] = impl->reg_hash_to_fs.try_emplace(fs_config.Hash());
     if (!new_regs) {
         std::tie(impl->current.fs_hash, impl->current.fs) = it_regs->second;
@@ -545,7 +547,8 @@ void ShaderProgramManager::LoadDiskCache(const std::atomic_bool& stop_loading,
                                                              std::move(shader));
                 } else if (raw.GetProgramType() == ProgramType::FS) {
                     // TODO: Support UserConfig in disk shader cache
-                    const FSConfig conf(raw.GetRawShaderConfig());
+                    const FSConfig conf(raw.GetRawShaderConfig(), true,
+                                        impl->accurate_color_truncation);
                     std::scoped_lock lock(mutex);
                     impl->fragment_shaders.Inject(conf, std::move(shader));
                 } else {
@@ -657,7 +660,8 @@ void ShaderProgramManager::LoadDiskCache(const std::atomic_bool& stop_loading,
                 impl->programmable_vertex_shaders.Inject(conf, code, std::move(stage));
             } else if (raw.GetProgramType() == ProgramType::FS) {
                 // TODO: Support UserConfig in disk shader cache
-                const FSConfig fs_config{raw.GetRawShaderConfig()};
+                const FSConfig fs_config{raw.GetRawShaderConfig(), true,
+                                         impl->accurate_color_truncation};
                 code = GLSL::GenerateFragmentShader(fs_config, {}, impl->profile);
                 OGLShaderStage stage{impl->separable};
                 stage.Create(code.c_str(), GL_FRAGMENT_SHADER);

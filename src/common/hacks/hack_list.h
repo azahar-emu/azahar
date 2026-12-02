@@ -1,6 +1,6 @@
 // Copyright 2024-2026 Citra Emulator Project / Azahar Emulator Project
-// Licensed under GPLv2 or any later version
-// Refer to the misc/licenses/gplv2.txt file included.
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
 
 #pragma once
 
@@ -17,6 +17,7 @@ enum class HackType : int {
     REQUIRES_SHADER_FIXUP,
     SPOOF_FRIEND_CODE_SEED,
     DELAY_TEXTURE_COPY_COMPLETION,
+    ACCURATE_COLOR_TRUNCATION,
 };
 
 class UserHackData {};

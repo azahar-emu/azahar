@@ -2,6 +2,10 @@
 // Licensed under GPLv3 or any later version
 // Refer to the LICENSE.txt file included.
 
+#include <algorithm>
+#include <optional>
+#include <fmt/format.h>
+
 #include "common/scope_exit.h"
 #include "common/settings.h"
 #include "video_core/rasterizer_cache/pixel_format.h"
@@ -10,10 +14,9 @@
 #include "video_core/renderer_opengl/gl_state.h"
 #include "video_core/renderer_opengl/gl_texture_runtime.h"
 
+#include "video_core/host_shaders/format_reinterpreter/color16_reinterpret_frag.h"
 #include "video_core/host_shaders/format_reinterpreter/d24s8_to_rgba8_frag.h"
 #include "video_core/host_shaders/format_reinterpreter/d24s8_to_rgba8_ms_frag.h"
-#include "video_core/host_shaders/format_reinterpreter/rgba4_to_rgb5a1_frag.h"
-#include "video_core/host_shaders/format_reinterpreter/rgba4_to_rgb5a1_ms_frag.h"
 #include "video_core/host_shaders/full_screen_triangle_vert.h"
 #include "video_core/host_shaders/texture_filtering/bicubic_frag.h"
 #include "video_core/host_shaders/texture_filtering/mmpx_frag.h"
@@ -54,6 +57,17 @@ OGLProgram CreateProgram(std::string_view frag, std::string_view debug_name) {
     return program;
 }
 
+constexpr std::array COLOR16_FORMATS = {
+    VideoCore::PixelFormat::RGB565, VideoCore::PixelFormat::RGB5A1, VideoCore::PixelFormat::RGBA4};
+
+std::optional<std::size_t> Color16Index(VideoCore::PixelFormat format) {
+    const auto it = std::find(COLOR16_FORMATS.begin(), COLOR16_FORMATS.end(), format);
+    if (it == COLOR16_FORMATS.end()) {
+        return std::nullopt;
+    }
+    return static_cast<std::size_t>(it - COLOR16_FORMATS.begin());
+}
+
 } // Anonymous namespace
 
 BlitHelper::BlitHelper(const Driver& driver_)
@@ -68,10 +82,21 @@ BlitHelper::BlitHelper(const Driver& driver_)
       refine_program{CreateProgram(HostShaders::REFINE_FRAG, "REFINE_FRAG")},
       d24s8_to_rgba8{CreateProgram(HostShaders::D24S8_TO_RGBA8_FRAG, "D24S8_TO_RGBA8_FRAG")},
       d24s8_to_rgba8_ms{
-          CreateProgram(HostShaders::D24S8_TO_RGBA8_MS_FRAG, "D24S8_TO_RGBA8_MS_FRAG")},
-      rgba4_to_rgb5a1{CreateProgram(HostShaders::RGBA4_TO_RGB5A1_FRAG, "RGBA4_TO_RGB5A1_FRAG")},
-      rgba4_to_rgb5a1_ms{
-          CreateProgram(HostShaders::RGBA4_TO_RGB5A1_MS_FRAG, "RGBA4_TO_RGB5A1_MS_FRAG")} {
+          CreateProgram(HostShaders::D24S8_TO_RGBA8_MS_FRAG, "D24S8_TO_RGBA8_MS_FRAG")} {
+    for (std::size_t src = 0; src < COLOR16_FORMATS.size(); src++) {
+        for (std::size_t dst = 0; dst < COLOR16_FORMATS.size(); dst++) {
+            if (src == dst) {
+                continue;
+            }
+            const auto src_name = VideoCore::PixelFormatAsString(COLOR16_FORMATS[src]);
+            const auto dst_name = VideoCore::PixelFormatAsString(COLOR16_FORMATS[dst]);
+            const std::string source =
+                fmt::format("#define SRC_FORMAT {}\n#define DST_FORMAT {}\n{}", src_name, dst_name,
+                            HostShaders::COLOR16_REINTERPRET_FRAG);
+            color16_reinterpret[src][dst] = CreateProgram(
+                source, fmt::format("COLOR16_REINTERPRET_FRAG_{}_TO_{}", src_name, dst_name));
+        }
+    }
     vao.Create();
     read_fbo.Create();
     draw_fbo.Create();
@@ -168,8 +193,15 @@ bool BlitHelper::ConvertDS24S8ToRGBA8(Surface& source, Surface& dest,
     return true;
 }
 
-bool BlitHelper::ConvertRGBA4ToRGB5A1(Surface& source, Surface& dest,
-                                      const VideoCore::TextureCopy& copy) {
+bool BlitHelper::ReinterpretColor16(Surface& source, Surface& dest,
+                                    const VideoCore::TextureCopy& copy) {
+    const auto src_index = Color16Index(source.pixel_format);
+    const auto dst_index = Color16Index(dest.pixel_format);
+    if (!src_index || !dst_index || copy.src_level != 0 || copy.dst_level != 0) {
+        return false;
+    }
+    OGLProgram& program = color16_reinterpret[*src_index][*dst_index];
+
     OpenGLState prev_state = OpenGLState::GetCurState();
     SCOPE_EXIT({ prev_state.Apply(); });
 
@@ -178,13 +210,12 @@ bool BlitHelper::ConvertRGBA4ToRGB5A1(Surface& source, Surface& dest,
     state.texture_units[0].texture_2d = source.Handle(multisample ? 3 : 1);
 
     const Common::Rectangle src_rect{copy.src_offset.x, copy.src_offset.y + copy.extent.height,
-                                     copy.src_offset.x + copy.extent.width, copy.src_offset.x};
+                                     copy.src_offset.x + copy.extent.width, copy.src_offset.y};
     const Common::Rectangle dst_rect{copy.dst_offset.x, copy.dst_offset.y + copy.extent.height,
-                                     copy.dst_offset.x + copy.extent.width, copy.dst_offset.x};
+                                     copy.dst_offset.x + copy.extent.width, copy.dst_offset.y};
 
-    OGLProgram& blit_program = multisample ? rgba4_to_rgb5a1_ms : rgba4_to_rgb5a1;
-    SetParams(blit_program, source.RealExtent(), src_rect);
-    Draw(blit_program, dest.Handle(multisample ? 3 : 1), draw_fbo.handle, 0, dst_rect, multisample);
+    SetParams(program, source.RealExtent(), src_rect);
+    Draw(program, dest.Handle(multisample ? 3 : 1), draw_fbo.handle, 0, dst_rect, multisample);
 
     if (multisample) {
         // Resolve the destination image if needed

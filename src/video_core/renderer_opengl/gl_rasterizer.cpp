@@ -187,7 +187,7 @@ void RasterizerOpenGL::LoadDefaultDiskResources(
 
     shader_managers.clear();
     curr_shader_manager = shader_managers.emplace_back(std::make_shared<ShaderProgramManager>(
-        render_window, driver, program_id, !driver.IsOpenGLES()));
+        render_window, driver, program_id, !driver.IsOpenGLES(), accurate_color_truncation));
 
     curr_shader_manager->LoadDiskCache(stop_loading, callback, accurate_mul);
 }
@@ -212,7 +212,7 @@ void RasterizerOpenGL::SwitchDiskResources(u64 title_id) {
     if (new_pos >= shader_managers.size()) {
         new_pos = shader_managers.size();
         auto& new_manager = shader_managers.emplace_back(std::make_shared<ShaderProgramManager>(
-            render_window, driver, title_id, !driver.IsOpenGLES()));
+            render_window, driver, title_id, !driver.IsOpenGLES(), accurate_color_truncation));
 
         if (switch_disk_resources_callback) {
             switch_disk_resources_callback(VideoCore::LoadCallbackStage::Prepare, 0, 0, "");

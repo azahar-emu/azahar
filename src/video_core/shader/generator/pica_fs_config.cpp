@@ -10,7 +10,7 @@
 
 namespace Pica::Shader {
 
-FramebufferConfig::FramebufferConfig(const Pica::RegsInternal& regs) {
+FramebufferConfig::FramebufferConfig(const Pica::RegsInternal& regs, bool store_color_format) {
     const auto& output_merger = regs.framebuffer.output_merger;
     scissor_test_mode.Assign(regs.rasterizer.scissor_test.mode);
     depthmap_enable.Assign(regs.rasterizer.depthmap_enable);
@@ -21,6 +21,9 @@ FramebufferConfig::FramebufferConfig(const Pica::RegsInternal& regs) {
 
     alphablend_enable.Assign(output_merger.alphablend_enable);
     requested_logic_op = output_merger.logic_op;
+
+    color_format.Assign(store_color_format ? regs.framebuffer.framebuffer.color_format.Value()
+                                           : NoColorFormat);
 
     logic_op.Assign(Pica::FramebufferRegs::LogicOp::Copy);
 
@@ -46,6 +49,13 @@ void FramebufferConfig::Normalize() {
 }
 
 void FramebufferConfig::ApplyProfile(const Profile& profile) {
+    using ColorFormat = Pica::FramebufferRegs::ColorFormat;
+    if (color_format == ColorFormat::RGB565 || color_format == ColorFormat::RGB5A1 ||
+        color_format == ColorFormat::RGBA4) {
+        const auto& traits = profile.vk_format_traits[static_cast<u32>(color_format.Value())];
+        truncate_color.Assign(!profile.is_vulkan || !traits.needs_conversion);
+    }
+
     // Emulate logic op in the shader if needed and not supported.
     if (!profile.has_logic_op && !alphablend_enable) {
         logic_op.Assign(requested_logic_op);
@@ -532,8 +542,38 @@ ProcTexConfig::ProcTexConfig(const Pica::TexturingRegs& regs) {
     lut_filter.Assign(regs.proctex_lut.filter);
 }
 
-FSConfig::FSConfig(const Pica::RegsInternal& regs, bool normalize)
-    : framebuffer{regs}, texture{regs.texturing}, lighting{regs.lighting}, proctex{regs.texturing} {
+FramebufferConfig::ColorTruncation FramebufferConfig::GetColorTruncation() const {
+    using ColorFormat = Pica::FramebufferRegs::ColorFormat;
+    // Blend factors read the source alpha with its full precision
+    const bool blend = alphablend_enable != 0;
+    std::array<u32, 4> bits{8, 8, 8, 8};
+    switch (color_format) {
+    case ColorFormat::RGB565:
+        bits = {5, 6, 5, 8};
+        break;
+    case ColorFormat::RGB5A1:
+        bits = {5, 5, 5, blend ? 8u : 1u};
+        break;
+    case ColorFormat::RGBA4:
+        bits = {4, 4, 4, blend ? 8u : 4u};
+        break;
+    default:
+        break;
+    }
+
+    ColorTruncation result{};
+    for (std::size_t i = 0; i < bits.size(); i++) {
+        const u32 n = bits[i];
+        result.divisor[i] = 1u << (8 - n);
+        result.multiplier[i] = n == 1 ? 255 : 1u << (8 - n);
+        result.low_divisor[i] = n == 1 ? 256 : 1u << (2 * n - 8);
+    }
+    return result;
+}
+
+FSConfig::FSConfig(const Pica::RegsInternal& regs, bool normalize, bool store_color_format)
+    : framebuffer{regs, store_color_format}, texture{regs.texturing}, lighting{regs.lighting},
+      proctex{regs.texturing} {
     if (normalize) {
         Normalize();
     }

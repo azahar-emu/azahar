@@ -2,6 +2,10 @@
 // Licensed under GPLv3 or any later version
 // Refer to the LICENSE.txt file included.
 
+#include <algorithm>
+#include <optional>
+#include <fmt/format.h>
+
 #include "common/hash.h"
 #include "common/settings.h"
 #include "common/vector_math.h"
@@ -13,6 +17,7 @@
 #include "video_core/renderer_vulkan/vk_shader_util.h"
 #include "video_core/renderer_vulkan/vk_texture_runtime.h"
 
+#include "video_core/host_shaders/format_reinterpreter/color16_reinterpret_frag.h"
 #include "video_core/host_shaders/format_reinterpreter/vulkan_d24s8_to_rgba8_comp.h"
 #include "video_core/host_shaders/format_reinterpreter/vulkan_d24s8_to_rgba8_ms_comp.h"
 #include "video_core/host_shaders/full_screen_triangle_vert.h"
@@ -94,6 +99,18 @@ inline constexpr vk::PushConstantRange FILTER_PUSH_CONSTANT_RANGE{
     .offset = 0,
     .size = sizeof(FilterPushConstants),
 };
+
+constexpr std::array COLOR16_FORMATS = {PixelFormat::RGB565, PixelFormat::RGB5A1,
+                                        PixelFormat::RGBA4};
+
+std::optional<std::size_t> Color16Index(PixelFormat format) {
+    const auto it = std::find(COLOR16_FORMATS.begin(), COLOR16_FORMATS.end(), format);
+    if (it == COLOR16_FORMATS.end()) {
+        return std::nullopt;
+    }
+    return static_cast<std::size_t>(it - COLOR16_FORMATS.begin());
+}
+
 inline constexpr vk::PushConstantRange PUSH_CONSTANT_RANGE{
     .stageFlags = vk::ShaderStageFlagBits::eVertex | vk::ShaderStageFlagBits::eFragment,
     .offset = 0,
@@ -357,6 +374,21 @@ BlitHelper::BlitHelper(const Instance& instance_, Scheduler& scheduler_,
         depth_blit_pipeline = MakeDepthStencilBlitPipeline();
     }
 
+    for (std::size_t src = 0; src < COLOR16_FORMATS.size(); src++) {
+        for (std::size_t dst = 0; dst < COLOR16_FORMATS.size(); dst++) {
+            if (src == dst) {
+                continue;
+            }
+            const std::string defines =
+                fmt::format("#define SRC_FORMAT {}\n#define DST_FORMAT {}\n",
+                            VideoCore::PixelFormatAsString(COLOR16_FORMATS[src]),
+                            VideoCore::PixelFormatAsString(COLOR16_FORMATS[dst]));
+            color16_reinterpret_frag[src][dst] =
+                Compile(HostShaders::COLOR16_REINTERPRET_FRAG, vk::ShaderStageFlagBits::eFragment,
+                        device, defines);
+        }
+    }
+
     if (instance.HasDebuggingToolAttached()) {
         SetObjectName(device, compute_pipeline_layout, "BlitHelper: compute_pipeline_layout");
         SetObjectName(device, compute_buffer_pipeline_layout,
@@ -417,6 +449,13 @@ BlitHelper::~BlitHelper() {
     device.destroyShaderModule(refine_frag);
     device.destroyShaderModule(x_gradient_frag);
     device.destroyShaderModule(y_gradient_frag);
+    for (const auto& modules : color16_reinterpret_frag) {
+        for (const vk::ShaderModule module : modules) {
+            if (module) {
+                device.destroyShaderModule(module);
+            }
+        }
+    }
     device.destroyRenderPass(xy_renderpass);
     device.destroyRenderPass(lumad_renderpass);
     device.destroyPipeline(depth_to_buffer_pipeline);
@@ -627,6 +666,81 @@ bool BlitHelper::ConvertDS24S8ToRGBA8(Surface& source, Surface& dest,
         // Resolve the destination image if needed
         ResolveTexture(dest);
     }
+    return true;
+}
+
+bool BlitHelper::ReinterpretColor16(Surface& source, Surface& dest,
+                                    const VideoCore::TextureCopy& copy) {
+    const auto src_index = Color16Index(source.pixel_format);
+    const auto dst_index = Color16Index(dest.pixel_format);
+    if (!src_index || !dst_index || copy.src_level != 0 || copy.dst_level != 0 ||
+        source.sample_count > 1 || dest.sample_count > 1) {
+        return false;
+    }
+
+    const auto descriptor_set = single_texture_provider.Commit();
+    update_queue.AddImageSampler(descriptor_set, 0, 0, source.ImageView(), nearest_sampler,
+                                 vk::ImageLayout::eGeneral);
+
+    const auto renderpass =
+        renderpass_cache.GetRenderpass(dest.pixel_format, PixelFormat::Invalid, false);
+    const vk::Pipeline pipeline =
+        MakeFilterPipeline(color16_reinterpret_frag[*src_index][*dst_index],
+                           single_texture_pipeline_layout, renderpass);
+
+    renderpass_cache.EndRendering();
+    const auto color_barrier = [](vk::Image image, vk::AccessFlags src_access,
+                                  vk::AccessFlags dst_access) {
+        return vk::ImageMemoryBarrier{
+            .srcAccessMask = src_access,
+            .dstAccessMask = dst_access,
+            .oldLayout = vk::ImageLayout::eGeneral,
+            .newLayout = vk::ImageLayout::eGeneral,
+            .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+            .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+            .image = image,
+            .subresourceRange{
+                .aspectMask = vk::ImageAspectFlagBits::eColor,
+                .baseMipLevel = 0,
+                .levelCount = 1,
+                .baseArrayLayer = 0,
+                .layerCount = VK_REMAINING_ARRAY_LAYERS,
+            },
+        };
+    };
+    constexpr vk::AccessFlags write_access =
+        vk::AccessFlagBits::eColorAttachmentWrite | vk::AccessFlagBits::eTransferWrite;
+    constexpr vk::AccessFlags attachment_access =
+        vk::AccessFlagBits::eColorAttachmentWrite | vk::AccessFlagBits::eColorAttachmentRead;
+    constexpr vk::PipelineStageFlags write_stages =
+        vk::PipelineStageFlagBits::eColorAttachmentOutput | vk::PipelineStageFlagBits::eTransfer |
+        vk::PipelineStageFlagBits::eFragmentShader;
+    const std::array pre_barriers = {
+        color_barrier(source.Image(), write_access, vk::AccessFlagBits::eShaderRead),
+        color_barrier(dest.Image(), write_access | vk::AccessFlagBits::eShaderRead,
+                      attachment_access),
+    };
+    const auto post_barrier = color_barrier(
+        dest.Image(), vk::AccessFlagBits::eColorAttachmentWrite,
+        vk::AccessFlagBits::eShaderRead | vk::AccessFlagBits::eTransferRead | attachment_access);
+    scheduler.Record([pre_barriers, write_stages](vk::CommandBuffer cmdbuf) {
+        cmdbuf.pipelineBarrier(write_stages,
+                               vk::PipelineStageFlagBits::eFragmentShader |
+                                   vk::PipelineStageFlagBits::eColorAttachmentOutput,
+                               vk::DependencyFlagBits::eByRegion, {}, {}, pre_barriers);
+    });
+
+    const Common::Rectangle<u32> src_rect{copy.src_offset.x, copy.src_offset.y + copy.extent.height,
+                                          copy.src_offset.x + copy.extent.width, copy.src_offset.y};
+    const Common::Rectangle<u32> dst_rect{copy.dst_offset.x, copy.dst_offset.y + copy.extent.height,
+                                          copy.dst_offset.x + copy.extent.width, copy.dst_offset.y};
+    DrawFilter(pipeline, single_texture_pipeline_layout, descriptor_set, dest.Framebuffer(),
+               renderpass, dst_rect, src_rect, source.RealExtent(), 1.0f);
+    renderpass_cache.EndRendering();
+    scheduler.Record([post_barrier, write_stages](vk::CommandBuffer cmdbuf) {
+        cmdbuf.pipelineBarrier(vk::PipelineStageFlagBits::eColorAttachmentOutput, write_stages,
+                               vk::DependencyFlagBits::eByRegion, {}, {}, post_barrier);
+    });
     return true;
 }
 

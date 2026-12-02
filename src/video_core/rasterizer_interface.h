@@ -142,8 +142,13 @@ public:
         accurate_mul = accurate_mul_;
     }
 
+    void SetAccurateColorTruncation(bool color_truncation) {
+        accurate_color_truncation = color_truncation;
+    }
+
 protected:
     bool accurate_mul = false;
+    bool accurate_color_truncation = false;
 
     // Rasterizer gets destroyed on reboot, so make the callback
     // static until a better solution is found.

@@ -195,8 +195,8 @@ bool TextureRuntime::Reinterpret(Surface& source, Surface& dest,
     ASSERT_MSG(src_format != dst_format, "Reinterpretation with the same format is invalid");
     if (src_format == PixelFormat::D24S8 && dst_format == PixelFormat::RGBA8) {
         return blit_helper.ConvertDS24S8ToRGBA8(source, dest, copy);
-    } else if (src_format == PixelFormat::RGBA4 && dst_format == PixelFormat::RGB5A1) {
-        return blit_helper.ConvertRGBA4ToRGB5A1(source, dest, copy);
+    } else if (blit_helper.ReinterpretColor16(source, dest, copy)) {
+        return true;
     }
 
     LOG_WARNING(Render_OpenGL, "Unimplemented reinterpretation {}({:#x}) -> {}({:#x})",

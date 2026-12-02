@@ -460,6 +460,12 @@ void GPU::ApplyPerProgramSettings(u64 program_ID) {
         }
     }
     impl->rasterizer->SetAccurateMul(use_accurate_mul);
+
+    const bool accurate_color_truncation =
+        Common::Hacks::hack_manager.GetHackAllowMode(
+            Common::Hacks::HackType::ACCURATE_COLOR_TRUNCATION, program_ID,
+            Common::Hacks::HackAllowMode::DISALLOW) == Common::Hacks::HackAllowMode::FORCE;
+    impl->rasterizer->SetAccurateColorTruncation(accurate_color_truncation);
 }
 
 void GPU::SubmitCmdList(u32 index) {
