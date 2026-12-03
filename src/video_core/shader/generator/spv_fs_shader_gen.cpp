@@ -368,14 +368,13 @@ void FragmentModule::WriteLighting() {
         Id index{};
         switch (input) {
         case LightingRegs::LightingLutInput::NH:
-            index = OpDot(f16_id, normal, OpNormalize(f16vec_ids.Get(3), half_vector));
+            index = OpDot(f16_id, normal, F16Normalize(half_vector));
             break;
         case LightingRegs::LightingLutInput::VH:
-            index = OpDot(f16_id, OpNormalize(f16vec_ids.Get(3), view),
-                          OpNormalize(f16vec_ids.Get(3), half_vector));
+            index = OpDot(f16_id, F16Normalize(view), F16Normalize(half_vector));
             break;
         case LightingRegs::LightingLutInput::NV:
-            index = OpDot(f16_id, normal, OpNormalize(f16vec_ids.Get(3), view));
+            index = OpDot(f16_id, normal, F16Normalize(view));
             break;
         case LightingRegs::LightingLutInput::LN:
             index = OpDot(f16_id, light_vector, normal);
@@ -463,10 +462,10 @@ void FragmentModule::WriteLighting() {
         // These values can overflow fp16 at times. Compute normalize and length as fp32 and cast
         // back down to fp16.
         light_distance = ToF16(OpLength(f32_id, ToF32(light_vector, 3)));
-        light_vector = ToF16(OpNormalize(f32vec_ids.Get(3), ToF32(light_vector, 3)), 3);
+        light_vector = F16Normalize(light_vector);
 
         spot_dir = GetLightMember(5);
-        half_vector = OpFAdd(f16vec_ids.Get(3), OpNormalize(f16vec_ids.Get(3), view), light_vector);
+        half_vector = OpFAdd(f16vec_ids.Get(3), F16Normalize(view), light_vector);
 
         // Compute dot product of light_vector and normal, adjust if lighting is one-sided or
         // two-sided
