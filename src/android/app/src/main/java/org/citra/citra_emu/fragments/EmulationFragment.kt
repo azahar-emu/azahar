@@ -12,6 +12,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.SharedPreferences
 import android.content.res.Configuration
+import android.graphics.Color
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Bundle
@@ -37,6 +38,7 @@ import androidx.core.content.res.ResourcesCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.get
+import androidx.core.view.isVisible
 import androidx.drawerlayout.widget.DrawerLayout
 import androidx.drawerlayout.widget.DrawerLayout.DrawerListener
 import androidx.fragment.app.Fragment
@@ -505,7 +507,20 @@ class EmulationFragment :
                     }
                 }
             }
+            launch {
+                repeatOnLifecycle(Lifecycle.State.STARTED) {
+                    EmulationState.userPausedStateFlow.collect { paused ->
+                        binding.resumeButton.isVisible = paused
+                        val alpha = if (paused) 128 else 0
+                        binding.surfaceInputOverlay.setBackgroundColor(
+                            Color.argb(alpha, 0, 0, 0)
+                        )
+                    }
+                }
+            }
         }
+
+        binding.resumeButton.setOnClickListener { EmulationState.userResume() }
 
         setInsets()
     }

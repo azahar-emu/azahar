@@ -34,14 +34,32 @@
             android:focusableInTouchMode="true"
             android:visibility="invisible" />
 
+        <!-- linear layout for the rare occasion both buttons are visible -->
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:gravity="center"
+            android:orientation="vertical">
         <Button
             android:id="@+id/done_control_config"
             style="@style/Widget.Material3.Button.ElevatedButton"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_gravity="center"
             android:text="@string/emulation_done"
             android:visibility="gone" />
+
+        <Button
+            android:id="@+id/resume_button"
+            style="@style/Widget.Material3.Button.ElevatedButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:textSize="28sp"
+            android:text="@string/resume_emulation"
+            android:visibility="gone" />
+
+        </LinearLayout>
 
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/loading_indicator"
