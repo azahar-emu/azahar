@@ -284,21 +284,8 @@ class EmulationFragment :
                 R.id.menu_emulation_pause -> {
                     if (EmulationState.isUserPaused) {
                         EmulationState.userResume()
-                        it.title = resources.getString(R.string.pause_emulation)
-                        it.icon = ResourcesCompat.getDrawable(
-                            resources,
-                            R.drawable.ic_pause,
-                            requireContext().theme
-                        )
                     } else {
                         EmulationState.userPause()
-
-                        it.title = resources.getString(R.string.resume_emulation)
-                        it.icon = ResourcesCompat.getDrawable(
-                            resources,
-                            R.drawable.ic_play,
-                            requireContext().theme
-                        )
                     }
                     true
                 }
@@ -515,6 +502,23 @@ class EmulationFragment :
                         binding.surfaceInputOverlay.setBackgroundColor(
                             Color.argb(alpha, 0, 0, 0)
                         )
+                        binding.inGameMenu.menu.findItem(
+                            R.id.menu_emulation_pause
+                        )?.let { menuItem ->
+                            menuItem.title =
+                                resources.getString(
+                                    if (paused) {
+                                        R.string.resume_emulation
+                                    } else {
+                                        R.string.pause_emulation
+                                    }
+                                )
+                            menuItem.icon = ResourcesCompat.getDrawable(
+                                resources,
+                                if (paused) R.drawable.ic_play else R.drawable.ic_pause,
+                                requireContext().theme
+                            )
+                        }
                     }
                 }
             }
