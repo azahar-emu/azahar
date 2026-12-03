@@ -157,7 +157,7 @@ class EmulationFragment :
 
         // So this fragment doesn't restart on configuration changes; i.e. rotation.
         retainInstance = true
-        EmulationState.prepareForGame(launchPath, game.titleId)
+        EmulationState.prepareForLaunch(launchPath, game.titleId)
         screenAdjustmentUtil =
             ScreenAdjustmentUtil(
                 requireContext(),
