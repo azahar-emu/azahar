@@ -81,7 +81,7 @@ void FragmentModule::Generate() {
 
     Id color{Byteround(combiner_output, 4)};
     if (config.framebuffer.truncate_color) {
-        color = TruncateColor(color);
+        color = TruncateColor(ToF32(color));
     }
 
     switch (config.framebuffer.logic_op) {
@@ -1214,7 +1214,7 @@ Id FragmentModule::ProcTexSampler() {
 
 Id FragmentModule::TruncateColor(Id color) {
     const auto factors = config.framebuffer.GetColorTruncation();
-    const Id vec4_id{vec_ids.Get(4)};
+    const Id vec4_id{f32vec_ids.Get(4)};
     const auto vec4 = [this](const std::array<u32, 4>& v) {
         return ConstF32(static_cast<f32>(v[0]), static_cast<f32>(v[1]), static_cast<f32>(v[2]),
                         static_cast<f32>(v[3]));
