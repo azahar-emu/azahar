@@ -269,6 +269,17 @@ private:
         return OpFConvert(f32_id, var);
     }
 
+    [[nodiscard]] Id F16Normalize(Id var, u32 size = 3) {
+        if (!use_float16) [[likely]] {
+            return OpNormalize(f32vec_ids.Get(size), var);
+        }
+        // Upcast to 32-bit floats to mitigate precision errors
+        return ToF16(OpNormalize(f32vec_ids.Get(size), ToF32(var, size)), size);
+
+        // TODO(wunk): Find largest component(max3), scale all components by largest component to
+        // keep the intermediate dot-product below 3.0, and then do an fp16 normalize
+    }
+
     void DefineArithmeticTypes();
     void DefineEntryPoint();
     void DefineUniformStructs();
