@@ -81,7 +81,7 @@ void FragmentModule::Generate() {
 
     Id color{Byteround(combiner_output, 4)};
     if (config.framebuffer.truncate_color) {
-        color = TruncateColor(color);
+        color = TruncateColor(ToF32(color));
     }
 
     switch (config.framebuffer.logic_op) {
