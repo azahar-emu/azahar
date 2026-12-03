@@ -88,6 +88,11 @@ System::System() : movie{*this}, cheat_engine{*this} {
     frame_limiter.SetWaitCallback([this](std::chrono::steady_clock::time_point deadline) {
         ProcessPendingWorkUntil(deadline);
     });
+    frame_limiter.SetPauseCallback([this](bool paused) {
+        if (dsp_core) {
+            dsp_core->SetOutputPaused(paused);
+        }
+    });
 
 #ifdef ENABLE_GDBSTUB
     RegisterWork(WorkPoint::CpuSlice | WorkPoint::FrameLimiterWait, [this] {
