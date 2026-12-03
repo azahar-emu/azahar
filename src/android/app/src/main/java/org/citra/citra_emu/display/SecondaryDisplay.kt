@@ -20,6 +20,7 @@ import org.citra.citra_emu.NativeLibrary
 import org.citra.citra_emu.features.settings.model.BooleanSetting
 import org.citra.citra_emu.features.settings.model.CitraSettings
 import org.citra.citra_emu.features.settings.model.IntSetting
+import org.citra.citra_emu.utils.EmulationState
 import org.citra.citra_emu.utils.Log
 
 class SecondaryDisplay(val context: Context) : DisplayManager.DisplayListener {
@@ -76,18 +77,6 @@ class SecondaryDisplay(val context: Context) : DisplayManager.DisplayListener {
 
     init {
         displayManager.registerDisplayListener(this, handler)
-    }
-    fun updateSurface() {
-        val surface = pres?.getSurfaceHolder()?.surface
-        if (surface != null && surface.isValid) {
-            NativeLibrary.secondarySurfaceChanged(surface)
-        } else {
-            Log.warning("SecondaryDisplay Attempted to update null or invalid surface")
-        }
-    }
-
-    fun destroySurface() {
-        NativeLibrary.secondarySurfaceDestroyed()
     }
 
     private fun getSecondaryDisplays(): List<Display> {
@@ -250,12 +239,12 @@ class SecondaryDisplayPresentation(
                 height: Int
             ) {
                 Log.debug("SecondaryDisplay Surface changed: ${width}x$height")
-                parent.updateSurface()
+                EmulationState.newSecondarySurface(holder.surface)
             }
 
             override fun surfaceDestroyed(holder: SurfaceHolder) {
                 Log.debug("SecondaryDisplay Surface destroyed")
-                parent.destroySurface()
+                EmulationState.clearSecondarySurface(holder.surface)
             }
         })
 
