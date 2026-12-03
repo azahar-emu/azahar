@@ -422,13 +422,12 @@ static Core::System::ResultStatus RunCitra(const std::string& filepath) {
                 }
             }
         } else {
-            // Ensure no audio bleeds out while game is paused
-            const float volume = Settings::values.volume.GetValue();
-            SCOPE_EXIT({ Settings::values.volume = volume; });
-            Settings::values.volume = 0;
-
-            std::unique_lock pause_lock{paused_mutex};
-            running_cv.wait(pause_lock, [] { return !pause_emulation || stop_run; });
+            system.DSP().SetOutputPaused(true);
+            {
+                std::unique_lock pause_lock{paused_mutex};
+                running_cv.wait(pause_lock, [] { return !pause_emulation || stop_run; });
+            }
+            system.DSP().SetOutputPaused(false);
             window->PollEvents();
         }
     }

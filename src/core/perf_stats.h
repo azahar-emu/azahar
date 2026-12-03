@@ -215,10 +215,17 @@ public:
      */
     void SetWaitCallback(WaitCallback callback);
 
+    using PauseCallback = std::function<void(bool paused)>;
+
+    /// Sets a function the emulation thread calls when it starts and stops waiting for frame
+    /// advance.
+    void SetPauseCallback(PauseCallback callback);
+
 private:
     void WaitForFrameAdvance();
 
     WaitCallback wait_callback;
+    PauseCallback pause_callback;
 
     /// Emulated system time (in microseconds) at the last limiter invocation
     std::chrono::microseconds previous_system_time_us{0};

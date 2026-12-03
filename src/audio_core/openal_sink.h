@@ -1,6 +1,6 @@
-// Copyright 2023 Citra Emulator Project
-// Licensed under GPLv2 or any later version
-// Refer to the misc/licenses/gplv2.txt file included.
+// Copyright 2023-2026 Citra Emulator Project / Azahar Emulator Project
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
 
 #pragma once
 
@@ -19,6 +19,8 @@ public:
     unsigned int GetNativeSampleRate() const override;
 
     void SetCallback(std::function<void(s16*, std::size_t)> cb) override;
+
+    void SetPaused(bool paused) override;
 
 private:
     struct Impl;

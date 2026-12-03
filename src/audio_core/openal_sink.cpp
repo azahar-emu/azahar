@@ -1,6 +1,6 @@
-// Copyright 2023-2024 Citra Emulator Project / Azahar Emulator Project
-// Licensed under GPLv2 or any later version
-// Refer to the misc/licenses/gplv2.txt file included.
+// Copyright 2023-2026 Citra Emulator Project / Azahar Emulator Project
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
 
 #include <vector>
 #include <AL/al.h>
@@ -141,6 +141,21 @@ unsigned int OpenALSink::GetNativeSampleRate() const {
 
 void OpenALSink::SetCallback(std::function<void(s16*, std::size_t)> cb) {
     impl->cb = cb;
+}
+
+void OpenALSink::SetPaused(bool paused) {
+    if (!impl->source) {
+        return;
+    }
+    if (paused) {
+        alSourcePause(impl->source);
+    } else {
+        alSourcePlay(impl->source);
+    }
+    if (const ALenum error = alGetError(); error != AL_NO_ERROR) {
+        LOG_ERROR(Audio_Sink, "Error {} the OpenAL source, {}", paused ? "pausing" : "resuming",
+                  static_cast<int>(error));
+    }
 }
 
 ALsizei OpenALSink::Impl::Callback(void* impl_, void* buffer, ALsizei buffer_size_in_bytes) {
