@@ -187,6 +187,10 @@ u32 TitleMetadata::GetContentIDByIndex(std::size_t index) const {
     return tmd_chunks[index].id;
 }
 
+u16 TitleMetadata::GetContentIndexByIndex(std::size_t index) const {
+    return tmd_chunks[index].index;
+}
+
 u16 TitleMetadata::GetContentTypeByIndex(std::size_t index) const {
     return tmd_chunks[index].type;
 }

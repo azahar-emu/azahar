@@ -293,11 +293,16 @@ u64 CIAContainer::GetTotalContentSize() const {
 
 u64 CIAContainer::GetContentSize(std::size_t index) const {
     // If the content doesn't exist in the CIA, it doesn't have a size.
-    if (!cia_header.IsContentPresent(index)) {
+    if (!IsContentPresent(index)) {
         return 0;
     }
 
     return cia_tmd.GetContentSizeByIndex(index);
+}
+
+bool CIAContainer::IsContentPresent(std::size_t index) const {
+    return index < cia_tmd.GetContentCount() &&
+           cia_header.IsContentPresent(cia_tmd.GetContentIndexByIndex(index));
 }
 
 std::unique_ptr<FileUtil::IOFileBase> CIAContainer::GetContentFile(std::size_t index) const {
