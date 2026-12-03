@@ -140,11 +140,13 @@ object EmulationState {
     fun newSecondarySurface(s: Surface) {
         secondarySurface = s
         NativeLibrary.secondarySurfaceChanged(s)
+        Log.debug("[EmulationState] Updating with new secondary surface")
     }
 
     @Synchronized
     fun clearSecondarySurface(destroyed: Surface) {
         if (secondarySurface !== destroyed) return // stale callback
+        Log.debug("[EmulationState] Destroying secondary surface")
         secondarySurface = null
         NativeLibrary.secondarySurfaceDestroyed()
     }
