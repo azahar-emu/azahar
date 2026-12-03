@@ -1,18 +1,28 @@
 package org.citra.citra_emu.utils
 
 import android.view.Surface
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import org.citra.citra_emu.NativeLibrary
-import org.citra.citra_emu.activities.EmulationActivity
 
 object EmulationState {
     private var state: State = State.STOPPED
     private var gamePath: String? = null
+    private var titleId: Long = 0L
     private var surface: Surface? = null
-
-    private var userPaused = false
-    private var systemPaused = false
-
     private var secondarySurface: Surface? = null
+
+    // we want to ensure we are only managing one emulation thread at a time
+    private var emulationThread: Thread? = null
+
+    // use a stateflow instead of a boolean so can listen for changes
+    // used by emulationfragment to show the pause button
+    private val _userPausedStateFlow = MutableStateFlow(false)
+    val userPausedStateFlow = _userPausedStateFlow.asStateFlow()
+
+    private var systemPaused = false
+    private var nativePaused = false
+    private var launchRequested = false
 
     @get:Synchronized
     val isStopped: Boolean
@@ -21,11 +31,11 @@ object EmulationState {
     @get:Synchronized
     val isPaused: Boolean
         // Getters for the current state
-        get() = userPaused || systemPaused
+        get() = isUserPaused || systemPaused
 
     @get:Synchronized
     val isUserPaused: Boolean
-        get() = userPaused
+        get() = _userPausedStateFlow.value
 
     @get:Synchronized
     val isSystemPaused: Boolean
@@ -35,32 +45,31 @@ object EmulationState {
     val isRunning: Boolean
         get() = state == State.RUNNING
 
+    /** Prepare EmulationState to launch a particular application */
     @Synchronized
-    fun prepareForGame(path: String, titleId: Long) {
-        when (state) {
-            State.STOPPING -> {
+    fun prepareForLaunch(path: String, appId: Long) {
+        if (state == State.RUNNING || state == State.LAUNCHING) {
+            if (appId == 0L || NativeLibrary.getRunningTitleId() != appId) {
                 stop()
+            } else {
+                return
             }
-
-            State.RUNNING, State.LAUNCHING -> {
-                if (titleId == 0L || NativeLibrary.getRunningTitleId() != titleId) {
-                    stop()
-                }
-            }
-
-            State.STOPPED -> {}
         }
+        surface = null
         gamePath = path
+        titleId = appId
+        launchRequested = true
+        _userPausedStateFlow.value = false
+        systemPaused = false
     }
 
+    /** Stop the currently running emulation */
     @Synchronized
     fun stop() {
-        if (state == State.STOPPED || !NativeLibrary.isRunning()) {
-            Log.warning("[EmulationState] Stop called while already stopped.")
-        } else {
-            Log.debug("[EmulationState] Stopping emulation.")
-        }
-        state = State.STOPPED
+        Log.debug("[EmulationState] Stopping emulation")
+        // cancel any deferred starts
+        launchRequested = false
+        if (state == State.LAUNCHING || state == State.RUNNING) state = State.STOPPING
         if (surface != null) {
             surface = null
             NativeLibrary.surfaceDestroyed()
@@ -68,61 +77,14 @@ object EmulationState {
         // don't clear secondary surface here - it belongs to the Presentation
         // in SecondaryDisplay.kt
 
-        NativeLibrary.stopEmulation()
-        userPaused = false
-        systemPaused = false
-        EmulationActivity.processGame = null
+        if (state != State.STOPPED) NativeLibrary.stopEmulation()
     }
 
-// State changing methods
-    @Synchronized
-    fun userPause() {
-        userPaused = true
-        syncNativePause()
-    }
-
-    @Synchronized
-    fun userResume() {
-        userPaused = false
-        syncNativePause()
-    }
-
-    @Synchronized
-    fun systemPause() {
-        systemPaused = true
-        syncNativePause()
-    }
-
-    @Synchronized
-    fun systemResume() {
-        systemPaused = false
-        syncNativePause()
-    }
-
-    @Synchronized
-    private fun syncNativePause() {
-        if (state != State.RUNNING) return
-        if (isPaused || surface == null) nativePause() else nativeResume()
-    }
-
-    @Synchronized
-    private fun nativePause() {
-        Log.debug("[EmulationState] Pausing emulation.")
-        NativeLibrary.pauseEmulation()
-        NativeLibrary.playTimeManagerStop()
-    }
-
-    @Synchronized
-    private fun nativeResume() {
-        Log.debug("[EmulationState] Unpausing emulation.")
-        NativeLibrary.unPauseEmulation()
-        NativeLibrary.playTimeManagerStart(NativeLibrary.playTimeManagerGetCurrentTitleId())
-    }
-
+    /** run the currently loaded application */
     @Synchronized
     fun run(isActivityRecreated: Boolean) {
         if (isActivityRecreated) {
-            if (NativeLibrary.isRunning()) {
+            if (state != State.STOPPED) {
                 systemPause()
             }
         } else {
@@ -154,12 +116,10 @@ object EmulationState {
             Log.debug("[EmulationState] Surface destroyed.")
             when (state) {
                 State.RUNNING -> {
-                    NativeLibrary.surfaceDestroyed()
-                    systemPause()
+                    syncNativePause()
                 }
 
                 State.LAUNCHING, State.STOPPING -> {
-                    NativeLibrary.surfaceDestroyed()
                     Log.warning(
                         "[EmulationState] Surface cleared while emulation launching or stopping"
                     )
@@ -169,6 +129,10 @@ object EmulationState {
                     Log.warning("[EmulationState] Surface cleared while emulation stopped.")
                 }
             }
+            // NOTE: If in Launching state, this will block the UI thread for a couple of seconds
+            // while the app loads. I don't think it needs fixing since it's not very long
+            // and the trigger is rare
+            NativeLibrary.surfaceDestroyed()
         }
     }
 
@@ -185,48 +149,124 @@ object EmulationState {
         NativeLibrary.secondarySurfaceDestroyed()
     }
 
+    @Synchronized
     fun onNativeStarted() {
         if (state == State.STOPPING) {
-            stop()
+            NativeLibrary.stopEmulation()
             return
         }
         state = State.RUNNING
-        systemResume()
         syncNativePause()
     }
 
+    @Synchronized
     private fun runWithValidSurface() {
-        NativeLibrary.surfaceChanged(surface!!)
         when (state) {
-            State.STOPPED -> {
-                val path = gamePath ?: return
-                state = State.LAUNCHING
-                TurboHelper.setTurboEnabled(false, false)
-                Thread({
-                    try {
-                        Log.debug("[EmulationState] Starting emulation thread.")
-                        NativeLibrary.run(path)
-                        systemPaused = false
-                    } finally {
-                        synchronized(EmulationState) {
-                            // if the thread ends on its own, reset state
-                            state = State.STOPPED
-                        }
-                    }
-                }, "NativeEmulation").start()
-            }
+            State.STOPPED -> if (launchRequested) startThread()
 
-            State.RUNNING -> {
-                syncNativePause()
-                Log.debug("[EmulationState] run called while already running, resuming")
-            }
-
-            else -> {
+            // launch while still stopping, don't start a new one
+            State.STOPPING -> {
                 Log.debug(
-                    "[EmulationState] Run called while already launching or stopping, ignoring."
+                    "[EmulationState] Started a new app while another is still stopping. Deferring launch."
                 )
             }
+
+            State.LAUNCHING, State.RUNNING -> {
+                val surf = surface ?: return
+                NativeLibrary.surfaceChanged(surf)
+                if (state == State.RUNNING) syncNativePause()
+            }
         }
+    }
+
+    @Synchronized
+    private fun startThread() {
+        val path = gamePath ?: return
+        val surf = surface ?: return
+        launchRequested = false
+        Log.debug("[EmulationState] Starting a new thread at path $gamePath")
+        NativeLibrary.surfaceChanged(surf)
+        state = State.LAUNCHING
+        TurboHelper.setTurboEnabled(false, false)
+        val t = Thread({
+            try {
+                NativeLibrary.run(path)
+            } finally {
+                threadExited(Thread.currentThread())
+            }
+        }, "NativeEmulation")
+        emulationThread = t
+        t.start()
+    }
+
+    @Synchronized
+    private fun threadExited(exitingThread: Thread) {
+        if (exitingThread != emulationThread) {
+            Log.warning("[EmulationState] A thread ended that was not the current tracked thread")
+            return
+        }
+        Log.debug("[EmulationState] The emulation thread has ended")
+        emulationThread = null
+        _userPausedStateFlow.value = false
+        systemPaused = false
+        nativePaused = false
+        state = State.STOPPED
+        // if waiting for this to finishes before starting another thread, start it
+        if (launchRequested) {
+            startThread()
+        } else {
+            gamePath = null
+            titleId = 0L
+        }
+    }
+
+    // Pause management methods
+    @Synchronized
+    fun userPause() {
+        _userPausedStateFlow.value = true
+        syncNativePause()
+    }
+
+    @Synchronized
+    fun userResume() {
+        _userPausedStateFlow.value = false
+        syncNativePause()
+    }
+
+    @Synchronized
+    fun systemPause() {
+        systemPaused = true
+        syncNativePause()
+    }
+
+    @Synchronized
+    fun systemResume() {
+        systemPaused = false
+        syncNativePause()
+    }
+
+    @Synchronized
+    private fun syncNativePause() {
+        if (state != State.RUNNING) return
+        if (isPaused || surface == null) nativePause() else nativeResume()
+    }
+
+    @Synchronized
+    private fun nativePause() {
+        if (nativePaused) return
+        Log.debug("[EmulationState] Pausing emulation.")
+        NativeLibrary.pauseEmulation()
+        if (titleId != 0L) NativeLibrary.playTimeManagerStop()
+        nativePaused = true
+    }
+
+    @Synchronized
+    private fun nativeResume() {
+        if (!nativePaused) return
+        Log.debug("[EmulationState] Unpausing emulation.")
+        NativeLibrary.unPauseEmulation()
+        if (titleId != 0L) NativeLibrary.playTimeManagerStart(titleId)
+        nativePaused = false
     }
 
     private enum class State {
