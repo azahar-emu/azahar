@@ -100,6 +100,7 @@ jlong ptm_current_title_id = std::numeric_limits<jlong>::max(); // Arbitrary def
 
 std::atomic<bool> stop_run{true};
 std::atomic<bool> pause_emulation{false};
+std::atomic<bool> paused_needs_redraw{false};
 
 std::mutex paused_mutex;
 std::mutex running_mutex;
@@ -430,9 +431,18 @@ static Core::System::ResultStatus RunCitra(const std::string& filepath) {
             system.DSP().SetOutputPaused(true);
             {
                 std::unique_lock pause_lock{paused_mutex};
-                running_cv.wait(pause_lock, [] { return !pause_emulation || stop_run; });
+                running_cv.wait(pause_lock,
+                                [] { return !pause_emulation || stop_run || paused_needs_redraw; });
+                if (paused_needs_redraw.exchange(false) && pause_emulation && !stop_run) {
+                    // paused, but need to redraw one frame
+                    // becuase we swapped screens, changed layouts, or rotated
+                    if (s_surface && system.IsPoweredOn()) {
+                        system.GPU().Renderer().SwapBuffers();
+                    }
+                }
             }
             system.DSP().SetOutputPaused(false);
+
             window->PollEvents();
         }
     }

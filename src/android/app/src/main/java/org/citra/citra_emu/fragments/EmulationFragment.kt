@@ -180,14 +180,6 @@ class EmulationFragment :
         savedInstanceState: Bundle?
     ): View {
         _binding = FragmentEmulationBinding.inflate(inflater)
-        binding.inGameMenu.menu.findItem(R.id.menu_secondary_screen_layout).isVisible =
-            emulationActivity.secondaryDisplayManager.availableDisplays.isNotEmpty()
-        binding.inGameMenu.menu.findItem(R.id.menu_landscape_screen_layout).isVisible =
-            CitraApplication.appContext.resources.configuration.orientation !=
-            Configuration.ORIENTATION_PORTRAIT
-        binding.inGameMenu.menu.findItem(R.id.menu_portrait_screen_layout).isVisible =
-            CitraApplication.appContext.resources.configuration.orientation ==
-            Configuration.ORIENTATION_PORTRAIT
         return binding.root
     }
 
@@ -530,8 +522,25 @@ class EmulationFragment :
         }
 
         binding.resumeButton.setOnClickListener { EmulationState.userResume() }
-
+        updateUiBasedOnConfiguration(resources.configuration)
         setInsets()
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        updateUiBasedOnConfiguration(newConfig)
+    }
+
+    private fun updateUiBasedOnConfiguration(config: Configuration) {
+        binding.inGameMenu.menu.findItem(R.id.menu_secondary_screen_layout).isVisible =
+            emulationActivity.secondaryDisplayManager.availableDisplays.isNotEmpty()
+        binding.inGameMenu.menu.findItem(R.id.menu_landscape_screen_layout).isVisible =
+            config.orientation != Configuration.ORIENTATION_PORTRAIT
+        binding.inGameMenu.menu.findItem(R.id.menu_portrait_screen_layout).isVisible =
+            config.orientation == Configuration.ORIENTATION_PORTRAIT
+        binding.surfaceInputOverlay.refreshControls()
+        ViewCompat.requestApplyInsets(binding.root)
+        updateStatsPosition(activeSettings.get(IntSetting.PERFORMANCE_OVERLAY_POSITION))
     }
 
     fun isDrawerOpen(): Boolean = binding.drawerLayout.isOpen
