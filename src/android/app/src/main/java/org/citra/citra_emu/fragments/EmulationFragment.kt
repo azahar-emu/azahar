@@ -130,7 +130,7 @@ class EmulationFragment :
         // The game should have already been resolved and parsed by the Game Activity and stored in
         // the companion object, but otherwise parse it again
         val resolvedGame =
-            EmulationActivity.processGame
+            EmulationState.game
                 ?: GameHelper.getGameFromIntent(requireActivity(), requireActivity().intent)
         if (resolvedGame == null) {
             abortLaunch()
