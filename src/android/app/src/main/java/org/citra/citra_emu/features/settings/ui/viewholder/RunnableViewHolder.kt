@@ -58,7 +58,7 @@ class RunnableViewHolder(val binding: ListItemSettingBinding, adapter: SettingsA
     }
 
     override fun onClick(clicked: View) {
-        if (!setting.isRuntimeRunnable && EmulationState.isRunning) {
+        if (!setting.isRuntimeRunnable && EmulationState.isActive) {
             adapter.onClickDisabledSetting(true, setting.disabledMessage)
         } else {
             setting.runnable.invoke()

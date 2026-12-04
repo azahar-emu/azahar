@@ -25,7 +25,7 @@ abstract class SettingsItem(
 
     open val isEditable: Boolean
         get() {
-            return !EmulationState.isRunning || setting?.isRuntimeEditable ?: false
+            return !EmulationState.isActive || setting?.isRuntimeEditable ?: false
         }
 
     open var isEnabled: Boolean = true
