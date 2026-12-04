@@ -1,6 +1,6 @@
 // Copyright 2023-2026 Citra Emulator Project / Azahar Emulator Project
-// Licensed under GPLv2 or any later version
-// Refer to the misc/licenses/gplv2.txt file included.
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
 
 package org.citra.citra_emu.utils
 
@@ -25,6 +25,10 @@ object DiskShaderCacheProgress {
     @JvmStatic
     fun loadProgress(stage: LoadCallbackStage, progress: Int, max: Int, obj: String) {
         val emulationActivity = NativeLibrary.sEmulationActivity.get()
+
+        // Complete does not need the emulation activity to register
+        if (stage == LoadCallbackStage.Complete) EmulationState.onLoadComplete()
+
         if (emulationActivity == null) {
             Log.error("[DiskShaderCacheProgress] EmulationActivity not present")
             return
@@ -46,7 +50,7 @@ object DiskShaderCacheProgress {
                     max
                 )
 
-                LoadCallbackStage.Complete -> emulationActivity.onEmulationStarted()
+                LoadCallbackStage.Complete -> {}
             }
         }
     }

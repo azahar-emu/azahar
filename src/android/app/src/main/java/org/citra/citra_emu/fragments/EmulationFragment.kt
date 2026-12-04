@@ -12,19 +12,18 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.SharedPreferences
 import android.content.res.Configuration
+import android.graphics.Color
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.MotionEvent
-import android.view.Surface
 import android.view.SurfaceHolder
 import android.view.View
 import android.view.ViewGroup
@@ -38,6 +37,7 @@ import androidx.core.content.res.ResourcesCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.get
+import androidx.core.view.isVisible
 import androidx.drawerlayout.widget.DrawerLayout
 import androidx.drawerlayout.widget.DrawerLayout.DrawerListener
 import androidx.fragment.app.Fragment
@@ -46,7 +46,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.findNavController
-import androidx.navigation.fragment.navArgs
 import androidx.preference.PreferenceManager
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.slider.Slider
@@ -74,12 +73,10 @@ import org.citra.citra_emu.features.settings.utils.SettingsFile
 import org.citra.citra_emu.model.Game
 import org.citra.citra_emu.utils.DirectoryInitialization
 import org.citra.citra_emu.utils.DirectoryInitialization.DirectoryInitializationState
-import org.citra.citra_emu.utils.EmulationLifecycleUtil
 import org.citra.citra_emu.utils.EmulationMenuSettings
-import org.citra.citra_emu.utils.GameHelper
+import org.citra.citra_emu.utils.EmulationState
 import org.citra.citra_emu.utils.GameIconUtils
 import org.citra.citra_emu.utils.Log
-import org.citra.citra_emu.utils.TurboHelper
 import org.citra.citra_emu.utils.ViewUtils
 import org.citra.citra_emu.viewmodel.EmulationViewModel
 
@@ -89,7 +86,6 @@ class EmulationFragment :
     private val preferences: SharedPreferences
         get() = PreferenceManager.getDefaultSharedPreferences(CitraApplication.appContext)
 
-    private lateinit var emulationState: EmulationState
     private var perfStatsUpdater: Runnable? = null
 
     private val emulationActivity: EmulationActivity
@@ -98,19 +94,11 @@ class EmulationFragment :
     private var _binding: FragmentEmulationBinding? = null
     private val binding get() = _binding!!
 
-    private val args by navArgs<EmulationFragmentArgs>()
-
     private lateinit var game: Game
     private lateinit var screenAdjustmentUtil: ScreenAdjustmentUtil
 
     private val emulationViewModel: EmulationViewModel by activityViewModels()
     private val activeSettings get() = CitraSettings.activeSettings
-
-    private val onPause = Runnable { togglePause() }
-    private val onShutdown = Runnable { emulationState.stop() }
-
-    // Only used if a game is passed through intent on google play variant
-    private var gameFd: Int? = null
 
     override fun onAttach(context: Context) {
         super.onAttach(context)
@@ -127,51 +115,15 @@ class EmulationFragment :
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // The game should have already been resolved and parsed by the Game Activity and stored in
-        // the companion object, but otherwise parse it again
-        val resolvedGame =
-            EmulationActivity.processGame
-                ?: GameHelper.getGameFromIntent(requireActivity(), requireActivity().intent)
-        if (resolvedGame == null) {
-            abortLaunch()
-            return
-        }
-        game = resolvedGame
-
-        // A cached fd:// path points at a descriptor the activity already closed, so open a live one
-        var launchPath = game.path
-        if (launchPath.startsWith("fd://")) {
-            val uri = GameHelper.getLaunchUri(requireActivity().intent)
-            gameFd = uri?.let {
-                requireContext().contentResolver.openFileDescriptor(it, "r")?.detachFd()
-            }
-            if (gameFd == null) {
-                abortLaunch()
-                return
-            }
-            launchPath = "fd://$gameFd"
-        }
-
+        game = EmulationState.game ?: return
         val insertedCartridge = preferences.getString("insertedCartridge", "")
         NativeLibrary.setInsertedCartridge(insertedCartridge ?: "")
 
-        Log.info("[EmulationFragment] Starting application " + launchPath)
-
-        // So this fragment doesn't restart on configuration changes; i.e. rotation.
-        retainInstance = true
-        emulationState = EmulationState(launchPath)
         screenAdjustmentUtil =
             ScreenAdjustmentUtil(
                 requireContext(),
                 requireActivity().windowManager
             )
-        EmulationLifecycleUtil.addPauseResumeHook(onPause)
-        EmulationLifecycleUtil.addShutdownHook(onShutdown)
-    }
-
-    private fun abortLaunch() {
-        Toast.makeText(requireContext(), R.string.no_game_present, Toast.LENGTH_SHORT).show()
-        requireActivity().finish()
     }
 
     override fun onCreateView(
@@ -180,14 +132,6 @@ class EmulationFragment :
         savedInstanceState: Bundle?
     ): View {
         _binding = FragmentEmulationBinding.inflate(inflater)
-        binding.inGameMenu.menu.findItem(R.id.menu_secondary_screen_layout).isVisible =
-            emulationActivity.secondaryDisplayManager.availableDisplays.isNotEmpty()
-        binding.inGameMenu.menu.findItem(R.id.menu_landscape_screen_layout).isVisible =
-            CitraApplication.appContext.resources.configuration.orientation !=
-            Configuration.ORIENTATION_PORTRAIT
-        binding.inGameMenu.menu.findItem(R.id.menu_portrait_screen_layout).isVisible =
-            CitraApplication.appContext.resources.configuration.orientation ==
-            Configuration.ORIENTATION_PORTRAIT
         return binding.root
     }
 
@@ -209,6 +153,11 @@ class EmulationFragment :
 
         val position = activeSettings.get(IntSetting.PERFORMANCE_OVERLAY_POSITION)
         updateStatsPosition(position)
+
+        if (emulationViewModel.emulationStarted.value) {
+            binding.loadingIndicator.visibility = View.INVISIBLE
+            binding.surfaceInputOverlay.visibility = View.VISIBLE
+        }
 
         binding.drawerLayout.setDrawerLockMode(DrawerLayout.LOCK_MODE_LOCKED_CLOSED)
         binding.drawerLayout.addDrawerListener(object : DrawerListener {
@@ -282,22 +231,10 @@ class EmulationFragment :
         binding.inGameMenu.setNavigationItemSelectedListener {
             when (it.itemId) {
                 R.id.menu_emulation_pause -> {
-                    if (emulationState.isPaused) {
-                        emulationState.unpause()
-                        it.title = resources.getString(R.string.pause_emulation)
-                        it.icon = ResourcesCompat.getDrawable(
-                            resources,
-                            R.drawable.ic_pause,
-                            requireContext().theme
-                        )
+                    if (EmulationState.isUserPaused) {
+                        EmulationState.userResume()
                     } else {
-                        emulationState.pause()
-                        it.title = resources.getString(R.string.resume_emulation)
-                        it.icon = ResourcesCompat.getDrawable(
-                            resources,
-                            R.drawable.ic_play,
-                            requireContext().theme
-                        )
+                        EmulationState.userPause()
                     }
                     true
                 }
@@ -406,17 +343,17 @@ class EmulationFragment :
                 }
 
                 R.id.menu_exit -> {
-                    emulationState.pause()
+                    EmulationState.systemPause()
                     MaterialAlertDialogBuilder(requireContext())
                         .setTitle(R.string.emulation_close_game)
                         .setMessage(R.string.emulation_close_game_message)
                         .setPositiveButton(android.R.string.ok) { _: DialogInterface?, _: Int ->
-                            EmulationLifecycleUtil.closeGame()
+                            emulationActivity.shutdown()
                         }
                         .setNegativeButton(android.R.string.cancel) { _: DialogInterface?, _: Int ->
-                            emulationState.unpause()
+                            EmulationState.systemResume()
                         }
-                        .setOnCancelListener { emulationState.unpause() }
+                        .setOnCancelListener { EmulationState.systemResume() }
                         .show()
                     true
                 }
@@ -506,36 +443,80 @@ class EmulationFragment :
                     }
                 }
             }
+            launch {
+                repeatOnLifecycle(Lifecycle.State.STARTED) {
+                    EmulationState.userPausedStateFlow.collect { paused ->
+                        binding.resumeButton.isVisible = paused
+                        val alpha = if (paused) 128 else 0
+                        binding.surfaceInputOverlay.setBackgroundColor(
+                            Color.argb(alpha, 0, 0, 0)
+                        )
+                        binding.inGameMenu.menu.findItem(
+                            R.id.menu_emulation_pause
+                        )?.let { menuItem ->
+                            menuItem.title =
+                                resources.getString(
+                                    if (paused) {
+                                        R.string.resume_emulation
+                                    } else {
+                                        R.string.pause_emulation
+                                    }
+                                )
+                            menuItem.icon = ResourcesCompat.getDrawable(
+                                resources,
+                                if (paused) R.drawable.ic_play else R.drawable.ic_pause,
+                                requireContext().theme
+                            )
+                        }
+                    }
+                }
+            }
         }
 
+        binding.resumeButton.setOnClickListener { EmulationState.userResume() }
+        updateUiBasedOnConfiguration(resources.configuration)
         setInsets()
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        updateUiBasedOnConfiguration(newConfig)
+    }
+
+    private fun updateUiBasedOnConfiguration(config: Configuration) {
+        binding.inGameMenu.menu.findItem(R.id.menu_secondary_screen_layout).isVisible =
+            emulationActivity.secondaryDisplayManager.availableDisplays.isNotEmpty()
+        binding.inGameMenu.menu.findItem(R.id.menu_landscape_screen_layout).isVisible =
+            config.orientation != Configuration.ORIENTATION_PORTRAIT
+        binding.inGameMenu.menu.findItem(R.id.menu_portrait_screen_layout).isVisible =
+            config.orientation == Configuration.ORIENTATION_PORTRAIT
+        binding.surfaceInputOverlay.refreshControls()
+        ViewCompat.requestApplyInsets(binding.root)
+        updateStatsPosition(activeSettings.get(IntSetting.PERFORMANCE_OVERLAY_POSITION))
     }
 
     fun isDrawerOpen(): Boolean = binding.drawerLayout.isOpen
 
-    private fun togglePause() {
-        if (emulationState.isPaused) {
-            emulationState.unpause()
-        } else {
-            emulationState.pause()
-        }
-    }
-
     override fun onResume() {
         super.onResume()
-        if (!::emulationState.isInitialized) return
-        if (NativeLibrary.isRunning()) {
-            emulationState.unpause()
-
+        EmulationState.systemResume()
+        if (EmulationState.isRunning) {
             // If the overlay is enabled, we need to update the position if changed
             val position = activeSettings.get(IntSetting.PERFORMANCE_OVERLAY_POSITION)
             updateStatsPosition(position)
 
             binding.inGameMenu.menu.findItem(R.id.menu_emulation_pause)?.let { menuItem ->
-                menuItem.title = resources.getString(R.string.pause_emulation)
+                menuItem.title =
+                    resources.getString(
+                        if (EmulationState.isUserPaused) {
+                            R.string.resume_emulation
+                        } else {
+                            R.string.pause_emulation
+                        }
+                    )
                 menuItem.icon = ResourcesCompat.getDrawable(
                     resources,
-                    R.drawable.ic_pause,
+                    if (EmulationState.isUserPaused) R.drawable.ic_play else R.drawable.ic_pause,
                     requireContext().theme
                 )
             }
@@ -543,16 +524,14 @@ class EmulationFragment :
         }
 
         if (DirectoryInitialization.areCitraDirectoriesReady()) {
-            emulationState.run(emulationActivity.isActivityRecreated)
+            EmulationState.run()
         } else {
             setupCitraDirectoriesThenStartEmulation()
         }
     }
 
     override fun onPause() {
-        if (NativeLibrary.isRunning()) {
-            emulationState.pause()
-        }
+        EmulationState.systemPause()
         super.onPause()
     }
 
@@ -570,14 +549,8 @@ class EmulationFragment :
     }
 
     override fun onDestroy() {
-        if (::emulationState.isInitialized && requireActivity().isFinishing) {
-            emulationState.stop()
-        }
-        EmulationLifecycleUtil.removeHook(onPause)
-        EmulationLifecycleUtil.removeHook(onShutdown)
-        if (gameFd != null) {
-            ParcelFileDescriptor.adoptFd(gameFd!!).close()
-            gameFd = null
+        if (requireActivity().isFinishing) {
+            EmulationState.stop()
         }
         super.onDestroy()
     }
@@ -587,7 +560,7 @@ class EmulationFragment :
         if (directoryInitializationState ===
             DirectoryInitializationState.CITRA_DIRECTORIES_INITIALIZED
         ) {
-            emulationState.run(emulationActivity.isActivityRecreated)
+            EmulationState.run()
         } else if (directoryInitializationState ===
             DirectoryInitializationState.EXTERNAL_STORAGE_PERMISSION_NEEDED
         ) {
@@ -1635,11 +1608,11 @@ class EmulationFragment :
 
     override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
         Log.debug("[EmulationFragment] Surface changed. Resolution: " + width + "x" + height)
-        emulationState.newSurface(holder.surface)
+        EmulationState.newSurface(holder.surface)
     }
 
     override fun surfaceDestroyed(holder: SurfaceHolder) {
-        emulationState.clearSurface()
+        EmulationState.clearSurface(holder.surface)
     }
 
     private val applyCutoutInsets: (View, WindowInsetsCompat) -> WindowInsetsCompat = {
@@ -1667,149 +1640,6 @@ class EmulationFragment :
             applyCutoutInsets
         )
         ViewCompat.setOnApplyWindowInsetsListener(binding.inGameMenu, applyCutoutInsets)
-    }
-
-    private class EmulationState(private val gamePath: String) {
-        private var state: State
-        private var surface: Surface? = null
-
-        init {
-            // Starting state is stopped.
-            state = State.STOPPED
-        }
-
-        @get:Synchronized
-        val isStopped: Boolean
-            get() = state == State.STOPPED
-
-        @get:Synchronized
-        val isPaused: Boolean
-            // Getters for the current state
-            get() = state == State.PAUSED
-
-        @get:Synchronized
-        val isRunning: Boolean
-            get() = state == State.RUNNING
-
-        @Synchronized
-        fun stop() {
-            if (state == State.STOPPED || !NativeLibrary.isRunning()) {
-                Log.warning("[EmulationFragment] Stop called while already stopped.")
-            } else {
-                Log.debug("[EmulationFragment] Stopping emulation.")
-            }
-            state = State.STOPPED
-            NativeLibrary.stopEmulation()
-            EmulationActivity.processGame = null
-        }
-
-        // State changing methods
-        @Synchronized
-        fun pause() {
-            if (state != State.PAUSED) {
-                state = State.PAUSED
-                Log.debug("[EmulationFragment] Pausing emulation.")
-
-                NativeLibrary.pauseEmulation()
-                NativeLibrary.playTimeManagerStop()
-            } else {
-                Log.warning("[EmulationFragment] Pause called while already paused.")
-            }
-        }
-
-        @Synchronized
-        fun unpause() {
-            if (state != State.RUNNING) {
-                state = State.RUNNING
-                Log.debug("[EmulationFragment] Unpausing emulation.")
-
-                NativeLibrary.unPauseEmulation()
-                NativeLibrary.playTimeManagerStart(NativeLibrary.playTimeManagerGetCurrentTitleId())
-            } else {
-                Log.warning("[EmulationFragment] Unpause called while already running.")
-            }
-        }
-
-        @Synchronized
-        fun run(isActivityRecreated: Boolean) {
-            if (isActivityRecreated) {
-                if (NativeLibrary.isRunning()) {
-                    state = State.PAUSED
-                }
-            } else {
-                Log.debug("[EmulationFragment] activity resumed or fresh start")
-            }
-
-            // If the surface is set, run now. Otherwise, wait for it to get set.
-            if (surface != null) {
-                runWithValidSurface()
-            }
-        }
-
-        // Surface callbacks
-        @Synchronized
-        fun newSurface(surface: Surface?) {
-            this.surface = surface
-            if (this.surface != null) {
-                runWithValidSurface()
-            }
-        }
-
-        @Synchronized
-        fun clearSurface() {
-            if (surface == null) {
-                Log.warning("[EmulationFragment] clearSurface called, but surface already null.")
-            } else {
-                surface = null
-                Log.debug("[EmulationFragment] Surface destroyed.")
-                when (state) {
-                    State.RUNNING -> {
-                        NativeLibrary.surfaceDestroyed()
-                        state = State.PAUSED
-                    }
-
-                    State.PAUSED -> {
-                        NativeLibrary.surfaceDestroyed()
-                        Log.warning("[EmulationFragment] Surface cleared while emulation paused.")
-                    }
-
-                    else -> {
-                        Log.warning("[EmulationFragment] Surface cleared while emulation stopped.")
-                    }
-                }
-            }
-        }
-
-        private fun runWithValidSurface() {
-            NativeLibrary.surfaceChanged(surface!!)
-            when (state) {
-                State.STOPPED -> {
-                    TurboHelper.setTurboEnabled(false, false)
-                    Thread({
-                        Log.debug("[EmulationFragment] Starting emulation thread.")
-                        NativeLibrary.run(gamePath)
-                    }, "NativeEmulation").start()
-                }
-
-                State.PAUSED -> {
-                    Log.debug(
-                        "[EmulationFragment] Surface restored while paused. Waiting for resume.."
-                    )
-                    unpause()
-                }
-
-                else -> {
-                    Log.debug("[EmulationFragment] Bug, run called while already running.")
-                }
-            }
-            state = State.RUNNING
-        }
-
-        private enum class State {
-            STOPPED,
-            RUNNING,
-            PAUSED
-        }
     }
 
     companion object {
