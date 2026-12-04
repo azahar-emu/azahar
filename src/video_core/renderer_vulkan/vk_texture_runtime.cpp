@@ -4,11 +4,12 @@
 
 #include "video_core/renderer_vulkan/vk_texture_runtime.h"
 
+#include <algorithm>
+#include <array>
 #include <bit>
 #include <limits>
 #include <span>
 #include <string>
-#include <vector>
 #include <boost/container/small_vector.hpp>
 #include <boost/container/static_vector.hpp>
 #include <vulkan/vulkan.hpp>
@@ -89,28 +90,45 @@ vk::Filter MakeFilter(VideoCore::PixelFormat pixel_format) {
 }
 
 u32 UnpackDepthStencil(const VideoCore::StagingData& data, vk::Format dest) {
-    // Upload staging memory isn't host-cached, so avoid per-pixel read-modify-writes in place.
+    // Upload staging memory isn't host-cached, so unpack in fixed L1-sized chunks
+    // instead of doing per-pixel read-modify-writes in place.
     const u32 depth_size = 4 * data.size / 5;
     const u32 pixel_count = depth_size / 4;
-    thread_local std::vector<u32> depth;
-    thread_local std::vector<u8> stencil;
-    depth.resize(pixel_count);
-    stencil.resize(pixel_count);
-    std::memcpy(depth.data(), data.mapped.data(), depth_size);
+    constexpr u32 ChunkPixels = 1024;
+    thread_local std::array<u32, ChunkPixels> depth;
+    thread_local std::array<u8, ChunkPixels> stencil;
+
+    const auto unpack = [&](auto&& convert_chunk) {
+        u8* const mapped = data.mapped.data();
+        u8* const stencil_base = mapped + depth_size;
+        for (u32 offset = 0; offset < pixel_count; offset += ChunkPixels) {
+            const u32 count = std::min(ChunkPixels, pixel_count - offset);
+            const u32 depth_bytes = count * sizeof(u32);
+            u8* const depth_ptr = mapped + static_cast<std::size_t>(offset) * sizeof(u32);
+            std::memcpy(depth.data(), depth_ptr, depth_bytes);
+            convert_chunk(count);
+            std::memcpy(depth_ptr, depth.data(), depth_bytes);
+            std::memcpy(stencil_base + offset, stencil.data(), count);
+        }
+    };
 
     switch (dest) {
     case vk::Format::eD24UnormS8Uint:
-        for (u32 i = 0; i < pixel_count; i++) {
-            stencil[i] = static_cast<u8>(depth[i] & 0xFF);
-            depth[i] >>= 8;
-        }
+        unpack([&](u32 count) {
+            for (u32 i = 0; i < count; i++) {
+                stencil[i] = static_cast<u8>(depth[i] & 0xFF);
+                depth[i] >>= 8;
+            }
+        });
         break;
     case vk::Format::eD32SfloatS8Uint:
-        for (u32 i = 0; i < pixel_count; i++) {
-            stencil[i] = static_cast<u8>(depth[i] & 0xFF);
-            const float d32 = (depth[i] >> 8) / 16777215.f;
-            depth[i] = std::bit_cast<u32>(d32);
-        }
+        unpack([&](u32 count) {
+            for (u32 i = 0; i < count; i++) {
+                stencil[i] = static_cast<u8>(depth[i] & 0xFF);
+                const float d32 = (depth[i] >> 8) / 16777215.f;
+                depth[i] = std::bit_cast<u32>(d32);
+            }
+        });
         break;
     default:
         LOG_ERROR(Render_Vulkan, "Unimplemented convertion for depth format {}",
@@ -118,8 +136,6 @@ u32 UnpackDepthStencil(const VideoCore::StagingData& data, vk::Format dest) {
         UNREACHABLE();
     }
 
-    std::memcpy(data.mapped.data(), depth.data(), depth_size);
-    std::memcpy(data.mapped.data() + depth_size, stencil.data(), pixel_count);
     return depth_size;
 }
 
