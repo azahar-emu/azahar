@@ -4,6 +4,7 @@
 
 #include "video_core/renderer_vulkan/vk_texture_runtime.h"
 
+#include <bit>
 #include <limits>
 #include <span>
 #include <string>
@@ -108,7 +109,7 @@ u32 UnpackDepthStencil(const VideoCore::StagingData& data, vk::Format dest) {
         for (u32 i = 0; i < pixel_count; i++) {
             stencil[i] = static_cast<u8>(depth[i] & 0xFF);
             const float d32 = (depth[i] >> 8) / 16777215.f;
-            std::memcpy(&depth[i], &d32, sizeof(d32));
+            depth[i] = std::bit_cast<u32>(d32);
         }
         break;
     default:
