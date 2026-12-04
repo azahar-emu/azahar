@@ -5,7 +5,7 @@
 package org.citra.citra_emu.features.settings.model.view
 
 import androidx.annotation.DrawableRes
-import org.citra.citra_emu.activities.EmulationActivity
+import org.citra.citra_emu.utils.EmulationState
 
 class RunnableSetting(
     titleId: Int,
@@ -19,5 +19,5 @@ class RunnableSetting(
     override val type = TYPE_RUNNABLE
 
     override val isEditable: Boolean
-        get() = if (EmulationActivity.isRunning()) isRuntimeRunnable else true
+        get() = if (EmulationState.isRunning) isRuntimeRunnable else true
 }

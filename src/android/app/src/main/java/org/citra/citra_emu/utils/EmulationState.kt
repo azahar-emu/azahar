@@ -15,6 +15,13 @@ object EmulationState {
     // we want to ensure we are only managing one emulation thread at a time
     private var emulationThread: Thread? = null
 
+    private val _readyToEmulate = MutableStateFlow(false)
+
+    /** Keeps track of when
+     * we are ready to show the app, meaninng shader cache load is finished
+     */
+    val readyToEmulate = _readyToEmulate.asStateFlow()
+
     // use a stateflow instead of a boolean so can listen for changes
     // used by emulationfragment to show the pause button
     private val _userPausedStateFlow = MutableStateFlow(false)
@@ -159,6 +166,11 @@ object EmulationState {
         }
         state = State.RUNNING
         syncNativePause()
+    }
+
+    @Synchronized
+    fun onLoadComplete() {
+        _readyToEmulate.value = true
     }
 
     @Synchronized
