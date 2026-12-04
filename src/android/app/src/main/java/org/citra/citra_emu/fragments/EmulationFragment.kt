@@ -18,7 +18,6 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.text.Editable
 import android.text.TextWatcher
@@ -47,7 +46,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.findNavController
-import androidx.navigation.fragment.navArgs
 import androidx.preference.PreferenceManager
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.slider.Slider
@@ -78,7 +76,6 @@ import org.citra.citra_emu.utils.DirectoryInitialization.DirectoryInitialization
 import org.citra.citra_emu.utils.EmulationLifecycleUtil
 import org.citra.citra_emu.utils.EmulationMenuSettings
 import org.citra.citra_emu.utils.EmulationState
-import org.citra.citra_emu.utils.GameHelper
 import org.citra.citra_emu.utils.GameIconUtils
 import org.citra.citra_emu.utils.Log
 import org.citra.citra_emu.utils.ViewUtils
@@ -98,8 +95,6 @@ class EmulationFragment :
     private var _binding: FragmentEmulationBinding? = null
     private val binding get() = _binding!!
 
-    private val args by navArgs<EmulationFragmentArgs>()
-
     private lateinit var game: Game
     private lateinit var screenAdjustmentUtil: ScreenAdjustmentUtil
 
@@ -108,9 +103,6 @@ class EmulationFragment :
 
     private val toggleUserPause = Runnable { toggleUserPause() }
     private val onShutdown = Runnable { EmulationState.stop() }
-
-    // Only used if a game is passed through intent on google play variant
-    private var gameFd: Int? = null
 
     override fun onAttach(context: Context) {
         super.onAttach(context)
@@ -127,39 +119,10 @@ class EmulationFragment :
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // The game should have already been resolved and parsed by the Game Activity and stored in
-        // the companion object, but otherwise parse it again
-        val resolvedGame =
-            EmulationState.game
-                ?: GameHelper.getGameFromIntent(requireActivity(), requireActivity().intent)
-        if (resolvedGame == null) {
-            abortLaunch()
-            return
-        }
-        game = resolvedGame
-
-        // A cached fd:// path points at a descriptor the activity already closed, so open a live one
-        var launchPath = game.path
-        if (launchPath.startsWith("fd://")) {
-            val uri = GameHelper.getLaunchUri(requireActivity().intent)
-            gameFd = uri?.let {
-                requireContext().contentResolver.openFileDescriptor(it, "r")?.detachFd()
-            }
-            if (gameFd == null) {
-                abortLaunch()
-                return
-            }
-            launchPath = "fd://$gameFd"
-        }
-
+        game = EmulationState.game ?: return
         val insertedCartridge = preferences.getString("insertedCartridge", "")
         NativeLibrary.setInsertedCartridge(insertedCartridge ?: "")
 
-        Log.info("[EmulationFragment] Starting application " + launchPath)
-
-        // So this fragment doesn't restart on configuration changes; i.e. rotation.
-        retainInstance = true
-        EmulationState.prepareForLaunch(launchPath, game.titleId)
         screenAdjustmentUtil =
             ScreenAdjustmentUtil(
                 requireContext(),
@@ -167,11 +130,6 @@ class EmulationFragment :
             )
         EmulationLifecycleUtil.addPauseResumeHook(toggleUserPause)
         EmulationLifecycleUtil.addShutdownHook(onShutdown)
-    }
-
-    private fun abortLaunch() {
-        Toast.makeText(requireContext(), R.string.no_game_present, Toast.LENGTH_SHORT).show()
-        requireActivity().finish()
     }
 
     override fun onCreateView(
@@ -610,10 +568,6 @@ class EmulationFragment :
         }
         EmulationLifecycleUtil.removeHook(toggleUserPause)
         EmulationLifecycleUtil.removeHook(onShutdown)
-        if (gameFd != null) {
-            ParcelFileDescriptor.adoptFd(gameFd!!).close()
-            gameFd = null
-        }
         super.onDestroy()
     }
 
