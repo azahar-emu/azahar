@@ -11,7 +11,6 @@ import org.citra.citra_emu.utils.EmulationState
 
 class EmulationViewModel : ViewModel() {
     val emulationStarted get() = EmulationState.readyToEmulate
-    private val _emulationStarted = MutableStateFlow(false)
 
     val shaderProgress get() = _shaderProgress.asStateFlow()
     private val _shaderProgress = MutableStateFlow(0)
@@ -37,9 +36,5 @@ class EmulationViewModel : ViewModel() {
         setShaderMessage(msg)
         setShaderProgress(progress)
         setTotalShaders(max)
-    }
-
-    fun setEmulationStarted(started: Boolean) {
-        _emulationStarted.value = started
     }
 }
