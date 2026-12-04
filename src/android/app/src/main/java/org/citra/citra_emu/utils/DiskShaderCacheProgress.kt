@@ -46,7 +46,9 @@ object DiskShaderCacheProgress {
                     max
                 )
 
-                LoadCallbackStage.Complete -> emulationActivity.onEmulationStarted()
+                LoadCallbackStage.Complete -> {
+                    EmulationState.onLoadComplete()
+                }
             }
         }
     }

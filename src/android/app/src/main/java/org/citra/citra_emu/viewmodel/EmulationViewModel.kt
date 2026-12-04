@@ -7,9 +7,10 @@ package org.citra.citra_emu.viewmodel
 import androidx.lifecycle.ViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import org.citra.citra_emu.utils.EmulationState
 
 class EmulationViewModel : ViewModel() {
-    val emulationStarted get() = _emulationStarted.asStateFlow()
+    val emulationStarted get() = EmulationState.readyToEmulate
     private val _emulationStarted = MutableStateFlow(false)
 
     val shaderProgress get() = _shaderProgress.asStateFlow()

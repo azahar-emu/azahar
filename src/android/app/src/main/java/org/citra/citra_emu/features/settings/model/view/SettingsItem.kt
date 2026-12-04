@@ -6,8 +6,8 @@ package org.citra.citra_emu.features.settings.model.view
 
 import androidx.annotation.StringRes
 import org.citra.citra_emu.R
-import org.citra.citra_emu.activities.EmulationActivity
 import org.citra.citra_emu.features.settings.model.AbstractSetting
+import org.citra.citra_emu.utils.EmulationState
 
 /**
  * ViewModel abstraction for an Item in the RecyclerView powering SettingsFragments.
@@ -25,8 +25,7 @@ abstract class SettingsItem(
 
     open val isEditable: Boolean
         get() {
-            if (!EmulationActivity.isRunning()) return true
-            return setting?.isRuntimeEditable ?: false
+            return !EmulationState.isRunning || setting?.isRuntimeEditable ?: false
         }
 
     open var isEnabled: Boolean = true
