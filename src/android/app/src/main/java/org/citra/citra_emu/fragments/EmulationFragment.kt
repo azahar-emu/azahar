@@ -571,7 +571,7 @@ class EmulationFragment :
         }
 
         if (DirectoryInitialization.areCitraDirectoriesReady()) {
-            EmulationState.run(emulationActivity.isActivityRecreated)
+            EmulationState.run()
         } else {
             setupCitraDirectoriesThenStartEmulation()
         }
@@ -613,7 +613,7 @@ class EmulationFragment :
         if (directoryInitializationState ===
             DirectoryInitializationState.CITRA_DIRECTORIES_INITIALIZED
         ) {
-            EmulationState.run(emulationActivity.isActivityRecreated)
+            EmulationState.run()
         } else if (directoryInitializationState ===
             DirectoryInitializationState.EXTERNAL_STORAGE_PERMISSION_NEEDED
         ) {
