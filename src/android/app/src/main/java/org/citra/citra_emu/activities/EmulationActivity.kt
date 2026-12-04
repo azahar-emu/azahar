@@ -50,7 +50,6 @@ import org.citra.citra_emu.ui.main.MainActivity
 import org.citra.citra_emu.utils.BuildUtil
 import org.citra.citra_emu.utils.CitraDirectoryUtils
 import org.citra.citra_emu.utils.DirectoryInitialization
-import org.citra.citra_emu.utils.EmulationLifecycleUtil
 import org.citra.citra_emu.utils.EmulationMenuSettings
 import org.citra.citra_emu.utils.EmulationState
 import org.citra.citra_emu.utils.FileBrowserHelper
@@ -67,7 +66,7 @@ class EmulationActivity : AppCompatActivity() {
     private lateinit var gamepadEventHandler: GamepadEventHandler
     lateinit var secondaryDisplayManager: SecondaryDisplay
 
-    private val onShutdown = Runnable {
+    fun shutdown() {
         if (intent.getBooleanExtra("launchedFromShortcut", false)) {
             finishAffinity()
         } else {
@@ -146,8 +145,6 @@ class EmulationActivity : AppCompatActivity() {
             EmulationMenuSettings.swapScreens,
             displayRotation
         )
-
-        EmulationLifecycleUtil.addShutdownHook(onShutdown)
 
         instance = this
 
@@ -274,7 +271,6 @@ class EmulationActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
-        EmulationLifecycleUtil.removeHook(onShutdown)
         instance = null
         secondaryDisplayManager.releasePresentation()
         secondaryDisplayManager.releaseVD()

@@ -73,7 +73,6 @@ import org.citra.citra_emu.features.settings.utils.SettingsFile
 import org.citra.citra_emu.model.Game
 import org.citra.citra_emu.utils.DirectoryInitialization
 import org.citra.citra_emu.utils.DirectoryInitialization.DirectoryInitializationState
-import org.citra.citra_emu.utils.EmulationLifecycleUtil
 import org.citra.citra_emu.utils.EmulationMenuSettings
 import org.citra.citra_emu.utils.EmulationState
 import org.citra.citra_emu.utils.GameIconUtils
@@ -101,9 +100,6 @@ class EmulationFragment :
     private val emulationViewModel: EmulationViewModel by activityViewModels()
     private val activeSettings get() = CitraSettings.activeSettings
 
-    private val toggleUserPause = Runnable { toggleUserPause() }
-    private val onShutdown = Runnable { EmulationState.stop() }
-
     override fun onAttach(context: Context) {
         super.onAttach(context)
         if (context is EmulationActivity) {
@@ -128,8 +124,6 @@ class EmulationFragment :
                 requireContext(),
                 requireActivity().windowManager
             )
-        EmulationLifecycleUtil.addPauseResumeHook(toggleUserPause)
-        EmulationLifecycleUtil.addShutdownHook(onShutdown)
     }
 
     override fun onCreateView(
@@ -354,7 +348,7 @@ class EmulationFragment :
                         .setTitle(R.string.emulation_close_game)
                         .setMessage(R.string.emulation_close_game_message)
                         .setPositiveButton(android.R.string.ok) { _: DialogInterface?, _: Int ->
-                            EmulationLifecycleUtil.closeGame()
+                            emulationActivity.shutdown()
                         }
                         .setNegativeButton(android.R.string.cancel) { _: DialogInterface?, _: Int ->
                             EmulationState.systemResume()
@@ -503,14 +497,6 @@ class EmulationFragment :
 
     fun isDrawerOpen(): Boolean = binding.drawerLayout.isOpen
 
-    private fun toggleUserPause() {
-        if (EmulationState.isUserPaused) {
-            EmulationState.userResume()
-        } else {
-            EmulationState.userPause()
-        }
-    }
-
     override fun onResume() {
         super.onResume()
         EmulationState.systemResume()
@@ -566,8 +552,6 @@ class EmulationFragment :
         if (requireActivity().isFinishing) {
             EmulationState.stop()
         }
-        EmulationLifecycleUtil.removeHook(toggleUserPause)
-        EmulationLifecycleUtil.removeHook(onShutdown)
         super.onDestroy()
     }
 
