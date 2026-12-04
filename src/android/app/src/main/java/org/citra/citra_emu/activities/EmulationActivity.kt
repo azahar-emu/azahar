@@ -279,6 +279,11 @@ class EmulationActivity : AppCompatActivity() {
 
     override fun onStop() {
         secondaryDisplayManager.releasePresentation()
+        // treat swipe to home or sleep/wake as a user pause
+        if (!isChangingConfigurations && !isFinishing) {
+            Log.debug("[EmulationActivity] Sleeping or multitasking - enabling user pause")
+            EmulationState.userPause()
+        }
         super.onStop()
     }
 
