@@ -12,9 +12,12 @@ object EmulationState {
     private var gamePath: String? = null
     private val titleId get() = game?.titleId ?: 0L
 
-    @Volatile var fd: Int? = null
+    private var fd: Int? = null
+
+    private var pendingFd: Int? = null
 
     @Volatile var game: Game? = null
+        private set
     private var surface: Surface? = null
     private var secondarySurface: Surface? = null
 
@@ -74,7 +77,7 @@ object EmulationState {
 
     /** Prepare EmulationState to launch a particular application */
     @Synchronized
-    fun prepareForLaunch(newGame: Game, path: String) {
+    fun prepareForLaunch(newGame: Game, path: String, newFd: Int?) {
         if (state == State.RUNNING || state == State.LAUNCHING) {
             if (newGame.titleId == 0L || NativeLibrary.getRunningTitleId() != newGame.titleId) {
                 stop()
@@ -85,16 +88,10 @@ object EmulationState {
         surface = null
         gamePath = path
         game = newGame
+        pendingFd = newFd
         launchRequested = true
         _userPausedStateFlow.value = false
         systemPaused = false
-    }
-
-    @Synchronized
-    fun registerOwnedFd(newFd: Int) {
-        if (fd == newFd) return
-        closeFd()
-        fd = newFd
     }
 
     /** Stop the currently running emulation */
@@ -228,6 +225,7 @@ object EmulationState {
         val path = gamePath ?: return
         val surf = surface ?: return
         launchRequested = false
+        fd = pendingFd
         Log.debug("[EmulationState] Starting a new thread at path $gamePath")
         NativeLibrary.surfaceChanged(surf)
         state = State.LAUNCHING
