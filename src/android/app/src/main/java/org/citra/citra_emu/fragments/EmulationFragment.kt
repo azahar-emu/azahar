@@ -546,9 +546,8 @@ class EmulationFragment :
 
     override fun onResume() {
         super.onResume()
+        EmulationState.systemResume()
         if (EmulationState.isRunning) {
-            EmulationState.systemResume()
-
             // If the overlay is enabled, we need to update the position if changed
             val position = activeSettings.get(IntSetting.PERFORMANCE_OVERLAY_POSITION)
             updateStatsPosition(position)
@@ -579,7 +578,7 @@ class EmulationFragment :
     }
 
     override fun onPause() {
-        if (EmulationState.isRunning) EmulationState.systemPause()
+        EmulationState.systemPause()
         super.onPause()
     }
 
