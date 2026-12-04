@@ -309,7 +309,7 @@ public:
 
 protected:
     DLP_Base(Core::System& s);
-    virtual ~DLP_Base() = default;
+    virtual ~DLP_Base();
 
     virtual std::shared_ptr<Kernel::SessionRequestHandler> GetServiceFrameworkSharedPtr() = 0;
     virtual bool IsHost() = 0;
@@ -430,6 +430,7 @@ protected:
 private:
     std::binary_semaphore sm_packet_sender_session{1};
     std::vector<u8> send_packet_ctx;
+    std::shared_ptr<NWM::NWM_UDS> _uds_handle;
 };
 
 } // namespace Service::DLP
