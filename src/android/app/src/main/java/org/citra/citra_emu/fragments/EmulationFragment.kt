@@ -210,6 +210,11 @@ class EmulationFragment :
         val position = activeSettings.get(IntSetting.PERFORMANCE_OVERLAY_POSITION)
         updateStatsPosition(position)
 
+        if (emulationViewModel.emulationStarted.value) {
+            binding.loadingIndicator.visibility = View.INVISIBLE
+            binding.surfaceInputOverlay.visibility = View.VISIBLE
+        }
+
         binding.drawerLayout.setDrawerLockMode(DrawerLayout.LOCK_MODE_LOCKED_CLOSED)
         binding.drawerLayout.addDrawerListener(object : DrawerListener {
             override fun onDrawerSlide(drawerView: View, slideOffset: Float) {
