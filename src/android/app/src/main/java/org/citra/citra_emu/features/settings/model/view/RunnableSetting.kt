@@ -19,5 +19,5 @@ class RunnableSetting(
     override val type = TYPE_RUNNABLE
 
     override val isEditable: Boolean
-        get() = if (EmulationState.isRunning) isRuntimeRunnable else true
+        get() = if (EmulationState.isActive) isRuntimeRunnable else true
 }

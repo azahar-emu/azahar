@@ -36,6 +36,10 @@ object EmulationState {
         get() = state == State.STOPPED
 
     @get:Synchronized
+    val isActive: Boolean
+        get() = !isStopped
+
+    @get:Synchronized
     val isPaused: Boolean
         // Getters for the current state
         get() = isUserPaused || systemPaused
