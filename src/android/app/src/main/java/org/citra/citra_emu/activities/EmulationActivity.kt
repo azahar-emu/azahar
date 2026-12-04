@@ -18,7 +18,6 @@ import android.view.MotionEvent
 import android.view.Window
 import android.view.WindowManager
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.net.toUri
 import androidx.core.view.WindowCompat
@@ -61,11 +60,8 @@ import org.citra.citra_emu.utils.NetPlayManager
 import org.citra.citra_emu.utils.PermissionsHandler
 import org.citra.citra_emu.utils.RefreshRateUtil
 import org.citra.citra_emu.utils.ThemeUtil
-import org.citra.citra_emu.viewmodel.EmulationViewModel
 
 class EmulationActivity : AppCompatActivity() {
-    var isActivityRecreated = false
-    val emulationViewModel: EmulationViewModel by viewModels()
     private lateinit var binding: ActivityEmulationBinding
     private lateinit var screenAdjustmentUtil: ScreenAdjustmentUtil
     private lateinit var gamepadEventHandler: GamepadEventHandler
@@ -122,13 +118,11 @@ class EmulationActivity : AppCompatActivity() {
 
         super.onCreate(savedInstanceState)
 
-        isActivityRecreated = savedInstanceState != null
-        if (!isActivityRecreated) processGame = null
+        if (EmulationState.game == null) {
+            EmulationState.game = GameHelper.getGameFromIntent(this, intent)
+        }
 
-        processGame = processGame ?: GameHelper.getGameFromIntent(this, intent)
-        val game = processGame
-
-        loadGameSettings(game)
+        loadGameSettings(EmulationState.game)
 
         secondaryDisplayManager = SecondaryDisplay(this)
         secondaryDisplayManager.updateDisplay()
@@ -190,9 +184,8 @@ class EmulationActivity : AppCompatActivity() {
         setIntent(intent)
 
         EmulationState.stop()
-        processGame = GameHelper.getGameFromIntent(this, intent)
-        val game = processGame
-        loadGameSettings(game)
+        EmulationState.game = GameHelper.getGameFromIntent(this, intent)
+        loadGameSettings(EmulationState.game)
 
         enableFullscreenImmersive()
 
@@ -267,14 +260,6 @@ class EmulationActivity : AppCompatActivity() {
         NativeLibrary.reloadCameraDevices()
     }
 
-    override fun onSaveInstanceState(outState: Bundle) {
-        super.onSaveInstanceState(outState)
-    }
-
-    override fun onRestoreInstanceState(savedInstanceState: Bundle) {
-        super.onRestoreInstanceState(savedInstanceState)
-    }
-
     override fun onDestroy() {
         EmulationLifecycleUtil.removeHook(onShutdown)
         instance = null
@@ -283,7 +268,6 @@ class EmulationActivity : AppCompatActivity() {
 
         if (isFinishing) {
             CitraSettings.activeSettings.changeToGlobalContext()
-            processGame = null
             EmulationState.stop()
         }
 
@@ -452,6 +436,5 @@ class EmulationActivity : AppCompatActivity() {
 
     companion object {
         private var instance: EmulationActivity? = null
-        var processGame: Game? = null
     }
 }

@@ -4,11 +4,14 @@ import android.view.Surface
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import org.citra.citra_emu.NativeLibrary
+import org.citra.citra_emu.model.Game
 
 object EmulationState {
     private var state: State = State.STOPPED
     private var gamePath: String? = null
     private var titleId: Long = 0L
+
+    @Volatile var game: Game? = null
     private var surface: Surface? = null
     private var secondarySurface: Surface? = null
 
@@ -79,6 +82,7 @@ object EmulationState {
     fun stop() {
         Log.debug("[EmulationState] Stopping emulation")
         _readyToEmulate.value = false
+        game = null
         // cancel any deferred starts
         launchRequested = false
         if (state == State.LAUNCHING || state == State.RUNNING) state = State.STOPPING
@@ -237,6 +241,7 @@ object EmulationState {
         } else {
             gamePath = null
             titleId = 0L
+            game = null
         }
     }
 
