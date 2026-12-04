@@ -429,16 +429,20 @@ static Core::System::ResultStatus RunCitra(const std::string& filepath) {
             }
         } else {
             system.DSP().SetOutputPaused(true);
+
+            bool redraw = false;
             {
                 std::unique_lock pause_lock{paused_mutex};
                 running_cv.wait(pause_lock,
                                 [] { return !pause_emulation || stop_run || paused_needs_redraw; });
-                if (paused_needs_redraw.exchange(false) && pause_emulation && !stop_run) {
-                    // paused, but need to redraw one frame
-                    // becuase we swapped screens, changed layouts, or rotated
-                    if (s_surface && system.IsPoweredOn()) {
-                        system.GPU().Renderer().SwapBuffers();
-                    }
+                redraw = paused_needs_redraw.exchange(false) && pause_emulation && !stop_run;
+            }
+            if (redraw)
+                // paused, but need to redraw one frame
+                // becuase we swapped screens, changed layouts, or rotated
+                std::scoped_lock surface_lock(surface_mutex);
+                if (s_surface && system.IsPoweredOn()) {
+                    system.GPU().Renderer().SwapBuffers();
                 }
             }
             system.DSP().SetOutputPaused(false);
@@ -509,6 +513,10 @@ void Java_org_citra_citra_1emu_NativeLibrary_surfaceChanged(JNIEnv* env,
     auto& system = Core::System::GetInstance();
     if (notify && system.IsPoweredOn()) {
         system.GPU().Renderer().NotifySurfaceChanged(false);
+        if (pause_emulation) {
+            paused_needs_redraw = true;
+            running_cv.notify_all();
+        }
     }
 
     LOG_INFO(Frontend, "Surface changed");
@@ -598,6 +606,10 @@ void Java_org_citra_citra_1emu_NativeLibrary_updateFramebuffer([[maybe_unused]] 
     auto& system = Core::System::GetInstance();
     if (system.IsPoweredOn()) {
         system.GPU().Renderer().UpdateCurrentFramebufferLayout(is_portrait_mode);
+        if (pause_emulation) {
+            paused_needs_redraw = true;
+            running_cv.notify_all();
+        }
     }
 }
 
@@ -608,6 +620,10 @@ void Java_org_citra_citra_1emu_NativeLibrary_swapScreens([[maybe_unused]] JNIEnv
     auto& system = Core::System::GetInstance();
     if (system.IsPoweredOn()) {
         system.GPU().Renderer().UpdateCurrentFramebufferLayout(AndroidUtils::IsPortraitMode());
+        if (pause_emulation) {
+            paused_needs_redraw = true;
+            running_cv.notify_all();
+        }
     }
     InputManager::screen_rotation = rotation;
     Camera::NDK::g_rotation = rotation;
