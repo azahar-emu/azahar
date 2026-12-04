@@ -165,9 +165,6 @@ class EmulationActivity : AppCompatActivity() {
 
         applyOrientationSettings() // Check for orientation settings at startup
 
-        // TODO: all 3dsx homebrew will have titleId = 0, so make this use something different
-        if (game != null && game.titleId != 0L) NativeLibrary.playTimeManagerStart(game.titleId)
-
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 EmulationState.readyToEmulate.collect { ready ->
@@ -192,18 +189,10 @@ class EmulationActivity : AppCompatActivity() {
         }
         setIntent(intent)
 
-        NativeLibrary.stopEmulation()
-        NativeLibrary.playTimeManagerStop()
-
-        emulationViewModel.setEmulationStarted(false)
-
+        EmulationState.stop()
         processGame = GameHelper.getGameFromIntent(this, intent)
         val game = processGame
         loadGameSettings(game)
-
-        if (game != null && game.titleId != 0L) {
-            NativeLibrary.playTimeManagerStart(game.titleId)
-        }
 
         enableFullscreenImmersive()
 
@@ -288,7 +277,6 @@ class EmulationActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         EmulationLifecycleUtil.removeHook(onShutdown)
-        NativeLibrary.playTimeManagerStop()
         instance = null
         secondaryDisplayManager.releasePresentation()
         secondaryDisplayManager.releaseVD()
