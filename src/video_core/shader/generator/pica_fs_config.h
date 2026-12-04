@@ -238,6 +238,7 @@ union Light {
     BitField<0, 3, u16> num;
     BitField<3, 1, u16> directional;
     BitField<4, 1, u16> two_sided_diffuse;
+    BitField<5, 1, u16> dist_atten_enable;
     BitField<7, 1, u16> geometric_factor_0;
     BitField<8, 1, u16> geometric_factor_1;
     BitField<9, 1, u16> shadow_enable;
@@ -253,8 +254,9 @@ union Light {
 
                                    // fields
                                    FIELD_HASH(num), FIELD_HASH(directional),
-                                   FIELD_HASH(two_sided_diffuse), FIELD_HASH(geometric_factor_0),
-                                   FIELD_HASH(geometric_factor_1), FIELD_HASH(shadow_enable));
+                                   FIELD_HASH(two_sided_diffuse), FIELD_HASH(dist_atten_enable),
+                                   FIELD_HASH(geometric_factor_0), FIELD_HASH(geometric_factor_1),
+                                   FIELD_HASH(shadow_enable));
     }
 };
 static_assert(std::has_unique_object_representations_v<Light>);

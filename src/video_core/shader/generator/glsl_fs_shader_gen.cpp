@@ -71,7 +71,6 @@ struct LightSrc {
     vec3 spot_direction;
     float dist_atten_bias;
     float dist_atten_scale;
-    int dist_atten_enable;
     int spot_atten_enable;
 };
 layout (binding = 2, std140) uniform fs_data {
@@ -690,16 +689,15 @@ void FragmentModule::WriteLighting() {
         }
 
         // If enabled, compute distance attenuation value
-        const std::string index = fmt::format("clamp({}.dist_atten_scale * light_distance "
-                                              "+ {}.dist_atten_bias, 0.0, 1.0)",
-                                              light_src, light_src);
-        const auto sampler = LightingRegs::DistanceAttenuationSampler(light_config.num);
-        out += fmt::format("dist_atten = 1.0;\n"
-                           "if ({}.dist_atten_enable != 0) {{\n"
-                           "dist_atten = LookupLightingLUTUnsigned({}, {});\n"
-                           "}}\n",
-                           light_src, sampler, index);
-        const std::string dist_atten = "dist_atten";
+        std::string dist_atten = "1.0";
+        if (light_config.dist_atten_enable) {
+            const std::string index = fmt::format("clamp({}.dist_atten_scale * light_distance "
+                                                  "+ {}.dist_atten_bias, 0.0, 1.0)",
+                                                  light_src, light_src);
+            const auto sampler = LightingRegs::DistanceAttenuationSampler(light_config.num);
+            out += fmt::format("dist_atten = LookupLightingLUTUnsigned({}, {});\n", sampler, index);
+            dist_atten = "dist_atten";
+        }
 
         if (light_config.geometric_factor_0 || light_config.geometric_factor_1) {
             out += "geo_factor = dot(half_vector, half_vector);\n"

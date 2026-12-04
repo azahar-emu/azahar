@@ -450,6 +450,7 @@ LightConfig::LightConfig(const Pica::LightingRegs& regs) {
         lights[light_index].num.Assign(num);
         lights[light_index].directional.Assign(light.config.directional != 0);
         lights[light_index].two_sided_diffuse.Assign(light.config.two_sided_diffuse != 0);
+        lights[light_index].dist_atten_enable.Assign(!regs.IsDistAttenDisabled(num));
         lights[light_index].geometric_factor_0.Assign(light.config.geometric_factor_0 != 0);
         lights[light_index].geometric_factor_1.Assign(light.config.geometric_factor_1 != 0);
         lights[light_index].shadow_enable.Assign(!regs.IsShadowDisabled(num));
