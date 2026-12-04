@@ -9,6 +9,7 @@ import android.annotation.SuppressLint
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -242,6 +243,18 @@ class EmulationActivity : AppCompatActivity() {
                 )
             }
         }
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        enableFullscreenImmersive()
+        val displayRotation = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            display.rotation
+        } else {
+            @Suppress("DEPRECATION")
+            windowManager.defaultDisplay.rotation
+        }
+        NativeLibrary.swapScreens(EmulationMenuSettings.swapScreens, displayRotation)
+        super.onConfigurationChanged(newConfig)
     }
 
     // On some devices, the system bars will not disappear on first boot or after some
