@@ -62,6 +62,16 @@ object EmulationState {
     val isRunning: Boolean
         get() = state == State.RUNNING
 
+    @Synchronized
+    fun isSameGameRunning(newGame: Game): Boolean {
+        if (state != State.RUNNING && state != State.LAUNCHING) return false
+        if (newGame.titleId != 0L && NativeLibrary.getRunningTitleId() == newGame.titleId) {
+            return true
+        }
+        // this will handle homebrew
+        return newGame.titleId == 0L && game?.path == newGame.path
+    }
+
     /** Prepare EmulationState to launch a particular application */
     @Synchronized
     fun prepareForLaunch(newGame: Game, path: String) {
