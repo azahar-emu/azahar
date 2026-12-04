@@ -58,7 +58,6 @@ object EmulationState {
         if (state == State.RUNNING || state == State.LAUNCHING) {
             if (appId == 0L || NativeLibrary.getRunningTitleId() != appId) {
                 stop()
-                NativeLibrary.playTimeManagerStop()
             } else {
                 return
             }
@@ -232,6 +231,8 @@ object EmulationState {
         _userPausedStateFlow.value = false
         systemPaused = false
         nativePaused = false
+        // should generally already be stopped by the stop() command, but just in case
+        NativeLibrary.playTimeManagerStop()
         state = State.STOPPED
         // if waiting for this to finishes before starting another thread, start it
         if (launchRequested) {
