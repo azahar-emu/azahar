@@ -67,6 +67,7 @@ class EmulationActivity : AppCompatActivity() {
     lateinit var secondaryDisplayManager: SecondaryDisplay
 
     fun shutdown() {
+        EmulationState.stop()
         if (intent.getBooleanExtra("launchedFromShortcut", false)) {
             finishAffinity()
         } else {
@@ -120,6 +121,8 @@ class EmulationActivity : AppCompatActivity() {
         secondaryDisplayManager = SecondaryDisplay(this)
         secondaryDisplayManager.updateDisplay()
 
+        launchGame(intent)
+
         NativeLibrary.initMultiplayer()
 
         binding = ActivityEmulationBinding.inflate(layoutInflater)
@@ -161,8 +164,6 @@ class EmulationActivity : AppCompatActivity() {
                 }
             }
         }
-
-        launchGame(intent)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -183,6 +184,7 @@ class EmulationActivity : AppCompatActivity() {
     /** Returns true if a new game was launched, false otherwise */
     private fun launchGame(intent: Intent): Boolean {
         // parse the game
+        var gameFd: Int? = null
         val game = GameHelper.getGameFromIntent(this, intent)
         if (game == null) {
             finish()
@@ -204,10 +206,9 @@ class EmulationActivity : AppCompatActivity() {
                 return false
             }
             launchPath = "fd://$gameFd"
-            EmulationState.registerOwnedFd(gameFd)
         }
         loadGameSettings(game)
-        EmulationState.prepareForLaunch(game, launchPath)
+        EmulationState.prepareForLaunch(game, launchPath, gameFd)
         return true
     }
 
