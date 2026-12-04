@@ -158,9 +158,9 @@ class GamepadEventHandler(
 
             Hotkey.PAUSE_OR_RESUME.button -> {
                 if (EmulationState.isUserPaused) {
-                    EmulationState.userPause()
-                } else {
                     EmulationState.userResume()
+                } else {
+                    EmulationState.userPause()
                 }
             }
 
