@@ -238,6 +238,7 @@ union Light {
     BitField<0, 3, u16> num;
     BitField<3, 1, u16> directional;
     BitField<4, 1, u16> two_sided_diffuse;
+    BitField<5, 1, u16> dist_atten_enable;
     BitField<7, 1, u16> geometric_factor_0;
     BitField<8, 1, u16> geometric_factor_1;
     BitField<9, 1, u16> shadow_enable;
@@ -253,8 +254,9 @@ union Light {
 
                                    // fields
                                    FIELD_HASH(num), FIELD_HASH(directional),
-                                   FIELD_HASH(two_sided_diffuse), FIELD_HASH(geometric_factor_0),
-                                   FIELD_HASH(geometric_factor_1), FIELD_HASH(shadow_enable));
+                                   FIELD_HASH(two_sided_diffuse), FIELD_HASH(dist_atten_enable),
+                                   FIELD_HASH(geometric_factor_0), FIELD_HASH(geometric_factor_1),
+                                   FIELD_HASH(shadow_enable));
     }
 };
 static_assert(std::has_unique_object_representations_v<Light>);
@@ -305,6 +307,8 @@ struct LightConfig {
         BitField<20, 1, u32> shadow_invert;
         BitField<21, 1, u32> shadow_alpha;
         BitField<22, 2, u32> shadow_selector;
+        // True if any light enables spot attenuation
+        BitField<24, 1, u32> spot_atten;
     };
     LutConfig lut_d0{};
     LutConfig lut_d1{};
@@ -331,9 +335,9 @@ struct LightConfig {
             FIELD_HASH(config), FIELD_HASH(enable_primary_alpha),
             FIELD_HASH(enable_secondary_alpha), FIELD_HASH(enable_shadow),
             FIELD_HASH(shadow_primary), FIELD_HASH(shadow_secondary), FIELD_HASH(shadow_invert),
-            FIELD_HASH(shadow_alpha), FIELD_HASH(shadow_selector), FIELD_HASH(lut_d0),
-            FIELD_HASH(lut_d1), FIELD_HASH(lut_sp), FIELD_HASH(lut_fr), FIELD_HASH(lut_rr),
-            FIELD_HASH(lut_rg), FIELD_HASH(lut_rb), FIELD_HASH(lights),
+            FIELD_HASH(shadow_alpha), FIELD_HASH(shadow_selector), FIELD_HASH(spot_atten),
+            FIELD_HASH(lut_d0), FIELD_HASH(lut_d1), FIELD_HASH(lut_sp), FIELD_HASH(lut_fr),
+            FIELD_HASH(lut_rr), FIELD_HASH(lut_rg), FIELD_HASH(lut_rb), FIELD_HASH(lights),
 
             // nested layout
             LutConfig::StructHash(), Light::StructHash());
