@@ -1,5 +1,6 @@
 package org.citra.citra_emu.utils
 
+import android.os.ParcelFileDescriptor
 import android.view.Surface
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -9,7 +10,9 @@ import org.citra.citra_emu.model.Game
 object EmulationState {
     private var state: State = State.STOPPED
     private var gamePath: String? = null
-    private var titleId: Long = 0L
+    private val titleId get() = game?.titleId ?: 0L
+
+    @Volatile var fd: Int? = null
 
     @Volatile var game: Game? = null
     private var surface: Surface? = null
@@ -61,9 +64,9 @@ object EmulationState {
 
     /** Prepare EmulationState to launch a particular application */
     @Synchronized
-    fun prepareForLaunch(path: String, appId: Long) {
+    fun prepareForLaunch(newGame: Game, path: String) {
         if (state == State.RUNNING || state == State.LAUNCHING) {
-            if (appId == 0L || NativeLibrary.getRunningTitleId() != appId) {
+            if (newGame.titleId == 0L || NativeLibrary.getRunningTitleId() != newGame.titleId) {
                 stop()
             } else {
                 return
@@ -71,10 +74,17 @@ object EmulationState {
         }
         surface = null
         gamePath = path
-        titleId = appId
+        game = newGame
         launchRequested = true
         _userPausedStateFlow.value = false
         systemPaused = false
+    }
+
+    @Synchronized
+    fun registerOwnedFd(newFd: Int) {
+        if (fd == newFd) return
+        closeFd()
+        fd = newFd
     }
 
     /** Stop the currently running emulation */
@@ -96,6 +106,9 @@ object EmulationState {
         if (state != State.STOPPED) {
             NativeLibrary.stopEmulation()
             NativeLibrary.playTimeManagerStop()
+        } else {
+            // just in case stop somehow gets called while STOPPED, clear the file descriptor
+            closeFd()
         }
     }
 
@@ -239,9 +252,17 @@ object EmulationState {
         if (launchRequested) {
             startThread()
         } else {
+            closeFd()
             gamePath = null
-            titleId = 0L
             game = null
+        }
+    }
+
+    @Synchronized
+    private fun closeFd() {
+        if (fd != null) {
+            ParcelFileDescriptor.adoptFd(fd!!).close()
+            fd = null
         }
     }
 
