@@ -757,10 +757,7 @@ void RasterizerVulkan::SyncUtilityTextures(const Framebuffer* framebuffer) {
         const u32 shadow_texture_unit = regs.lighting.config0.shadow_selector.Value();
         const auto shadow_texture = regs.texturing.GetTextures()[shadow_texture_unit];
         shadow_reading &= shadow_texture.enabled;
-        // Lighting shadow attenuation samples the selected texture unit as a regular color
-        // texture, which may be any format (e.g. RGBA4 or RGB565). Only textures created with
-        // storage usage (RGBA8 with storage support) can provide the R32 storage view, so fall
-        // back to the null binding for anything else instead of asserting.
+        // Only RGBA8 surfaces with storage support can provide the R32 storage view
         if (shadow_reading) {
             const Surface& shadow_surface = res_cache.GetTextureSurface(shadow_texture);
             shadow_reading &= shadow_surface.traits.native == vk::Format::eR8G8B8A8Unorm &&
