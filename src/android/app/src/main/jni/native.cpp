@@ -439,18 +439,21 @@ static Core::System::ResultStatus RunCitra(const std::string& filepath) {
             }
             if (redraw) {
                 // paused, but need to redraw one frame
-                // becuase we swapped screens, changed layouts, or rotated
+                // because we swapped screens, changed layouts, or rotated
                 std::scoped_lock surface_lock(surface_mutex);
                 if (s_surface && system.IsPoweredOn()) {
                     system.GPU().Renderer().SwapBuffers();
                 }
             }
-            system.DSP().SetOutputPaused(false);
+
+            if (!pause_emulation && !stop_run) {
+                system.DSP().SetOutputPaused(false);
+            }
 
             window->PollEvents();
         }
-        return Core::System::ResultStatus::Success;
     }
+    return Core::System::ResultStatus::Success;
 }
 
 void InitializeGpuDriver(const std::string& hook_lib_dir, const std::string& custom_driver_dir,
