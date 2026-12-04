@@ -1437,7 +1437,7 @@ bool BundleCIAHandler::HasContent(u64 title_id, FS::MediaType mediatype, u64 con
     for (auto& c : cia_containers) {
         if (c.GetTitleMetadata().GetTitleID() == title_id &&
             Service::AM::GetTitleMediaType(title_id) == mediatype) {
-            return c.GetHeader()->IsContentPresent(content_index);
+            return c.IsContentPresent(content_index);
         }
     }
     return false;
@@ -1629,7 +1629,12 @@ InstallStatus CheckCIAToInstall(const std::string& path, bool& is_compressed, bo
             return InstallStatus::ErrorEncrypted;
         }
 
-        for (size_t i = 0; i < tmd.GetContentCount(); i++) {
+        // Skip checks for TWL titles which have SRL instead of NCCH
+        const bool is_twl = (tmd.GetTitleID() & TWL_TITLE_ID_FLAG) != 0;
+        for (size_t i = 0; !is_twl && i < tmd.GetContentCount(); i++) {
+            if (!container.IsContentPresent(i)) {
+                continue;
+            }
             u64 offset = container.GetContentOffset(i);
             NCCH_Header ncch;
             const auto read = in_file->ReadAtBytes(&ncch, sizeof(ncch), offset);
@@ -1657,7 +1662,11 @@ ResultVal<std::pair<TitleInfo, std::unique_ptr<Loader::SMDH>>> GetCIAInfos(
         return ResultUnknown;
     }
 
-    std::unique_ptr<FileUtil::IOFile> in_file = std::make_unique<FileUtil::IOFile>(path, "rb");
+    std::unique_ptr<FileUtil::IOFileBase> in_file = std::make_unique<FileUtil::IOFile>(path, "rb");
+    if (FileUtil::Z3DSReadIOFile::GetUnderlyingFileMagic(in_file.get()) != std::nullopt) {
+        in_file = std::make_unique<FileUtil::Z3DSReadIOFile>(std::move(in_file));
+    }
+
     FileSys::CIAContainer container;
     if (container.Load(in_file.get()) == Loader::ResultStatus::Success) {
         in_file->Seek(0, SEEK_SET);
