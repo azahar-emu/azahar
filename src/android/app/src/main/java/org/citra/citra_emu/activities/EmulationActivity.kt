@@ -18,6 +18,7 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.Window
 import android.view.WindowManager
+import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.net.toUri
@@ -155,10 +156,19 @@ class EmulationActivity : AppCompatActivity() {
         applyOrientationSettings() // Check for orientation settings at startup
 
         lifecycleScope.launch {
+            var seenHelpToast = false
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 EmulationState.readyToEmulate.collect { ready ->
                     if (ready) {
                         applyOrientationSettings()
+                        if (!seenHelpToast) {
+                            Toast.makeText(
+                                applicationContext,
+                                getString(R.string.emulation_menu_help),
+                                Toast.LENGTH_SHORT
+                            ).show()
+                            seenHelpToast = true
+                        }
                     } else {
                         requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LOCKED
                     }
@@ -188,6 +198,7 @@ class EmulationActivity : AppCompatActivity() {
         var gameFd: Int? = null
         val game = GameHelper.getGameFromIntent(this, intent)
         if (game == null) {
+            Toast.makeText(this, R.string.no_game_present, Toast.LENGTH_SHORT).show()
             finish()
             return false
         }
@@ -203,6 +214,7 @@ class EmulationActivity : AppCompatActivity() {
                 contentResolver.openFileDescriptor(it, "r")?.detachFd()
             }
             if (gameFd == null) {
+                Toast.makeText(this, R.string.no_game_present, Toast.LENGTH_SHORT).show()
                 finish()
                 return false
             }
