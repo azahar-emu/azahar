@@ -58,6 +58,7 @@ object EmulationState {
         if (state == State.RUNNING || state == State.LAUNCHING) {
             if (appId == 0L || NativeLibrary.getRunningTitleId() != appId) {
                 stop()
+                NativeLibrary.playTimeManagerStop()
             } else {
                 return
             }
@@ -74,6 +75,7 @@ object EmulationState {
     @Synchronized
     fun stop() {
         Log.debug("[EmulationState] Stopping emulation")
+        _readyToEmulate.value = false
         // cancel any deferred starts
         launchRequested = false
         if (state == State.LAUNCHING || state == State.RUNNING) state = State.STOPPING
@@ -84,7 +86,10 @@ object EmulationState {
         // don't clear secondary surface here - it belongs to the Presentation
         // in SecondaryDisplay.kt
 
-        if (state != State.STOPPED) NativeLibrary.stopEmulation()
+        if (state != State.STOPPED) {
+            NativeLibrary.stopEmulation()
+            NativeLibrary.playTimeManagerStop()
+        }
     }
 
     /** run the currently loaded application */
@@ -170,7 +175,9 @@ object EmulationState {
 
     @Synchronized
     fun onLoadComplete() {
+        if (state != State.RUNNING) return
         _readyToEmulate.value = true
+        if (titleId != 0L && !nativePaused) NativeLibrary.playTimeManagerStart(titleId)
     }
 
     @Synchronized
@@ -220,6 +227,7 @@ object EmulationState {
             return
         }
         Log.debug("[EmulationState] The emulation thread has ended")
+        _readyToEmulate.value = false
         emulationThread = null
         _userPausedStateFlow.value = false
         systemPaused = false
