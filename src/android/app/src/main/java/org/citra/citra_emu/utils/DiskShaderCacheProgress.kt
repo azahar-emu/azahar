@@ -25,6 +25,10 @@ object DiskShaderCacheProgress {
     @JvmStatic
     fun loadProgress(stage: LoadCallbackStage, progress: Int, max: Int, obj: String) {
         val emulationActivity = NativeLibrary.sEmulationActivity.get()
+
+        // Complete does not need the emulation activity to register
+        if (stage == LoadCallbackStage.Complete) EmulationState.onLoadComplete()
+
         if (emulationActivity == null) {
             Log.error("[DiskShaderCacheProgress] EmulationActivity not present")
             return
@@ -46,9 +50,7 @@ object DiskShaderCacheProgress {
                     max
                 )
 
-                LoadCallbackStage.Complete -> {
-                    EmulationState.onLoadComplete()
-                }
+                LoadCallbackStage.Complete -> {}
             }
         }
     }
