@@ -306,7 +306,7 @@ object EmulationState {
     @Synchronized
     private fun syncNativePause() {
         if (state != State.RUNNING) return
-        if (isPaused) nativePause() else nativeResume()
+        if (isPaused || surface == null) nativePause() else nativeResume()
     }
 
     @Synchronized
