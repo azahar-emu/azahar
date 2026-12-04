@@ -97,15 +97,7 @@ object EmulationState {
 
     /** run the currently loaded application */
     @Synchronized
-    fun run(isActivityRecreated: Boolean) {
-        if (isActivityRecreated) {
-            if (state != State.STOPPED) {
-                systemPause()
-            }
-        } else {
-            Log.debug("[EmulationState] activity resumed or fresh start")
-        }
-
+    fun run() {
         // If the surface is set, run now. Otherwise, wait for it to get set.
         if (surface != null) {
             runWithValidSurface()
@@ -114,6 +106,7 @@ object EmulationState {
 
     @Synchronized
     fun newSurface(surface: Surface?) {
+        Log.debug("[EmulationState] Updating with new serface")
         this.surface = surface
         if (this.surface != null) {
             runWithValidSurface()
