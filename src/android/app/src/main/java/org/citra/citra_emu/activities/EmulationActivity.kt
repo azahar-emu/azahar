@@ -167,29 +167,30 @@ class EmulationActivity : AppCompatActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-
-        EmulationState.stop()
-        launchGame(intent)
-
         enableFullscreenImmersive()
-
-        val navHostFragment =
-            supportFragmentManager.findFragmentById(R.id.fragment_container) as NavHostFragment
-        navHostFragment.navController.navigate(
-            R.id.emulationFragment,
-            intent.extras,
-            NavOptions.Builder().setPopUpTo(R.id.emulationFragment, true).build()
-        )
+        if (launchGame(intent)) {
+            val navHostFragment =
+                supportFragmentManager.findFragmentById(R.id.fragment_container) as NavHostFragment
+            navHostFragment.navController.navigate(
+                R.id.emulationFragment,
+                intent.extras,
+                NavOptions.Builder().setPopUpTo(R.id.emulationFragment, true).build()
+            )
+        }
         instance = this
     }
 
-    private fun launchGame(intent: Intent) {
-        // parse the game if need be
-        val game =
-            EmulationState.game ?: GameHelper.getGameFromIntent(this, intent)
+    /** Returns true if a new game was launched, false otherwise */
+    private fun launchGame(intent: Intent): Boolean {
+        // parse the game
+        val game = GameHelper.getGameFromIntent(this, intent)
         if (game == null) {
             finish()
-            return
+            return false
+        }
+        if (EmulationState.isSameGameRunning(game)) {
+            Log.info("[EmulationActivity] Received intent for already running game, ignoring")
+            return false
         }
         // A cached fd:// path points at a descriptor the activity already closed, so open a live one
         var launchPath = game.path
@@ -200,13 +201,14 @@ class EmulationActivity : AppCompatActivity() {
             }
             if (gameFd == null) {
                 finish()
-                return
+                return false
             }
             launchPath = "fd://$gameFd"
             EmulationState.registerOwnedFd(gameFd)
         }
         loadGameSettings(game)
         EmulationState.prepareForLaunch(game, launchPath)
+        return true
     }
 
     private fun loadGameSettings(game: Game?) {
