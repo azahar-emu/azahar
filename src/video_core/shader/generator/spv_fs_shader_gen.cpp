@@ -487,8 +487,7 @@ void FragmentModule::WriteLighting() {
 
         // If enabled, compute spot light attenuation value
         Id spot_atten{ConstF32(1.f)};
-        if (LightingRegs::IsLightingSamplerSupported(
-                lighting.config, LightingRegs::LightingSampler::SpotlightAttenuation)) {
+        if (lighting.spot_atten) {
             spot_atten = enabled_atten(8, [&] {
                 const Id value{get_lut_value(
                     LightingRegs::SpotlightAttenuationSampler(light_config.num), light_config.num,

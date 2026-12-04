@@ -307,6 +307,8 @@ struct LightConfig {
         BitField<20, 1, u32> shadow_invert;
         BitField<21, 1, u32> shadow_alpha;
         BitField<22, 2, u32> shadow_selector;
+        // True if any light enables spot attenuation
+        BitField<24, 1, u32> spot_atten;
     };
     LutConfig lut_d0{};
     LutConfig lut_d1{};
@@ -333,9 +335,9 @@ struct LightConfig {
             FIELD_HASH(config), FIELD_HASH(enable_primary_alpha),
             FIELD_HASH(enable_secondary_alpha), FIELD_HASH(enable_shadow),
             FIELD_HASH(shadow_primary), FIELD_HASH(shadow_secondary), FIELD_HASH(shadow_invert),
-            FIELD_HASH(shadow_alpha), FIELD_HASH(shadow_selector), FIELD_HASH(lut_d0),
-            FIELD_HASH(lut_d1), FIELD_HASH(lut_sp), FIELD_HASH(lut_fr), FIELD_HASH(lut_rr),
-            FIELD_HASH(lut_rg), FIELD_HASH(lut_rb), FIELD_HASH(lights),
+            FIELD_HASH(shadow_alpha), FIELD_HASH(shadow_selector), FIELD_HASH(spot_atten),
+            FIELD_HASH(lut_d0), FIELD_HASH(lut_d1), FIELD_HASH(lut_sp), FIELD_HASH(lut_fr),
+            FIELD_HASH(lut_rr), FIELD_HASH(lut_rg), FIELD_HASH(lut_rb), FIELD_HASH(lights),
 
             // nested layout
             LutConfig::StructHash(), Light::StructHash());

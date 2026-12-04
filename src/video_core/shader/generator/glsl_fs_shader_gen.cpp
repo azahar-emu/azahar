@@ -675,8 +675,7 @@ void FragmentModule::WriteLighting() {
         // If enabled, compute spot light attenuation value.
         // Use an if block instead of ?: so disabled lights skip the LUT lookup.
         std::string spot_atten = "1.0";
-        if (LightingRegs::IsLightingSamplerSupported(
-                lighting.config, LightingRegs::LightingSampler::SpotlightAttenuation)) {
+        if (lighting.spot_atten) {
             const std::string value =
                 get_lut_value(LightingRegs::SpotlightAttenuationSampler(light_config.num),
                               light_config.num, lighting.lut_sp.type, lighting.lut_sp.abs_input);
