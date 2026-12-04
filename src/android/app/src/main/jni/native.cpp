@@ -437,7 +437,7 @@ static Core::System::ResultStatus RunCitra(const std::string& filepath) {
                                 [] { return !pause_emulation || stop_run || paused_needs_redraw; });
                 redraw = paused_needs_redraw.exchange(false) && pause_emulation && !stop_run;
             }
-            if (redraw)
+            if (redraw) {
                 // paused, but need to redraw one frame
                 // becuase we swapped screens, changed layouts, or rotated
                 std::scoped_lock surface_lock(surface_mutex);
@@ -449,9 +449,8 @@ static Core::System::ResultStatus RunCitra(const std::string& filepath) {
 
             window->PollEvents();
         }
+        return Core::System::ResultStatus::Success;
     }
-
-    return Core::System::ResultStatus::Success;
 }
 
 void InitializeGpuDriver(const std::string& hook_lib_dir, const std::string& custom_driver_dir,
