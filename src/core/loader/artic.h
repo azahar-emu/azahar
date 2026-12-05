@@ -11,6 +11,7 @@
 #include "core/file_sys/ncch_container.h"
 #include "core/hle/service/fs/fs_user.h"
 #include "core/loader/loader.h"
+#include "core/loader/ncch.h"
 #include "network/artic_base/artic_base_client.h"
 
 namespace Loader {
@@ -23,8 +24,14 @@ public:
         O3DS,
         N3DS,
     };
+    /**
+     * @param local_loader Optional loader for a local ROM. If set, the loader runs in hybrid
+     * mode: code, RomFS, icon, banner and logo are read from the local ROM, while save data,
+     * extdata and the other console services are still accessed through Artic Base.
+     */
     Apploader_Artic(Core::System& system_, const std::string& server_addr, u16 server_port,
-                    ArticInitMode init_mode);
+                    ArticInitMode init_mode,
+                    std::unique_ptr<AppLoader_NCCH> local_loader = nullptr);
 
     ~Apploader_Artic() override;
 
@@ -94,6 +101,11 @@ public:
         return is_initial_setup;
     }
 
+    /// True if the game data comes from a local ROM (Artic Base hybrid mode).
+    bool IsHybridMode() const {
+        return local_loader != nullptr;
+    }
+
 private:
     static constexpr u32 SETUP_TOOL_VERSION = 2;
     /**
@@ -116,6 +128,12 @@ private:
     ResultStatus LoadProductInfo(Service::FS::FS_USER::ProductInfo& out);
 
     void EnsureClientConnected();
+
+    /// Hybrid mode: checks that the local ROM is the same title and version as on the console.
+    ResultStatus VerifyLocalRomMatchesConsole();
+
+    /// Hybrid mode: loader for the local ROM, nullptr in regular Artic Base mode.
+    std::unique_ptr<AppLoader_NCCH> local_loader;
 
     ExHeader_Header program_exheader{};
     bool program_exheader_loaded = false;

@@ -9,6 +9,7 @@
 #include <optional>
 #include <thread>
 #include <unordered_map>
+#include <QDir>
 #include <QFileDialog>
 #include <QFutureWatcher>
 #include <QIcon>
@@ -1189,6 +1190,8 @@ void GMainWindow::ConnectWidgetEvents() {
             &GMainWindow::OnGameListRemovePlayTimeData);
     connect(game_list, &GameList::CreateShortcut, this, &GMainWindow::OnGameListCreateShortcut);
     connect(game_list, &GameList::DumpRomFSRequested, this, &GMainWindow::OnGameListDumpRomFS);
+    connect(game_list, &GameList::ArticLocalRomRequested, this,
+            &GMainWindow::BootArticBaseLocalRom);
     connect(game_list, &GameList::AddDirectory, this, &GMainWindow::OnGameListAddDirectory);
     connect(game_list_placeholder, &GameListPlaceholder::AddDirectory, this,
             &GMainWindow::OnGameListAddDirectory);
@@ -1238,6 +1241,7 @@ void GMainWindow::ConnectMenuEvents() {
     connect_menu(ui->action_Load_File, &GMainWindow::OnMenuLoadFile);
     connect_menu(ui->action_Install_CIA, &GMainWindow::OnMenuInstallCIA);
     connect_menu(ui->action_Connect_Artic, &GMainWindow::OnMenuConnectArticBase);
+    connect_menu(ui->action_Connect_Artic_Local_ROM, &GMainWindow::OnMenuConnectArticBaseLocalRom);
     connect_menu(ui->action_Setup_System_Files, &GMainWindow::OnMenuSetUpSystemFiles);
     for (u32 region = 0; region < Core::NUM_SYSTEM_TITLE_REGIONS; region++) {
         connect_menu(ui->menu_Boot_Home_Menu->actions().at(region),
@@ -1594,7 +1598,8 @@ void GMainWindow::BootGame(const QString& filename) {
 
     const bool is_artic = filename.startsWith(QString::fromStdString("articbase:/")) ||
                           filename.startsWith(QString::fromStdString("articinio:/")) ||
-                          filename.startsWith(QString::fromStdString("articinin:/"));
+                          filename.startsWith(QString::fromStdString("articinin:/")) ||
+                          filename.startsWith(QString::fromStdString("articlocal:/"));
 
     if (!is_artic && filename.endsWith(QStringLiteral(".cia"))) {
         const auto answer = QMessageBox::question(
@@ -2562,6 +2567,43 @@ void GMainWindow::OnMenuConnectArticBase() {
         UISettings::values.last_artic_base_addr = res;
         BootGame(QString::fromStdString("articbase://").append(res));
     }
+}
+
+void GMainWindow::OnMenuConnectArticBaseLocalRom() {
+    const QString file_filter = tr("3DS ROM (CCI/CXI)") +
+                                QStringLiteral(" (*.cci *.3ds *.cxi *.app *.zcci *.zcxi);;") +
+                                tr("All Files") + QStringLiteral(" (*.*)");
+    const QString filename = QFileDialog::getOpenFileName(
+        this, tr("Select the local ROM of the game running on the console"),
+        UISettings::values.roms_path, file_filter);
+    if (filename.isEmpty()) {
+        return;
+    }
+    UISettings::values.roms_path = QFileInfo(filename).path();
+    BootArticBaseLocalRom(filename);
+}
+
+void GMainWindow::BootArticBaseLocalRom(const QString& rom_path) {
+    if (rom_path.endsWith(QStringLiteral(".cia"), Qt::CaseInsensitive)) {
+        QMessageBox::warning(this, tr("Artic Base (Local ROM)"),
+                             tr("CIA files must be installed first. Install the CIA and start "
+                                "the installed title from the game list instead."));
+        return;
+    }
+
+    bool ok = false;
+    const QString addr = QInputDialog::getText(
+        this, tr("Connect to Artic Base (Local ROM)"),
+        tr("Game data is read from:\n%1\n\nSave data and extra data stay on the console.\n"
+           "The console must be running the same game and version.\n\n"
+           "Enter Artic Base server address:")
+            .arg(QDir::toNativeSeparators(rom_path)),
+        QLineEdit::Normal, UISettings::values.last_artic_base_addr, &ok);
+    if (!ok || addr.trimmed().isEmpty()) {
+        return;
+    }
+    UISettings::values.last_artic_base_addr = addr.trimmed();
+    BootGame(QStringLiteral("articlocal://%1|%2").arg(addr.trimmed(), rom_path));
 }
 
 void GMainWindow::OnMenuBootHomeMenu(u32 region) {

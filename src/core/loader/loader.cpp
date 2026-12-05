@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <memory>
 #include <string>
+#include <string_view>
 #include "common/file_derived.h"
 #include "common/logging/log.h"
 #include "common/string_util.h"
@@ -131,8 +132,41 @@ static std::unique_ptr<AppLoader> GetFileLoader(Core::System& system, FileUtil::
             return static_cast<int>(ul);
         };
 
+        // Hybrid mode: "articlocal://<address>[:port]|<path to local ROM>"
+        // The game data is read from the local ROM, save data stays on the console.
+        constexpr std::string_view hybrid_prefix = "articlocal://";
+        std::unique_ptr<AppLoader_NCCH> local_loader;
+        std::string server_addr;
+        if (filename.starts_with(hybrid_prefix)) {
+            const std::string rest = filename.substr(hybrid_prefix.size());
+            const auto sep = rest.find('|');
+            if (sep == rest.npos) {
+                LOG_ERROR(Loader, "Invalid Artic Base hybrid address: {}", filename);
+                return nullptr;
+            }
+            server_addr = rest.substr(0, sep);
+            const std::string rom_path = rest.substr(sep + 1);
+
+            FileUtil::IOFile rom_file(rom_path, "rb");
+            if (!rom_file.IsOpen()) {
+                LOG_ERROR(Loader, "Artic Base hybrid mode: failed to open local ROM {}", rom_path);
+                return nullptr;
+            }
+            const FileType rom_type = AppLoader_NCCH::IdentifyType(&rom_file);
+            if (rom_type != FileType::CCI && rom_type != FileType::CXI) {
+                LOG_ERROR(Loader,
+                          "Artic Base hybrid mode: {} is not a CCI/CXI ROM (CIA files must be "
+                          "installed first, then select the installed .app file)",
+                          rom_path);
+                return nullptr;
+            }
+            LOG_INFO(Loader, "Artic Base hybrid mode with local ROM {}", rom_path);
+            local_loader = std::make_unique<AppLoader_NCCH>(system, std::move(rom_file), rom_path);
+        } else {
+            server_addr = filename.substr(12);
+        }
+
         u16 port = 5543;
-        std::string server_addr = filename.substr(12);
         auto pos = server_addr.find(":");
         if (pos != server_addr.npos) {
             int newVal = strToUInt(server_addr.substr(pos + 1));
@@ -141,7 +175,8 @@ static std::unique_ptr<AppLoader> GetFileLoader(Core::System& system, FileUtil::
                 server_addr = server_addr.substr(0, pos);
             }
         }
-        return std::make_unique<Apploader_Artic>(system, server_addr, port, mode);
+        return std::make_unique<Apploader_Artic>(system, server_addr, port, mode,
+                                                 std::move(local_loader));
     }
 
     default:
@@ -151,7 +186,7 @@ static std::unique_ptr<AppLoader> GetFileLoader(Core::System& system, FileUtil::
 
 std::unique_ptr<AppLoader> GetLoader(const std::string& filename) {
     if (filename.starts_with("articbase://") || filename.starts_with("articinio://") ||
-        filename.starts_with("articinin://")) {
+        filename.starts_with("articinin://") || filename.starts_with("articlocal://")) {
         return GetFileLoader(Core::System::GetInstance(), FileUtil::IOFile(), FileType::ARTIC,
                              filename, "");
     }

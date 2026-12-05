@@ -87,6 +87,7 @@
     <addaction name="action_Load_File"/>
     <addaction name="action_Install_CIA"/>
     <addaction name="action_Connect_Artic"/>
+    <addaction name="action_Connect_Artic_Local_ROM"/>
     <addaction name="separator"/>
     <addaction name="action_Setup_System_Files"/>
     <addaction name="menu_Boot_Home_Menu"/>
@@ -267,6 +268,11 @@
   <action name="action_Connect_Artic">
     <property name="text">
       <string>Connect to Artic Base...</string>
+    </property>
+  </action>
+  <action name="action_Connect_Artic_Local_ROM">
+    <property name="text">
+      <string>Connect to Artic Base (Local ROM)...</string>
     </property>
   </action>
   <action name="action_Setup_System_Files">

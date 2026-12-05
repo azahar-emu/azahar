@@ -368,6 +368,19 @@ ResultStatus AppLoader_NCCH::Load(std::shared_ptr<Kernel::Process>& process) {
     return ResultStatus::Success;
 }
 
+ResultStatus AppLoader_NCCH::PrepareForArticHybrid() {
+    ResultStatus result = base_ncch.Load();
+    if (result != ResultStatus::Success)
+        return result;
+
+    if (OpenUpdateNCCH() == ResultStatus::Success) {
+        overlay_ncch = &update_ncch;
+    } else {
+        overlay_ncch = &base_ncch;
+    }
+    return ResultStatus::Success;
+}
+
 ResultStatus AppLoader_NCCH::IsExecutable(bool& out_executable) {
     Loader::ResultStatus result = overlay_ncch->Load();
     if (result != Loader::ResultStatus::Success)

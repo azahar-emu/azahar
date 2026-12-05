@@ -287,6 +287,9 @@ private slots:
     void OnMenuSetUpSystemFiles();
     void OnMenuInstallCIA();
     void OnMenuConnectArticBase();
+    void OnMenuConnectArticBaseLocalRom();
+    /// Asks for the Artic Base server address and boots the given local ROM in hybrid mode.
+    void BootArticBaseLocalRom(const QString& rom_path);
     void OnMenuBootHomeMenu(u32 region);
     void OnUpdateProgress(std::size_t written, std::size_t total);
     void OnCIAInstallReport(Service::AM::InstallStatus status, QString filepath);

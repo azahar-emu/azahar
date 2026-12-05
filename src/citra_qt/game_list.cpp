@@ -734,6 +734,7 @@ void GameList::AddGamePopup(QMenu& context_menu, const QString& path, const QStr
     QAction* open_mods_location = open_menu->addAction(tr("Mods Location"));
 
     QAction* dump_romfs = context_menu.addAction(tr("Dump RomFS"));
+    QAction* start_artic_local = context_menu.addAction(tr("Start with Artic Base (Local ROM)..."));
 
     QMenu* shader_menu = context_menu.addMenu(tr("Disk Shader Cache"));
     QAction* open_shader_cache_location = shader_menu->addAction(tr("Open Shader Cache Location"));
@@ -826,6 +827,7 @@ void GameList::AddGamePopup(QMenu& context_menu, const QString& path, const QStr
     open_texture_load_location->setEnabled(is_application);
     open_mods_location->setEnabled(is_application);
     dump_romfs->setEnabled(is_application);
+    start_artic_local->setEnabled(is_application);
 
 #ifdef ENABLE_OPENGL
     delete_opengl_disk_shader_cache->setEnabled(opengl_cache_exists);
@@ -897,6 +899,8 @@ void GameList::AddGamePopup(QMenu& context_menu, const QString& path, const QStr
     });
     connect(dump_romfs, &QAction::triggered, this,
             [this, path, program_id] { emit DumpRomFSRequested(path, program_id); });
+    connect(start_artic_local, &QAction::triggered, this,
+            [this, path] { emit ArticLocalRomRequested(path); });
     connect(remove_play_time_data, &QAction::triggered,
             [this, program_id]() { emit RemovePlayTimeRequested(program_id); });
 #ifdef ENABLE_DEVELOPER_OPTIONS

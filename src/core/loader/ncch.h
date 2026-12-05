@@ -94,6 +94,23 @@ public:
 
     void LoadBundle() override;
 
+    /**
+     * Opens the base NCCH and, if installed, the update NCCH without creating a process or
+     * registering any archive. Used by the Artic Base hybrid mode, where the code and RomFS
+     * come from this local ROM, but save data is still accessed on the console.
+     */
+    ResultStatus PrepareForArticHybrid();
+
+    /// Returns the exheader of the NCCH that is used for execution (update if present).
+    const ExHeader_Header& GetOverlayExheader() const {
+        return overlay_ncch->exheader_header;
+    }
+
+    /// Returns true if an update NCCH was found and is used as the overlay.
+    bool IsUsingUpdate() const {
+        return overlay_ncch == &update_ncch;
+    }
+
 private:
     /**
      * Loads .code section into memory for booting

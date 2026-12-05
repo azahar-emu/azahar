@@ -104,6 +104,7 @@ signals:
     void RemovePlayTimeRequested(u64 program_id);
     void OpenPerGameGeneralRequested(const QString file);
     void DumpRomFSRequested(QString game_path, u64 program_id);
+    void ArticLocalRomRequested(const QString& game_path);
     void OpenDirectory(const QString& directory);
     void AddDirectory();
     void ShowList(bool show);

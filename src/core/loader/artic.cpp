@@ -44,8 +44,9 @@ namespace Loader {
 using namespace Common::Literals;
 
 Apploader_Artic::Apploader_Artic(Core::System& system_, const std::string& server_addr,
-                                 u16 server_port, ArticInitMode init_mode)
-    : AppLoader(system_, FileUtil::IOFile()) {
+                                 u16 server_port, ArticInitMode init_mode,
+                                 std::unique_ptr<AppLoader_NCCH> local_loader_)
+    : AppLoader(system_, FileUtil::IOFile()), local_loader(std::move(local_loader_)) {
     client = std::make_shared<Network::ArticBase::Client>(server_addr, server_port);
     client->SetCommunicationErrorCallback([&system_](const std::string& msg) {
         system_.SetStatus(Core::System::ResultStatus::ErrorArticDisconnected,
@@ -61,6 +62,11 @@ Apploader_Artic::Apploader_Artic(Core::System& system_, const std::string& serve
     });
     is_initial_setup = init_mode != ArticInitMode::NONE;
     artic_init_mode = init_mode;
+    if (local_loader && is_initial_setup) {
+        // The initial setup does not run a game, a local ROM makes no sense there.
+        LOG_WARNING(Loader, "Ignoring local ROM during Artic Base initial setup");
+        local_loader.reset();
+    }
 }
 
 Apploader_Artic::~Apploader_Artic() {
@@ -387,6 +393,77 @@ void Apploader_Artic::EnsureClientConnected() {
     }
 }
 
+ResultStatus Apploader_Artic::VerifyLocalRomMatchesConsole() {
+    const auto fail = [this](const std::string& msg) {
+        LOG_ERROR(Loader, "Artic Base hybrid mode: {}", msg);
+        if (client_connected) {
+            client->LogOnServer(Network::ArticBaseCommon::LogOnServerType::LOG_ERROR,
+                                "Local ROM does not match the\n    title on the console.");
+        }
+        const std::string details = "\n[Hybrid mode] " + msg;
+        system.SetStatus(Core::System::ResultStatus::ErrorArticDisconnected, details.c_str());
+        return ResultStatus::ErrorArtic;
+    };
+
+    if (local_loader->PrepareForArticHybrid() != ResultStatus::Success) {
+        return fail("The local ROM could not be loaded (encrypted or invalid file?).");
+    }
+
+    // Title ID (also covers the region, as every region has its own title ID).
+    u64 console_tid = 0;
+    u64 local_tid = 0;
+    if (ReadProgramId(console_tid) != ResultStatus::Success) {
+        return ResultStatus::ErrorArtic;
+    }
+    if (local_loader->ReadProgramId(local_tid) != ResultStatus::Success) {
+        return fail("Could not read the title ID of the local ROM.");
+    }
+    if (console_tid != local_tid) {
+        return fail(fmt::format("Title ID mismatch.\nConsole: {:016X}\nLocal ROM: {:016X}\n"
+                                "Select the ROM of the game running on the console (same region).",
+                                console_tid, local_tid));
+    }
+
+    // Version (update) and code layout. If the code differs, the game would read and write
+    // the save data on the console with a different executable, which can corrupt it.
+    if (!LoadExheader()) {
+        return ResultStatus::ErrorArtic;
+    }
+    const auto& remote = program_exheader.codeset_info;
+    const auto& local = local_loader->GetOverlayExheader().codeset_info;
+
+    u16 remote_version = 0;
+    u16 local_version = 0;
+    std::memcpy(&remote_version, remote.flags.remaster_version, sizeof(remote_version));
+    std::memcpy(&local_version, local.flags.remaster_version, sizeof(local_version));
+
+    const auto same_segment = [](const ExHeader_CodeSegmentInfo& a,
+                                 const ExHeader_CodeSegmentInfo& b) {
+        return a.address == b.address && a.num_max_pages == b.num_max_pages &&
+               a.code_size == b.code_size;
+    };
+    const bool same_code_layout =
+        std::memcmp(remote.name, local.name, sizeof(remote.name)) == 0 &&
+        same_segment(remote.text, local.text) && same_segment(remote.ro, local.ro) &&
+        same_segment(remote.data, local.data) && remote.stack_size == local.stack_size &&
+        remote.bss_size == local.bss_size;
+
+    if (remote_version != local_version || !same_code_layout) {
+        return fail(fmt::format("Version mismatch between the console and the local ROM.\n"
+                                "Console version: v{}\nLocal version: v{}{}\n"
+                                "Install the same update in Azahar as on the console.",
+                                remote_version, local_version,
+                                local_loader->IsUsingUpdate() ? " (with local update)"
+                                                              : " (no local update)"));
+    }
+
+    LOG_INFO(Loader,
+             "Artic Base hybrid mode: local ROM matches the console (title {:016X}, v{}). "
+             "Game data is read locally, save data stays on the console.",
+             local_tid, local_version);
+    return ResultStatus::Success;
+}
+
 ResultStatus Apploader_Artic::Load(std::shared_ptr<Kernel::Process>& process) {
     u64_le ncch_program_id;
 
@@ -410,6 +487,13 @@ ResultStatus Apploader_Artic::Load(std::shared_ptr<Kernel::Process>& process) {
     }
 
     is_loaded = true; // Set state to loaded
+
+    if (IsHybridMode()) {
+        result = VerifyLocalRomMatchesConsole();
+        if (result != ResultStatus::Success) {
+            return result;
+        }
+    }
 
     if (is_initial_setup) {
 
@@ -627,6 +711,11 @@ ResultStatus Apploader_Artic::IsExecutable(bool& out_executable) {
 }
 
 ResultStatus Apploader_Artic::ReadCode(std::vector<u8>& buffer) {
+    if (IsHybridMode()) {
+        // Verified against the console exheader in VerifyLocalRomMatchesConsole.
+        return local_loader->ReadCode(buffer);
+    }
+
     // Code is only read once, there is no need to cache it.
 
     EnsureClientConnected();
@@ -665,6 +754,9 @@ ResultStatus Apploader_Artic::ReadCode(std::vector<u8>& buffer) {
 
 ResultStatus Apploader_Artic::ReadIcon(std::vector<u8>& buffer,
                                        [[maybe_unused]] bool prefer_update_icon) {
+    if (IsHybridMode()) {
+        return local_loader->ReadIcon(buffer, prefer_update_icon);
+    }
     if (!cached_icon.empty()) {
         buffer = cached_icon;
         return ResultStatus::Success;
@@ -691,6 +783,9 @@ ResultStatus Apploader_Artic::ReadIcon(std::vector<u8>& buffer,
 }
 
 ResultStatus Apploader_Artic::ReadBanner(std::vector<u8>& buffer) {
+    if (IsHybridMode()) {
+        return local_loader->ReadBanner(buffer);
+    }
     if (!cached_banner.empty()) {
         buffer = cached_banner;
         return ResultStatus::Success;
@@ -717,6 +812,9 @@ ResultStatus Apploader_Artic::ReadBanner(std::vector<u8>& buffer) {
 }
 
 ResultStatus Apploader_Artic::ReadLogo(std::vector<u8>& buffer) {
+    if (IsHybridMode()) {
+        return local_loader->ReadLogo(buffer);
+    }
     if (!cached_logo.empty()) {
         buffer = cached_logo;
         return ResultStatus::Success;
@@ -796,20 +894,33 @@ ResultStatus Apploader_Artic::ReadExtdataId(u64& out_extdata_id) {
 }
 
 ResultStatus Apploader_Artic::ReadRomFS(std::shared_ptr<FileSys::RomFSReader>& romfs_file) {
+    if (IsHybridMode()) {
+        // Local reader, not stored in main_romfs_reader (that one is always an Artic reader).
+        return local_loader->ReadRomFS(romfs_file);
+    }
     main_romfs_reader = romfs_file = std::make_shared<FileSys::ArticRomFSReader>(client, false);
     return static_cast<FileSys::ArticRomFSReader*>(romfs_file.get())->OpenStatus();
 }
 
 ResultStatus Apploader_Artic::ReadUpdateRomFS(std::shared_ptr<FileSys::RomFSReader>& romfs_file) {
+    if (IsHybridMode()) {
+        return local_loader->ReadUpdateRomFS(romfs_file);
+    }
     update_romfs_reader = romfs_file = std::make_shared<FileSys::ArticRomFSReader>(client, true);
     return static_cast<FileSys::ArticRomFSReader*>(romfs_file.get())->OpenStatus();
 }
 
 ResultStatus Apploader_Artic::DumpRomFS(const std::string& target_path) {
+    if (IsHybridMode()) {
+        return local_loader->DumpRomFS(target_path);
+    }
     return ResultStatus::ErrorNotImplemented;
 }
 
 ResultStatus Apploader_Artic::DumpUpdateRomFS(const std::string& target_path) {
+    if (IsHybridMode()) {
+        return local_loader->DumpUpdateRomFS(target_path);
+    }
     return ResultStatus::ErrorNotImplemented;
 }
 
