@@ -5,6 +5,7 @@
 #pragma once
 
 #include <map>
+#include <span>
 #include <vector>
 #include "common/common_types.h"
 #include "common/hacks/hack_list.h"
@@ -25,6 +26,8 @@ struct HackEntry {
 
 struct HackManager {
     const HackEntry* GetHack(const HackType& type, u64 title_id);
+
+    void ApplyCodePatches(u64 title_id, VAddr text_address, std::span<u8> text);
 
     HackAllowMode GetHackAllowMode(const HackType& type, u64 title_id,
                                    HackAllowMode default_mode = HackAllowMode::ALLOW) {
