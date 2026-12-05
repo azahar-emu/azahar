@@ -4,6 +4,9 @@
 
 #include "video_core/renderer_vulkan/vk_texture_runtime.h"
 
+#include <algorithm>
+#include <array>
+#include <bit>
 #include <limits>
 #include <span>
 #include <string>
@@ -87,41 +90,53 @@ vk::Filter MakeFilter(VideoCore::PixelFormat pixel_format) {
 }
 
 u32 UnpackDepthStencil(const VideoCore::StagingData& data, vk::Format dest) {
-    u32 depth_offset = 0;
-    u32 stencil_offset = 4 * data.size / 5;
-    const auto& mapped = data.mapped;
+    // Upload staging memory isn't host-cached, so unpack in fixed L1-sized chunks
+    // instead of doing per-pixel read-modify-writes in place.
+    const u32 depth_size = 4 * data.size / 5;
+    const u32 pixel_count = depth_size / 4;
+    constexpr u32 ChunkPixels = 1024;
+    thread_local std::array<u32, ChunkPixels> depth;
+    thread_local std::array<u8, ChunkPixels> stencil;
+
+    const auto unpack = [&](auto&& convert_chunk) {
+        u8* const mapped = data.mapped.data();
+        u8* const stencil_base = mapped + depth_size;
+        for (u32 offset = 0; offset < pixel_count; offset += ChunkPixels) {
+            const u32 count = std::min(ChunkPixels, pixel_count - offset);
+            const u32 depth_bytes = count * sizeof(u32);
+            u8* const depth_ptr = mapped + static_cast<std::size_t>(offset) * sizeof(u32);
+            std::memcpy(depth.data(), depth_ptr, depth_bytes);
+            convert_chunk(count);
+            std::memcpy(depth_ptr, depth.data(), depth_bytes);
+            std::memcpy(stencil_base + offset, stencil.data(), count);
+        }
+    };
 
     switch (dest) {
-    case vk::Format::eD24UnormS8Uint: {
-        for (; stencil_offset < data.size; depth_offset += 4) {
-            u8* ptr = mapped.data() + depth_offset;
-            const u32 d24s8 = VideoCore::LoadFromBytes<u32>(ptr);
-            const u32 d24 = d24s8 >> 8;
-            mapped[stencil_offset] = d24s8 & 0xFF;
-            std::memcpy(ptr, &d24, 4);
-            stencil_offset++;
-        }
+    case vk::Format::eD24UnormS8Uint:
+        unpack([&](u32 count) {
+            for (u32 i = 0; i < count; i++) {
+                stencil[i] = static_cast<u8>(depth[i] & 0xFF);
+                depth[i] >>= 8;
+            }
+        });
         break;
-    }
-    case vk::Format::eD32SfloatS8Uint: {
-        for (; stencil_offset < data.size; depth_offset += 4) {
-            u8* ptr = mapped.data() + depth_offset;
-            const u32 d24s8 = VideoCore::LoadFromBytes<u32>(ptr);
-            const float d32 = (d24s8 >> 8) / 16777215.f;
-            mapped[stencil_offset] = d24s8 & 0xFF;
-            std::memcpy(ptr, &d32, 4);
-            stencil_offset++;
-        }
+    case vk::Format::eD32SfloatS8Uint:
+        unpack([&](u32 count) {
+            for (u32 i = 0; i < count; i++) {
+                stencil[i] = static_cast<u8>(depth[i] & 0xFF);
+                const float d32 = (depth[i] >> 8) / 16777215.f;
+                depth[i] = std::bit_cast<u32>(d32);
+            }
+        });
         break;
-    }
     default:
         LOG_ERROR(Render_Vulkan, "Unimplemented convertion for depth format {}",
                   vk::to_string(dest));
         UNREACHABLE();
     }
 
-    ASSERT(depth_offset == 4 * data.size / 5);
-    return depth_offset;
+    return depth_size;
 }
 
 void MakeInitBarriers(vk::ImageAspectFlags aspect, u32 num_images,
