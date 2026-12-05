@@ -81,15 +81,15 @@ void FragmentModule::Generate() {
 
     Id color{Byteround(combiner_output, 4)};
     if (config.framebuffer.truncate_color) {
-        color = TruncateColor(ToF32(color));
+        color = ToF16(TruncateColor(ToF32(color, 4)), 4);
     }
 
     switch (config.framebuffer.logic_op) {
     case FramebufferRegs::LogicOp::Clear:
-        color = ConstF32(0.f, 0.f, 0.f, 0.f);
+        color = ConstF16(0.f, 0.f, 0.f, 0.f);
         break;
     case FramebufferRegs::LogicOp::Set:
-        color = ConstF32(1.f, 1.f, 1.f, 1.f);
+        color = ConstF16(1.f, 1.f, 1.f, 1.f);
         break;
     case FramebufferRegs::LogicOp::Copy:
         // Take the color output as-is
