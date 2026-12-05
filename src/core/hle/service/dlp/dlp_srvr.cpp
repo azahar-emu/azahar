@@ -4,6 +4,7 @@
 
 #include "common/archives.h"
 #include "common/common_types.h"
+#include "common/file_util.h"
 #include "common/logging/log.h"
 #include "common/string_util.h"
 #include "core/core.h"
@@ -73,6 +74,10 @@ bool DLP_SRVR::CacheContentFileInMemory(u32 process_id) {
     }
 
     auto title_info = fs->GetProgramLaunchInfo(process_id);
+    if (title_info.Failed()) {
+        LOG_ERROR(Service_DLP, "Could not get process launch info");
+        return false;
+    }
 
     // get special content index. could have made a new
     // HLE func in FS, but this is so small that it
@@ -104,16 +109,24 @@ bool DLP_SRVR::CacheContentFileInMemory(u32 process_id) {
     const u32 open_attributes_none = 0;
     auto file_result = container.OpenFile(file_path, open_mode, open_attributes_none);
 
-    if (file_result.Failed()) {
-        LOG_ERROR(Service_DLP, "Could not open DLP child archive");
-        return false;
+    std::vector<u8> romfs_buffer;
+    if (file_result.Succeeded()) {
+        auto romfs = std::move(file_result).Unwrap();
+
+        romfs_buffer.resize(romfs->GetSize());
+        romfs->Read(0, romfs_buffer.size(), romfs_buffer.data());
+        romfs->Close();
+    } else {
+        // try to open the current loaded game's romfs as a fallback
+        auto dlp_child_ncch = FileSys::NCCHContainer(FileUtil::GetCurrentRomPath(), *index);
+        std::shared_ptr<FileSys::RomFSReader> romfs_reader;
+        if (dlp_child_ncch.ReadRomFS(romfs_reader) != Loader::ResultStatus::Success) {
+            LOG_ERROR(Service_DLP, "Could not open DLP child archive");
+            return false;
+        }
+        romfs_buffer.resize(romfs_reader->GetSize());
+        romfs_reader->ReadFile(0, romfs_buffer.size(), romfs_buffer.data());
     }
-
-    auto romfs = std::move(file_result).Unwrap();
-
-    std::vector<u8> romfs_buffer(romfs->GetSize());
-    romfs->Read(0, romfs_buffer.size(), romfs_buffer.data());
-    romfs->Close();
 
     u64 dlp_child_tid = (title_info->program_id & 0xFFFFFFFF) | DLP_CHILD_TID_HIGH;
     auto filename = fmt::format("{:016x}.cia", dlp_child_tid);

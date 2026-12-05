@@ -19,12 +19,16 @@ namespace Service::DLP {
 
 DLP_Base::DLP_Base(Core::System& s) : system(s) {}
 
+DLP_Base::~DLP_Base() {
+    _uds_handle.reset();
+}
+
 std::shared_ptr<CFG::Module> DLP_Base::GetCFG() {
     return Service::CFG::GetModule(system);
 }
 
 std::shared_ptr<NWM::NWM_UDS> DLP_Base::GetUDS() {
-    return system.ServiceManager().GetService<Service::NWM::NWM_UDS>("nwm::UDS");
+    return _uds_handle;
 }
 
 std::u16string DLP_Base::DLPUsernameAsString16(DLP_Username uname) {
@@ -70,6 +74,8 @@ void DLP_Base::InitializeDlpBase(u32 shared_mem_size,
     dlp_sharedmem = shared_mem;
     dlp_status_event = event;
     username = uname;
+
+    _uds_handle = system.ServiceManager().GetService<Service::NWM::NWM_UDS>("nwm::UDS");
 
     uds_sharedmem =
         system.Kernel()
