@@ -18,6 +18,7 @@ enum class HackType : int {
     SPOOF_FRIEND_CODE_SEED,
     DELAY_TEXTURE_COPY_COMPLETION,
     ACCURATE_COLOR_TRUNCATION,
+    PRESERVE_FILE_READ_QUEUE_TAIL,
 };
 
 class UserHackData {};

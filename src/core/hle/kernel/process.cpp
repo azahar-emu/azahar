@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <memory>
+#include <span>
 #include <boost/serialization/array.hpp>
 #include <boost/serialization/base_object.hpp>
 #include <boost/serialization/bitset.hpp>
@@ -13,6 +14,7 @@
 #include "common/archives.h"
 #include "common/assert.h"
 #include "common/common_funcs.h"
+#include "common/hacks/hack_manager.h"
 #include "common/logging/log.h"
 #include "common/serialization/boost_vector.hpp"
 #include "core/core.h"
@@ -227,6 +229,14 @@ void Process::Run(s32 main_thread_priority, u32 stack_size) {
     // Ensure we can reserve a thread. Real kernel returns 0xC860180C if this fails.
     if (!resource_limit->Reserve(ResourceLimitType::Thread, 1)) {
         return;
+    }
+
+    const auto& text = codeset->CodeSegment();
+    if (text.offset <= codeset->memory.size() &&
+        text.size <= codeset->memory.size() - text.offset) {
+        Common::Hacks::hack_manager.ApplyCodePatches(
+            codeset->program_id, text.addr,
+            std::span{codeset->memory}.subspan(text.offset, text.size));
     }
 
     VAddr out_addr{};

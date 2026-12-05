@@ -268,5 +268,15 @@ HackManager hack_manager = {
                  },
              // clang-format on
          }},
+        {HackType::PRESERVE_FILE_READ_QUEUE_TAIL,
+         HackEntry{
+             .mode = HackAllowMode::FORCE,
+             .affected_title_ids =
+                 {
+                     0x0004000000035800, // Ridge Racer 3D (USA)
+                     0x0004000000033B00, // Ridge Racer 3D (EUR)
+                     0x0004000000032800, // Ridge Racer 3D (JPN)
+                 },
+         }},
     }};
 }
