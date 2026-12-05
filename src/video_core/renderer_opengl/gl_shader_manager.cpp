@@ -277,6 +277,11 @@ public:
             .has_fragment_shader_interlock = driver.HasArbFragmentShaderInterlock(),
             // TODO: This extension requires GLSL 450 / OpenGL 4.5 context.
             .has_fragment_shader_barycentric = false,
+            // TODO: GL_AMD_gpu_shader_half_float requires GLSL 450 / OpenGL 4.0 context.
+            // TODO: GL_NV_gpu_shader5 requires GLSL 150 / OpenGL 3.2 context.
+            // Only OpenGL ES has vendor-agnostic half-float support with `mediump` precision
+            // specifiers.
+            .has_float16 = driver.IsOpenGLES(),
             .has_blend_minmax_factor = driver.HasBlendMinMaxFactor(),
             .has_minus_one_to_one_range = true,
             .has_logic_op = !driver.IsOpenGLES(),
