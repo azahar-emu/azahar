@@ -271,6 +271,25 @@ private:
         return OpFConvert(f32_id, var);
     }
 
+    // Flush all NaN values of a scalar or vector to 0.0. Typically used after a normalize operation
+    // due to some vendors, such as Nvidia, returning NaN when normalizing a zero vector.
+    [[nodiscard]] Id SantitizeNan(Id var, u32 size = 1) {
+        if (size > 1) {
+            const Id is_nan{OpIsNan(bvec_ids.Get(size), var)};
+            if (!use_float16) [[likely]] {
+                return OpSelect(f32vec_ids.Get(size), is_nan, ConstantNull(f32vec_ids.Get(size)),
+                                var);
+            }
+            return OpSelect(f16vec_ids.Get(size), is_nan, ConstantNull(f16vec_ids.Get(size)), var);
+        }
+
+        const Id is_nan{OpIsNan(bool_id, var)};
+        if (!use_float16) [[likely]] {
+            return OpSelect(f32_id, is_nan, ConstantNull(f32_id), var);
+        }
+        return OpSelect(f16_id, is_nan, ConstantNull(f16_id), var);
+    }
+
     [[nodiscard]] Id F16Normalize(Id var, u32 size = 3) {
         if (!use_float16) [[likely]] {
             return OpNormalize(f32vec_ids.Get(size), var);
@@ -279,7 +298,14 @@ private:
         return ToF16(OpNormalize(f32vec_ids.Get(size), ToF32(var, size)), size);
 
         // TODO(wunk): Find largest component(max3), scale all components by largest component to
-        // keep the intermediate dot-product below 3.0, and then do an fp16 normalize
+        // keep the intermediate dot-product below 3.0, and then do an fp16 normalize to try and
+        // reclaim some precision.
+    }
+
+    // The same as F16Normalize, but flushes NaN values to 0.0 due to some vendors, such as Nvidia
+    // returning NaN when normalizing a zero vector.
+    [[nodiscard]] Id F16SafeNormalize(Id var, u32 size = 3) {
+        return SantitizeNan(F16Normalize(var, size), size);
     }
 
     void DefineArithmeticTypes();

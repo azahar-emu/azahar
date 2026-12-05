@@ -318,7 +318,7 @@ void FragmentModule::WriteLighting() {
 
     // Rotate the surface-local normal by the interpolated normal quaternion to convert it to
     // eyespace.
-    const Id normalized_normquat{OpNormalize(f16vec_ids.Get(4), normquat)};
+    const Id normalized_normquat{F16SafeNormalize(normquat, 4)};
     const Id normal{quaternion_rotate(normalized_normquat, surface_normal)};
     const Id tangent{quaternion_rotate(normalized_normquat, surface_tangent)};
 
@@ -368,13 +368,13 @@ void FragmentModule::WriteLighting() {
         Id index{};
         switch (input) {
         case LightingRegs::LightingLutInput::NH:
-            index = OpDot(f16_id, normal, F16Normalize(half_vector));
+            index = OpDot(f16_id, normal, F16SafeNormalize(half_vector));
             break;
         case LightingRegs::LightingLutInput::VH:
-            index = OpDot(f16_id, F16Normalize(view), F16Normalize(half_vector));
+            index = OpDot(f16_id, F16SafeNormalize(view), F16SafeNormalize(half_vector));
             break;
         case LightingRegs::LightingLutInput::NV:
-            index = OpDot(f16_id, normal, F16Normalize(view));
+            index = OpDot(f16_id, normal, F16SafeNormalize(view));
             break;
         case LightingRegs::LightingLutInput::LN:
             index = OpDot(f16_id, light_vector, normal);
@@ -388,7 +388,7 @@ void FragmentModule::WriteLighting() {
                 // Note: even if the normal vector is modified by normal map, which is not the
                 // normal of the tangent plane anymore, the half angle vector is still projected
                 // using the modified normal vector.
-                const Id normalized_half_vector{OpNormalize(f16vec_ids.Get(3), half_vector)};
+                const Id normalized_half_vector{F16SafeNormalize(half_vector)};
                 const Id normal_dot_half_vector{OpDot(f16_id, normal, normalized_half_vector)};
                 const Id normal_mul_dot{
                     OpVectorTimesScalar(f16vec_ids.Get(3), normal, normal_dot_half_vector)};
@@ -462,10 +462,10 @@ void FragmentModule::WriteLighting() {
         // These values can overflow fp16 at times. Compute normalize and length as fp32 and cast
         // back down to fp16.
         light_distance = ToF16(OpLength(f32_id, ToF32(light_vector, 3)));
-        light_vector = F16Normalize(light_vector);
+        light_vector = F16SafeNormalize(light_vector);
 
         spot_dir = GetLightMember(5);
-        half_vector = OpFAdd(f16vec_ids.Get(3), F16Normalize(view), light_vector);
+        half_vector = OpFAdd(f16vec_ids.Get(3), F16SafeNormalize(view), light_vector);
 
         // Compute dot product of light_vector and normal, adjust if lighting is one-sided or
         // two-sided
