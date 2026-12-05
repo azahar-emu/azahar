@@ -757,6 +757,12 @@ void RasterizerVulkan::SyncUtilityTextures(const Framebuffer* framebuffer) {
         const u32 shadow_texture_unit = regs.lighting.config0.shadow_selector.Value();
         const auto shadow_texture = regs.texturing.GetTextures()[shadow_texture_unit];
         shadow_reading &= shadow_texture.enabled;
+        // Only RGBA8 surfaces with storage support can provide the R32 storage view
+        if (shadow_reading) {
+            const Surface& shadow_surface = res_cache.GetTextureSurface(shadow_texture);
+            shadow_reading &= shadow_surface.traits.native == vk::Format::eR8G8B8A8Unorm &&
+                              shadow_surface.traits.storage_support;
+        }
     }
 
     const auto utility_set = pipeline_cache.Acquire(DescriptorHeapType::Utility);
