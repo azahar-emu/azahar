@@ -126,6 +126,8 @@ bool CreateVulkanDevice(struct retro_vulkan_context* context, VkInstance instanc
         enabled_exts, available_exts, VK_EXT_PIPELINE_CREATION_CACHE_CONTROL_EXTENSION_NAME);
     const bool has_fragment_shader_barycentric = AddExtensionIfAvailable(
         enabled_exts, available_exts, VK_KHR_FRAGMENT_SHADER_BARYCENTRIC_EXTENSION_NAME);
+    const bool has_shader_float16 = AddExtensionIfAvailable(
+        enabled_exts, available_exts, VK_KHR_SHADER_FLOAT16_INT8_EXTENSION_NAME);
     const bool has_fragment_shader_interlock = AddExtensionIfAvailable(
         enabled_exts, available_exts, VK_EXT_FRAGMENT_SHADER_INTERLOCK_EXTENSION_NAME);
 
@@ -256,6 +258,12 @@ bool CreateVulkanDevice(struct retro_vulkan_context* context, VkInstance instanc
         VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FRAGMENT_SHADER_BARYCENTRIC_FEATURES_KHR};
     if (has_fragment_shader_barycentric) {
         enable_supported_features(barycentric_features);
+    }
+
+    VkPhysicalDeviceShaderFloat16Int8FeaturesKHR shader_float16_features{
+        VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_FLOAT16_INT8_FEATURES_KHR};
+    if (has_shader_float16) {
+        enable_supported_features(shader_float16_features);
     }
 
     VkPhysicalDeviceFragmentShaderInterlockFeaturesEXT interlock_features{
