@@ -1161,5 +1161,15 @@
     <string name="xr_res_format">%1$dx</string>
     <string name="xr_fps_format">%1$d FPS (%2$d%%)</string>
     <string name="xr_fps_idle">-- FPS</string>
+    <string name="xr_tools">Tools</string>
+    <string name="xr_quicksave">Save</string>
+    <string name="xr_quickload">Load</string>
+    <string name="xr_layout_stacked">Stacked</string>
+    <string name="xr_layout_cinema">Cinema</string>
+    <string name="xr_dim_full">Room: Full</string>
+    <string name="xr_dim_medium">Room: Dim</string>
+    <string name="xr_dim_dark">Room: Dark</string>
+    <string name="xr_collapse">Hide</string>
+    <string name="xr_expand">Controls</string>
 
 </resources>

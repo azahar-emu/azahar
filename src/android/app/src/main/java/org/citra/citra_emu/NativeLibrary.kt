@@ -129,6 +129,10 @@ object NativeLibrary {
 
     external fun reloadSettings()
 
+    external fun setStereoDepth(depth: Int)
+
+    external fun setResolutionFactor(factor: Int)
+
     external fun getTitleId(filename: String): Long
 
     external fun getIsSystemTitle(path: String): Boolean

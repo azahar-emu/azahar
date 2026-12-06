@@ -1028,6 +1028,18 @@ void Java_org_citra_citra_1emu_NativeLibrary_reloadSettings([[maybe_unused]] JNI
     system.ApplySettings();
 }
 
+void Java_org_citra_citra_1emu_NativeLibrary_setStereoDepth([[maybe_unused]] JNIEnv* env,
+                                                            [[maybe_unused]] jobject obj,
+                                                            jint depth) {
+    Settings::values.factor_3d.SetValue(static_cast<u32>(std::clamp<int>(depth, 0, 100)));
+}
+
+void Java_org_citra_citra_1emu_NativeLibrary_setResolutionFactor([[maybe_unused]] JNIEnv* env,
+                                                                 [[maybe_unused]] jobject obj,
+                                                                 jint factor) {
+    Settings::values.resolution_factor.SetValue(static_cast<u32>(std::clamp<int>(factor, 0, 10)));
+}
+
 jdoubleArray Java_org_citra_citra_1emu_NativeLibrary_getPerfStats(JNIEnv* env,
                                                                   [[maybe_unused]] jobject obj) {
     auto& core = Core::System::GetInstance();

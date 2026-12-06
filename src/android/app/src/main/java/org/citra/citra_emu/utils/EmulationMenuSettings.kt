@@ -87,6 +87,88 @@ object EmulationMenuSettings {
                 .putBoolean("EmulationMenuSettings_XrQualityDefaultsApplied", value)
                 .apply()
         }
+    var xrLayoutPreset: Int
+        get() = preferences.getInt("EmulationMenuSettings_XrLayoutPreset", 0)
+        set(value) {
+            preferences.edit()
+                .putInt("EmulationMenuSettings_XrLayoutPreset", value)
+                .apply()
+        }
+    var xrPassthroughMode: Int
+        get() = preferences.getInt("EmulationMenuSettings_XrPassthroughMode", 0)
+        set(value) {
+            preferences.edit()
+                .putInt("EmulationMenuSettings_XrPassthroughMode", value)
+                .apply()
+        }
+    var xrHasCustomTopLayout: Boolean
+        get() = preferences.getBoolean("EmulationMenuSettings_XrHasCustomTopLayout", false)
+        set(value) {
+            preferences.edit()
+                .putBoolean("EmulationMenuSettings_XrHasCustomTopLayout", value)
+                .apply()
+        }
+    var xrHasCustomBottomLayout: Boolean
+        get() = preferences.getBoolean("EmulationMenuSettings_XrHasCustomBottomLayout", false)
+        set(value) {
+            preferences.edit()
+                .putBoolean("EmulationMenuSettings_XrHasCustomBottomLayout", value)
+                .apply()
+        }
+
+    fun saveXrPose(prefix: String, x: Float, y: Float, z: Float, qx: Float, qy: Float, qz: Float, qw: Float, width: Float) {
+        preferences.edit()
+            .putFloat("${prefix}_x", x)
+            .putFloat("${prefix}_y", y)
+            .putFloat("${prefix}_z", z)
+            .putFloat("${prefix}_qx", qx)
+            .putFloat("${prefix}_qy", qy)
+            .putFloat("${prefix}_qz", qz)
+            .putFloat("${prefix}_qw", qw)
+            .putFloat("${prefix}_w", width)
+            .apply()
+    }
+
+    fun loadXrPose(prefix: String): FloatArray? {
+        if (!preferences.contains("${prefix}_w")) return null
+        return floatArrayOf(
+            preferences.getFloat("${prefix}_x", 0f),
+            preferences.getFloat("${prefix}_y", 0f),
+            preferences.getFloat("${prefix}_z", 0f),
+            preferences.getFloat("${prefix}_qx", 0f),
+            preferences.getFloat("${prefix}_qy", 0f),
+            preferences.getFloat("${prefix}_qz", 0f),
+            preferences.getFloat("${prefix}_qw", 1f),
+            preferences.getFloat("${prefix}_w", 0.68f)
+        )
+    }
+
+    fun clearXrCustomLayouts() {
+        xrHasCustomTopLayout = false
+        xrHasCustomBottomLayout = false
+    }
+
+    fun getGameXrDepth(gameKey: String): Int? =
+        if (preferences.contains("XrGameDepth_$gameKey")) {
+            preferences.getInt("XrGameDepth_$gameKey", 50)
+        } else {
+            null
+        }
+
+    fun setGameXrDepth(gameKey: String, depth: Int) {
+        preferences.edit().putInt("XrGameDepth_$gameKey", depth).apply()
+    }
+
+    fun getGameXrResolution(gameKey: String): Int? =
+        if (preferences.contains("XrGameRes_$gameKey")) {
+            preferences.getInt("XrGameRes_$gameKey", 4)
+        } else {
+            null
+        }
+
+    fun setGameXrResolution(gameKey: String, factor: Int) {
+        preferences.edit().putInt("XrGameRes_$gameKey", factor).apply()
+    }
     var xrHasSavedDisplaySettings: Boolean
         get() = preferences.getBoolean("EmulationMenuSettings_XrHasSavedDisplaySettings", false)
         set(value) {
