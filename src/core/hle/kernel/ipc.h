@@ -1,6 +1,6 @@
-// Copyright 2017 Citra Emulator Project
-// Licensed under GPLv2 or any later version
-// Refer to the misc/licenses/gplv2.txt file included.
+// Copyright 2017-2026 Citra Emulator Project / Azahar Emulator Project
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
 
 #pragma once
 
@@ -39,6 +39,9 @@ Result TranslateCommandBuffer(KernelSystem& system, Memory::MemorySystem& memory
                               std::shared_ptr<Thread> dst_thread, VAddr src_address,
                               VAddr dst_address,
                               std::vector<MappedBufferContext>& mapped_buffer_context, bool reply);
+
+void UnmapReplyBuffers(Memory::MemorySystem& memory, Thread& thread,
+                       std::vector<MappedBufferContext>& mapped_buffer_context);
 } // namespace Kernel
 
 BOOST_CLASS_EXPORT_KEY(Kernel::MappedBufferContext)

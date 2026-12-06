@@ -1,6 +1,6 @@
-// Copyright 2015-2024 Citra Emulator Project / Azahar Emulator Project
-// Licensed under GPLv2 or any later version
-// Refer to the misc/licenses/gplv2.txt file included.
+// Copyright 2015-2026 Citra Emulator Project / Azahar Emulator Project
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
 
 #include <algorithm>
 #include <iterator>
@@ -86,30 +86,27 @@ ResultVal<VAddr> VMManager::MapBackingMemoryToBase(VAddr base, u32 region_size, 
                                                    u32 size, MemoryState state) {
     ASSERT(!is_locked);
 
-    // Find the first Free VMA.
-    VMAHandle vma_handle = std::find_if(vma_map.begin(), vma_map.end(), [&](const auto& vma) {
-        if (vma.second.type != VMAType::Free)
-            return false;
+    // Find the first Free VMA with room for the block inside the region.
+    const VAddr region_end = base + region_size;
+    for (auto vma = FindVMA(base); vma != vma_map.end() && vma->second.base < region_end; ++vma) {
+        if (vma->second.type != VMAType::Free) {
+            continue;
+        }
+        const VAddr target = std::max(base, vma->second.base);
+        const VAddr end = std::min(region_end, vma->second.base + vma->second.size);
+        if (end - target < size) {
+            continue;
+        }
 
-        VAddr vma_end = vma.second.base + vma.second.size;
-        return vma_end > base && vma_end >= base + size;
-    });
-
-    VAddr target = std::max(base, vma_handle->second.base);
-
-    // Do not try to allocate the block if there are no available addresses within the desired
-    // region.
-    if (vma_handle == vma_map.end() || target + size > base + region_size) {
-        return Result(ErrorDescription::OutOfMemory, ErrorModule::Kernel,
-                      ErrorSummary::OutOfResource, ErrorLevel::Permanent);
+        auto result = MapBackingMemory(target, std::move(memory), size, state);
+        if (result.Failed()) {
+            return result.Code();
+        }
+        return target;
     }
 
-    auto result = MapBackingMemory(target, memory, size, state);
-
-    if (result.Failed())
-        return result.Code();
-
-    return target;
+    return Result(ErrorDescription::OutOfMemory, ErrorModule::Kernel, ErrorSummary::OutOfResource,
+                  ErrorLevel::Permanent);
 }
 
 ResultVal<VMManager::VMAHandle> VMManager::MapBackingMemory(VAddr target, MemoryRef memory,

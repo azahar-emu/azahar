@@ -1,6 +1,6 @@
 // Copyright 2016-2026 Citra Emulator Project / Azahar Emulator Project
-// Licensed under GPLv2 or any later version
-// Refer to the misc/licenses/gplv2.txt file included.
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
 
 #pragma once
 
@@ -127,8 +127,11 @@ inline void RequestBuilder::Push(s32 value) {
 template <typename T>
 void RequestBuilder::PushRaw(const T& value) {
     static_assert(std::is_trivially_copyable<T>(), "Raw types should be trivially copyable");
+    const std::size_t words = (sizeof(T) + 3) / 4; // round up to word length
+    // Clear the world aligned size first so that padding bytes do not hold leftover values.
+    std::memset(cmdbuf + index, 0, words * sizeof(u32));
     std::memcpy(cmdbuf + index, &value, sizeof(T));
-    index += (sizeof(T) + 3) / 4; // round up to word length
+    index += words;
 }
 
 template <>
@@ -395,10 +398,11 @@ void RequestParser::Pop(First& first_value, Other&... other_values) {
 template <unsigned int N>
 std::array<u32, N> RequestParser::PopHLEHandles() {
     u32 handle_descriptor = Pop<u32>();
-    ASSERT_MSG(IsHandleDescriptor(handle_descriptor),
-               "Tried to pop handle(s) but the descriptor is not a handle descriptor");
-    ASSERT_MSG(N == HandleNumberFromDesc(handle_descriptor),
-               "Number of handles doesn't match the descriptor");
+    const DescriptorType type = GetDescriptorType(handle_descriptor);
+    if ((type != CopyHandle && type != MoveHandle) || N != HandleNumberFromDesc(handle_descriptor))
+        [[unlikely]] {
+        Kernel::ThrowUnexpectedDescriptor("handle", handle_descriptor);
+    }
 
     std::array<u32, N> handles{};
     for (u32& handle : handles) {
@@ -443,12 +447,18 @@ inline std::tuple<std::shared_ptr<T>...> RequestParser::PopObjects() {
 }
 
 inline u32 RequestParser::PopPID() {
-    ASSERT(Pop<u32>() == static_cast<u32>(DescriptorType::CallingPid));
+    const u32 descriptor = Pop<u32>();
+    if (descriptor != static_cast<u32>(DescriptorType::CallingPid)) [[unlikely]] {
+        Kernel::ThrowUnexpectedDescriptor("calling PID", descriptor);
+    }
     return Pop<u32>();
 }
 
 inline const std::vector<u8>& RequestParser::PopStaticBuffer() {
     const u32 sbuffer_descriptor = Pop<u32>();
+    if (GetDescriptorType(sbuffer_descriptor) != StaticBuffer) [[unlikely]] {
+        Kernel::ThrowUnexpectedDescriptor("static buffer", sbuffer_descriptor);
+    }
     // Pop the address from the incoming request buffer
     Pop<VAddr>();
 
@@ -458,8 +468,9 @@ inline const std::vector<u8>& RequestParser::PopStaticBuffer() {
 
 inline Kernel::MappedBuffer& RequestParser::PopMappedBuffer() {
     u32 mapped_buffer_descriptor = Pop<u32>();
-    ASSERT_MSG(GetDescriptorType(mapped_buffer_descriptor) == MappedBuffer,
-               "Tried to pop mapped buffer but the descriptor is not a mapped buffer descriptor");
+    if (GetDescriptorType(mapped_buffer_descriptor) != MappedBuffer) [[unlikely]] {
+        Kernel::ThrowUnexpectedDescriptor("mapped buffer", mapped_buffer_descriptor);
+    }
     return context->GetMappedBuffer(Pop<u32>());
 }
 

@@ -1,6 +1,6 @@
-// Copyright 2016-2024 Citra Emulator Project / Azahar Emulator Project
-// Licensed under GPLv2 or any later version
-// Refer to the misc/licenses/gplv2.txt file included.
+// Copyright 2016-2026 Citra Emulator Project / Azahar Emulator Project
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
 
 #include <boost/serialization/base_object.hpp>
 #include <boost/serialization/shared_ptr.hpp>
@@ -31,10 +31,9 @@ ClientSession::~ClientSession() {
         if (hle_handler)
             hle_handler->ClientDisconnected(server);
 
-        // Clean up the list of client threads with pending requests, they are unneeded now that the
-        // client endpoint is closed.
-        server->pending_requesting_threads.clear();
-        server->currently_handling = nullptr;
+        // Resume the client threads with pending requests, their SendSyncRequest returns
+        // ResultSessionClosed.
+        server->AbortAllRequests();
     }
 
     parent->client = nullptr;

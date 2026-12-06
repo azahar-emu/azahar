@@ -1,6 +1,6 @@
-// Copyright 2014 Citra Emulator Project
-// Licensed under GPLv2 or any later version
-// Refer to the misc/licenses/gplv2.txt file included.
+// Copyright 2014-2026 Citra Emulator Project / Azahar Emulator Project
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
 
 #pragma once
 
@@ -70,6 +70,9 @@ public:
      */
     Result HandleSyncRequest(std::shared_ptr<Thread> thread);
 
+    /// Resumes every thread waiting for a reply on this session with ResultSessionClosed.
+    void AbortAllRequests();
+
     bool ShouldWait(const Thread* thread) const override;
 
     void Acquire(Thread* thread) override;
@@ -79,9 +82,8 @@ public:
     std::shared_ptr<SessionRequestHandler>
         hle_handler; ///< This session's HLE request handler (optional)
 
-    /// List of threads that are pending a response after a sync request. This list is processed in
-    /// a LIFO manner, thus, the last request will be dispatched first.
-    /// TODO(Subv): Verify if this is indeed processed in LIFO using a hardware test.
+    /// List of threads that are pending a response after a sync request, oldest first. They are
+    /// served in that order, as on hardware.
     std::vector<std::shared_ptr<Thread>> pending_requesting_threads;
 
     /// Thread whose request is currently being handled. A request is considered "handled" when a

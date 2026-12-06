@@ -1,6 +1,6 @@
-// Copyright 2016-2024 Citra Emulator Project / Azahar Emulator Project
-// Licensed under GPLv2 or any later version
-// Refer to the misc/licenses/gplv2.txt file included.
+// Copyright 2016-2026 Citra Emulator Project / Azahar Emulator Project
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
 
 #include <tuple>
 #include <boost/serialization/shared_ptr.hpp>
@@ -9,6 +9,7 @@
 #include "common/archives.h"
 #include "core/hle/kernel/client_port.h"
 #include "core/hle/kernel/client_session.h"
+#include "core/hle/kernel/errors.h"
 #include "core/hle/kernel/hle_ipc.h"
 #include "core/hle/kernel/server_session.h"
 #include "core/hle/kernel/session.h"
@@ -39,10 +40,25 @@ ServerSession::~ServerSession() {
     if (parent->port)
         parent->port->ConnectionClosed();
 
-    // TODO(Subv): Wake up all the ClientSession's waiting threads and set
-    // the SendSyncRequest result to 0xC920181A.
+    AbortAllRequests();
 
     parent->server = nullptr;
+}
+
+void ServerSession::AbortAllRequests() {
+    const auto abort = [](const std::shared_ptr<Thread>& thread) {
+        if (thread && thread->status == ThreadStatus::WaitIPC) {
+            thread->SetWaitSynchronizationResult(ResultSessionClosed);
+            thread->ResumeFromWait();
+        }
+    };
+    for (const auto& thread : pending_requesting_threads) {
+        abort(thread);
+    }
+    abort(currently_handling);
+
+    pending_requesting_threads.clear();
+    currently_handling = nullptr;
 }
 
 ResultVal<std::shared_ptr<ServerSession>> ServerSession::Create(KernelSystem& kernel,
@@ -71,10 +87,10 @@ void ServerSession::Acquire(Thread* thread) {
     if (parent->client == nullptr)
         return;
 
-    // We are now handling a request, pop it from the stack.
+    // We are now handling the oldest request.
     ASSERT(!pending_requesting_threads.empty());
-    currently_handling = pending_requesting_threads.back();
-    pending_requesting_threads.pop_back();
+    currently_handling = std::move(pending_requesting_threads.front());
+    pending_requesting_threads.erase(pending_requesting_threads.begin());
 }
 
 Result ServerSession::HandleSyncRequest(std::shared_ptr<Thread> thread) {
