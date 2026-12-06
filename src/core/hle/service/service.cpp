@@ -1,8 +1,9 @@
 // Copyright 2014-2026 Citra Emulator Project / Azahar Emulator Project
-// Licensed under GPLv2 or any later version
-// Refer to the misc/licenses/gplv2.txt file included.
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
 
 #include <algorithm>
+#include <array>
 #include <fmt/format.h>
 #include "common/assert.h"
 #include "common/hacks/hack_manager.h"
@@ -185,7 +186,30 @@ void ServiceFrameworkBase::HandleSyncRequest(Kernel::HLERequestContext& context)
 
     LOG_TRACE(Service, "{}",
               MakeFunctionString(info->name, GetServiceName(), context.CommandBuffer()));
-    handler_invoker(this, info->handler_callback, context);
+
+    // Handlers overwrite the request with the reply, so keep it for the log.
+    const IPC::Header header = context.CommandHeader();
+    std::array<u32, IPC::COMMAND_BUFFER_LENGTH> request;
+    std::copy_n(context.CommandBuffer(),
+                1 + header.normal_params_size + header.translate_params_size, request.begin());
+
+    std::string error;
+    if (context.GetTranslationError().empty()) {
+        try {
+            handler_invoker(this, info->handler_callback, context);
+            return;
+        } catch (const Kernel::MalformedRequest& e) {
+            error = e.what();
+        }
+    } else {
+        error = context.GetTranslationError();
+    }
+
+    LOG_CRITICAL(Service, "Malformed request or wrong HLE handler, {} in {}", error,
+                 MakeFunctionString(info->name, GetServiceName(), request.data()));
+    context.ReportMalformed();
+    IPC::RequestBuilder rb(context, static_cast<u16>(header.command_id), 1, 0);
+    rb.Push(IPC::ResultInvalidBufferDescriptor);
 }
 
 std::string ServiceFrameworkBase::GetFunctionName(IPC::Header header) const {

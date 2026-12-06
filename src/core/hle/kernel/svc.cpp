@@ -1010,6 +1010,7 @@ Result SVC::ReplyAndReceive(s32* index, VAddr handles_address, s32 handle_count,
         // Error out if there's no request thread or the session was closed.
         // TODO(Subv): Is the same error code (ClosedByRemote) returned for both of these cases?
         if (request_thread == nullptr || session->parent->client == nullptr) {
+            UnmapReplyBuffers(memory, *thread, session->mapped_buffer_context);
             *index = -1;
             return ResultSessionClosed;
         }
