@@ -67,6 +67,7 @@ private:
     QVector<UISettings::GameDir>& game_dirs;
     const CompatibilityList& compatibility_list;
     const PlayTime::PlayTimeManager& play_time_manager;
+    GameListDir::Icons icons;
 
     QStringList watch_list;
     std::atomic_bool stop_processing;
