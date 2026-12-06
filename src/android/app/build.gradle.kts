@@ -218,6 +218,9 @@ dependencies {
     implementation("io.coil-kt:coil:2.7.0")
     implementation("org.ini4j:ini4j:0.5.4")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.2")
+    implementation("androidx.xr.runtime:runtime:1.0.0")
+    implementation("androidx.xr.scenecore:scenecore:1.0.0")
+    compileOnly("com.android.extensions.xr:extensions-xr:1.5.0")
 }
 
 // Download Vulkan Validation Layers from the KhronosGroup GitHub.

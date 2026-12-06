@@ -369,10 +369,13 @@ object NativeLibrary {
 
     @Keep
     @JvmStatic
-    fun isPortraitMode(): Boolean = (
-        CitraApplication.appContext.resources.configuration.orientation ==
+    fun isPortraitMode(): Boolean {
+        if (EmulationActivity.isXrSpatialModeActive()) {
+            return false
+        }
+        return CitraApplication.appContext.resources.configuration.orientation ==
             Configuration.ORIENTATION_PORTRAIT
-        )
+    }
 
     @Keep
     @JvmStatic

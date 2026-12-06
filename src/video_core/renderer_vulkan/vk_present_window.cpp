@@ -371,32 +371,71 @@ void PresentWindow::NotifySurfaceChanged() {
 }
 
 void PresentWindow::CopyToSwapchain(Frame* frame) {
-    const auto recreate_swapchain = [&] {
+    const auto recreate_swapchain = [&](bool wait_for_new_surface) {
 #ifdef ANDROID
-        {
+        if (wait_for_new_surface) {
             std::unique_lock lock{recreate_surface_mutex};
             recreate_surface_cv.wait(lock, [this]() { return surface != next_surface; });
             surface = next_surface;
+        } else {
+            std::scoped_lock lock{recreate_surface_mutex};
+            if (next_surface && surface != next_surface) {
+                surface = next_surface;
+            }
         }
+#else
+        (void)wait_for_new_surface;
 #endif
         std::scoped_lock submit_lock{scheduler.submit_mutex};
         graphics_queue.waitIdle();
         swapchain.Create(frame->width, frame->height, surface, low_refresh_rate);
     };
 
-#ifndef ANDROID
+#ifdef ANDROID
+    bool surface_pending = false;
+    {
+        std::scoped_lock lock{recreate_surface_mutex};
+        surface_pending = (next_surface && surface != next_surface);
+    }
+    const bool size_changed =
+        swapchain.GetWidth() != frame->width || swapchain.GetHeight() != frame->height;
+    if (surface_pending || size_changed) [[unlikely]] {
+        recreate_swapchain(false);
+    }
+#else
     const bool use_vsync = Settings::values.use_vsync.GetValue();
     const bool size_changed =
         swapchain.GetWidth() != frame->width || swapchain.GetHeight() != frame->height;
     const bool vsync_changed = vsync_enabled != use_vsync;
     if (vsync_changed || size_changed) [[unlikely]] {
         vsync_enabled = use_vsync;
-        recreate_swapchain();
+        recreate_swapchain(false);
     }
 #endif
 
+    bool tried_same_surface = false;
     while (!swapchain.AcquireNextImage()) {
-        recreate_swapchain();
+#ifdef ANDROID
+        // On Android (and Android XR SurfaceEntity/PanelEntity), eSuboptimalKHR or
+        // eErrorOutOfDateKHR can happen on the same valid surface (e.g., resize or
+        // compositor reconfiguration). Only recreate on the current surface when a
+        // replacement surface is already pending or the window still has a live surface;
+        // if the surface was destroyed (render_surface == nullptr), wait for a new one.
+        bool can_reuse_surface = false;
+        {
+            std::scoped_lock lock{recreate_surface_mutex};
+            can_reuse_surface = !tried_same_surface && surface &&
+                                ((next_surface && surface != next_surface) ||
+                                 emu_window.GetWindowInfo().render_surface != nullptr);
+        }
+        if (can_reuse_surface) {
+            tried_same_surface = true;
+            recreate_swapchain(false);
+            continue;
+        }
+#endif
+        recreate_swapchain(true);
+        tried_same_surface = false;
     }
 
     const vk::Image swapchain_image = swapchain.Image();

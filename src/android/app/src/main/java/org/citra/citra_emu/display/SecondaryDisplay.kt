@@ -70,6 +70,7 @@ class SecondaryDisplay(val context: Context) : DisplayManager.DisplayListener {
     val availableDisplays get() = getSecondaryDisplays()
     var preferredDisplayId = -1
     var currentDisplayId = -1
+    var xrManagedSecondarySurface = false
     internal val vd = getOrCreateVirtualDisplay(displayManager)
 
     private val rejectedDisplays = mutableSetOf<Int>()
@@ -78,6 +79,7 @@ class SecondaryDisplay(val context: Context) : DisplayManager.DisplayListener {
         displayManager.registerDisplayListener(this, handler)
     }
     fun updateSurface() {
+        if (xrManagedSecondarySurface) return
         val surface = pres?.getSurfaceHolder()?.surface
         if (surface != null && surface.isValid) {
             NativeLibrary.secondarySurfaceChanged(surface)
@@ -87,6 +89,7 @@ class SecondaryDisplay(val context: Context) : DisplayManager.DisplayListener {
     }
 
     fun destroySurface() {
+        if (xrManagedSecondarySurface) return
         NativeLibrary.secondarySurfaceDestroyed()
     }
 
@@ -122,6 +125,10 @@ class SecondaryDisplay(val context: Context) : DisplayManager.DisplayListener {
         handler.postDelayed(pendingUpdateRunnable, 200L)
     }
     fun performUpdateDisplay() {
+        if (xrManagedSecondarySurface) {
+            releasePresentation()
+            return
+        }
         // return early if the parent context is dead or dying
         if (context is android.app.Activity && (context.isFinishing || context.isDestroyed)) {
             return

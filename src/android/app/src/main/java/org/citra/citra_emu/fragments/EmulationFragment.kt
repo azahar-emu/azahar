@@ -112,6 +112,9 @@ class EmulationFragment :
     // Only used if a game is passed through intent on google play variant
     private var gameFd: Int? = null
 
+    // When Android XR Spatial Mode is active, rendering targets the XR SurfaceEntity instead of surfaceEmulation
+    private var xrPrimarySurface: Surface? = null
+
     override fun onAttach(context: Context) {
         super.onAttach(context)
         if (context is EmulationActivity) {
@@ -182,6 +185,7 @@ class EmulationFragment :
         _binding = FragmentEmulationBinding.inflate(inflater)
         binding.inGameMenu.menu.findItem(R.id.menu_secondary_screen_layout).isVisible =
             emulationActivity.secondaryDisplayManager.availableDisplays.isNotEmpty()
+        updateXrMenuItem(emulationActivity.isXrSpatialActive())
         binding.inGameMenu.menu.findItem(R.id.menu_landscape_screen_layout).isVisible =
             CitraApplication.appContext.resources.configuration.orientation !=
             Configuration.ORIENTATION_PORTRAIT
@@ -202,6 +206,12 @@ class EmulationFragment :
         binding.doneControlConfig.setOnClickListener {
             binding.doneControlConfig.visibility = View.GONE
             binding.surfaceInputOverlay.setIsInEditMode(false)
+        }
+        binding.xr2dEnterSpatialBtn.setOnClickListener {
+            emulationActivity.toggleXrSpatialMode()
+        }
+        binding.xr2dMenuBtn.setOnClickListener {
+            binding.drawerLayout.openDrawer(Gravity.START)
         }
 
         // Show/hide the "Stats" overlay
@@ -230,6 +240,7 @@ class EmulationFragment :
                 binding.surfaceInputOverlay.isClickable = false
                 binding.surfaceInputOverlay.isFocusable = false
                 binding.surfaceInputOverlay.isFocusableInTouchMode = false
+                emulationActivity.xrSpatialManager?.onMenuVisibilityChanged(true)
             }
 
             override fun onDrawerClosed(drawerView: View) {
@@ -241,7 +252,9 @@ class EmulationFragment :
                 if (drawerView == binding.inGameMenu) {
                     binding.inGameMenu.menu.findItem(R.id.menu_secondary_screen_layout).isVisible =
                         emulationActivity.secondaryDisplayManager.availableDisplays.isNotEmpty()
+                    updateXrMenuItem(emulationActivity.isXrSpatialActive())
                 }
+                emulationActivity.xrSpatialManager?.onMenuVisibilityChanged(false)
             }
 
             override fun onDrawerStateChanged(newState: Int) {
@@ -329,6 +342,12 @@ class EmulationFragment :
 
                 R.id.menu_secondary_screen_layout -> {
                     showSecondaryScreenLayoutMenu()
+                    true
+                }
+
+                R.id.menu_xr_spatial_mode -> {
+                    binding.drawerLayout.closeDrawers()
+                    emulationActivity.toggleXrSpatialMode()
                     true
                 }
 
@@ -509,9 +528,63 @@ class EmulationFragment :
         }
 
         setInsets()
+
+        // If Android XR Spatial Mode is already active, adopt its stereo SurfaceEntity immediately.
+        updateXrMenuItem(emulationActivity.isXrSpatialActive())
+        emulationActivity.xrSpatialManager?.getPrimarySurface()?.let { xrSurface ->
+            setXrPrimarySurface(xrSurface)
+        }
     }
 
-    fun isDrawerOpen(): Boolean = binding.drawerLayout.isOpen
+    fun isDrawerOpen(): Boolean = _binding?.drawerLayout?.isOpen == true
+
+    fun openInGameDrawer() {
+        _binding?.drawerLayout?.openDrawer(Gravity.START)
+    }
+
+    fun closeInGameDrawer() {
+        _binding?.drawerLayout?.closeDrawers()
+    }
+
+    fun updateXrMenuItem(active: Boolean) {
+        val available = emulationActivity.isXrSpatialAvailable()
+        val menuItem = _binding?.inGameMenu?.menu?.findItem(R.id.menu_xr_spatial_mode)
+        menuItem?.isVisible = available
+        menuItem?.title = getString(
+            if (active) R.string.xr_exit_spatial_mode else R.string.xr_enter_spatial_mode
+        )
+        _binding?.xr2dControls?.visibility = if (available && !active) View.VISIBLE else View.GONE
+    }
+
+    fun setXrPrimarySurface(surface: Surface) {
+        xrPrimarySurface = surface
+        if (::emulationState.isInitialized && surface.isValid) {
+            emulationState.newSurface(surface)
+        }
+    }
+
+    fun clearXrPrimarySurface() {
+        xrPrimarySurface = null
+        if (!::emulationState.isInitialized) return
+        val fallbackSurface = _binding?.surfaceEmulation?.holder?.surface
+        if (fallbackSurface != null && fallbackSurface.isValid) {
+            emulationState.newSurface(fallbackSurface)
+        } else {
+            emulationState.clearSurface()
+        }
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        val b = _binding ?: return
+        val isPortrait = newConfig.orientation == Configuration.ORIENTATION_PORTRAIT
+        b.inGameMenu.menu.findItem(R.id.menu_landscape_screen_layout)?.isVisible = !isPortrait
+        b.inGameMenu.menu.findItem(R.id.menu_portrait_screen_layout)?.isVisible = isPortrait
+        b.surfaceInputOverlay.refreshControls()
+        if (NativeLibrary.isRunning()) {
+            NativeLibrary.updateFramebuffer(NativeLibrary.isPortraitMode())
+        }
+    }
 
     private fun togglePause() {
         if (emulationState.isPaused) {
@@ -1635,11 +1708,15 @@ class EmulationFragment :
 
     override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
         Log.debug("[EmulationFragment] Surface changed. Resolution: " + width + "x" + height)
-        emulationState.newSurface(holder.surface)
+        if (xrPrimarySurface == null) {
+            emulationState.newSurface(holder.surface)
+        }
     }
 
     override fun surfaceDestroyed(holder: SurfaceHolder) {
-        emulationState.clearSurface()
+        if (xrPrimarySurface == null) {
+            emulationState.clearSurface()
+        }
     }
 
     private val applyCutoutInsets: (View, WindowInsetsCompat) -> WindowInsetsCompat = {

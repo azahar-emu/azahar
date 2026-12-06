@@ -38,6 +38,12 @@
         android:title="@string/emulation_secondary_display_management" />
 
     <item
+        android:id="@+id/menu_xr_spatial_mode"
+        android:icon="@drawable/ic_splitscreen"
+        android:title="@string/xr_enter_spatial_mode"
+        android:visible="false" />
+
+    <item
         android:id="@+id/menu_swap_screens"
         android:icon="@drawable/ic_splitscreen"
         android:title="@string/emulation_swap_screens" />

@@ -87,6 +87,14 @@ void Swapchain::Create(u32 width_, u32 height_, vk::SurfaceKHR surface_, bool lo
         LOG_ERROR(Render_Vulkan, "Surface lost during swapchain creation");
         needs_recreation = true;
         return;
+    } catch (vk::OutOfDateKHRError&) {
+        LOG_WARNING(Render_Vulkan, "Swapchain out of date during creation");
+        needs_recreation = true;
+        return;
+    } catch (vk::NativeWindowInUseKHRError&) {
+        LOG_WARNING(Render_Vulkan, "Native window in use during swapchain creation");
+        needs_recreation = true;
+        return;
     } catch (vk::SystemError& err) {
         LOG_CRITICAL(Render_Vulkan, "{}", err.what());
         throw;

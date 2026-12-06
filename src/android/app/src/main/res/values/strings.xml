@@ -1148,4 +1148,16 @@
     <string name="update_check_channel_stable">Stable</string>
     <string name="update_check_channel_prerelease">Prerelease</string>
 
+    <!-- Android XR -->
+    <string name="xr_enter_spatial_mode">Enter XR 3D Spatial Mode</string>
+    <string name="xr_exit_spatial_mode">Exit XR 3D Spatial Mode</string>
+    <string name="xr_menu">Menu</string>
+    <string name="xr_stereo_on">3D: ON</string>
+    <string name="xr_stereo_off">3D: OFF</string>
+    <string name="xr_depth_format">Depth %1$d%%</string>
+    <string name="xr_recenter">Recenter</string>
+    <string name="xr_2d_panel">2D Panel</string>
+    <string name="xr_3d_spatial">3D Spatial</string>
+    <string name="xr_res_format">%1$dx</string>
+
 </resources>

@@ -8,6 +8,7 @@ import androidx.drawerlayout.widget.DrawerLayout
 import androidx.preference.PreferenceManager
 import org.citra.citra_emu.CitraApplication
 import org.citra.citra_emu.overlay.ButtonSlidingMode
+import org.citra.citra_emu.xr.XrDeviceUtil
 
 object EmulationMenuSettings {
     private val preferences =
@@ -53,10 +54,79 @@ object EmulationMenuSettings {
                 .apply()
         }
     var showOverlay: Boolean
-        get() = preferences.getBoolean("EmulationMenuSettings_ShowOverlay", true)
+        get() = preferences.getBoolean(
+            "EmulationMenuSettings_ShowOverlay",
+            !XrDeviceUtil.isAndroidXr(CitraApplication.appContext)
+        )
         set(value) {
             preferences.edit()
                 .putBoolean("EmulationMenuSettings_ShowOverlay", value)
+                .apply()
+        }
+    var xrSpatialMode: Boolean
+        get() = preferences.getBoolean(
+            "EmulationMenuSettings_XrSpatialMode",
+            XrDeviceUtil.hasSpatialApi(CitraApplication.appContext)
+        )
+        set(value) {
+            preferences.edit()
+                .putBoolean("EmulationMenuSettings_XrSpatialMode", value)
+                .apply()
+        }
+    var xrStereoEnabled: Boolean
+        get() = preferences.getBoolean("EmulationMenuSettings_XrStereoEnabled", true)
+        set(value) {
+            preferences.edit()
+                .putBoolean("EmulationMenuSettings_XrStereoEnabled", value)
+                .apply()
+        }
+    var xrQualityDefaultsApplied: Boolean
+        get() = preferences.getBoolean("EmulationMenuSettings_XrQualityDefaultsApplied", false)
+        set(value) {
+            preferences.edit()
+                .putBoolean("EmulationMenuSettings_XrQualityDefaultsApplied", value)
+                .apply()
+        }
+    var xrHasSavedDisplaySettings: Boolean
+        get() = preferences.getBoolean("EmulationMenuSettings_XrHasSavedDisplaySettings", false)
+        set(value) {
+            preferences.edit()
+                .putBoolean("EmulationMenuSettings_XrHasSavedDisplaySettings", value)
+                .apply()
+        }
+    var xrSavedScreenLayout: Int
+        get() = preferences.getInt("EmulationMenuSettings_XrSavedScreenLayout", 0)
+        set(value) {
+            preferences.edit()
+                .putInt("EmulationMenuSettings_XrSavedScreenLayout", value)
+                .apply()
+        }
+    var xrSavedEnableSecondaryDisplay: Boolean
+        get() = preferences.getBoolean("EmulationMenuSettings_XrSavedEnableSecondaryDisplay", false)
+        set(value) {
+            preferences.edit()
+                .putBoolean("EmulationMenuSettings_XrSavedEnableSecondaryDisplay", value)
+                .apply()
+        }
+    var xrSavedSecondaryDisplayLayout: Int
+        get() = preferences.getInt("EmulationMenuSettings_XrSavedSecondaryDisplayLayout", 2)
+        set(value) {
+            preferences.edit()
+                .putInt("EmulationMenuSettings_XrSavedSecondaryDisplayLayout", value)
+                .apply()
+        }
+    var xrSavedStereoMode: Int
+        get() = preferences.getInt("EmulationMenuSettings_XrSavedStereoMode", 0)
+        set(value) {
+            preferences.edit()
+                .putInt("EmulationMenuSettings_XrSavedStereoMode", value)
+                .apply()
+        }
+    var xrSavedRender3dWhichDisplay: Int
+        get() = preferences.getInt("EmulationMenuSettings_XrSavedRender3dWhichDisplay", 0)
+        set(value) {
+            preferences.edit()
+                .putInt("EmulationMenuSettings_XrSavedRender3dWhichDisplay", value)
                 .apply()
         }
     var drawerLockMode: Int

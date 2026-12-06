@@ -15,6 +15,7 @@ import android.os.Bundle
 import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
+import android.view.Surface
 import android.view.Window
 import android.view.WindowManager
 import android.widget.Toast
@@ -58,6 +59,8 @@ import org.citra.citra_emu.utils.PermissionsHandler
 import org.citra.citra_emu.utils.RefreshRateUtil
 import org.citra.citra_emu.utils.ThemeUtil
 import org.citra.citra_emu.viewmodel.EmulationViewModel
+import org.citra.citra_emu.xr.XrDeviceUtil
+import org.citra.citra_emu.xr.XrSpatialEmulationManager
 
 class EmulationActivity : AppCompatActivity() {
     var isActivityRecreated = false
@@ -66,6 +69,8 @@ class EmulationActivity : AppCompatActivity() {
     private lateinit var screenAdjustmentUtil: ScreenAdjustmentUtil
     private lateinit var gamepadEventHandler: GamepadEventHandler
     lateinit var secondaryDisplayManager: SecondaryDisplay
+    var xrSpatialManager: XrSpatialEmulationManager? = null
+        private set
 
     private val onShutdown = Runnable {
         if (intent.getBooleanExtra("launchedFromShortcut", false)) {
@@ -81,6 +86,13 @@ class EmulationActivity : AppCompatActivity() {
                 supportFragmentManager.findFragmentById(R.id.fragment_container) as NavHostFragment
             return navHostFragment.getChildFragmentManager().fragments.last() as EmulationFragment
         }
+
+    private fun emulationFragmentOrNull(): EmulationFragment? {
+        val navHostFragment =
+            supportFragmentManager.findFragmentById(R.id.fragment_container) as? NavHostFragment
+                ?: return null
+        return navHostFragment.childFragmentManager.fragments.lastOrNull() as? EmulationFragment
+    }
 
     private var isRotationBlocked: Boolean = true
     private var isEmulationRunning: Boolean = false
@@ -118,8 +130,13 @@ class EmulationActivity : AppCompatActivity() {
 
         // Block orientation until emulation is ready to prevent unneccesary
         // surface recreation until the renderer is ready.
-        isRotationBlocked = true
-        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LOCKED
+        // Skip orientation locking on Android XR so spatial panels remain freely resizable.
+        if (!XrDeviceUtil.isAndroidXr(this)) {
+            isRotationBlocked = true
+            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LOCKED
+        } else {
+            isRotationBlocked = false
+        }
 
         super.onCreate(savedInstanceState)
 
@@ -167,6 +184,10 @@ class EmulationActivity : AppCompatActivity() {
 
         applyOrientationSettings() // Check for orientation settings at startup
 
+        if (XrDeviceUtil.hasSpatialApi(this)) {
+            xrSpatialManager = XrSpatialEmulationManager(this).also { it.initialize() }
+        }
+
         // TODO: all 3dsx homebrew will have titleId = 0, so make this use something different
         if (game != null && game.titleId != 0L) NativeLibrary.playTimeManagerStart(game.titleId)
     }
@@ -186,8 +207,12 @@ class EmulationActivity : AppCompatActivity() {
         NativeLibrary.playTimeManagerStop()
 
         isEmulationReady = false
-        isRotationBlocked = true
-        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LOCKED
+        if (!XrDeviceUtil.isAndroidXr(this)) {
+            isRotationBlocked = true
+            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LOCKED
+        } else {
+            isRotationBlocked = false
+        }
         emulationViewModel.setEmulationStarted(false)
 
         processGame = GameHelper.getGameFromIntent(this, intent)
@@ -253,6 +278,7 @@ class EmulationActivity : AppCompatActivity() {
             isRotationBlocked = false
             applyOrientationSettings()
             emulationViewModel.setEmulationStarted(true)
+            xrSpatialManager?.onEmulationStarted()
         } else {
             if (!isRotationBlocked) {
                 applyOrientationSettings()
@@ -300,6 +326,8 @@ class EmulationActivity : AppCompatActivity() {
         EmulationLifecycleUtil.removeHook(onShutdown)
         NativeLibrary.playTimeManagerStop()
         isEmulationRunning = false
+        xrSpatialManager?.onDestroy()
+        xrSpatialManager = null
         instance = null
         secondaryDisplayManager.releasePresentation()
         secondaryDisplayManager.releaseVD()
@@ -358,6 +386,7 @@ class EmulationActivity : AppCompatActivity() {
             isRotationBlocked = false
             applyOrientationSettings()
         }
+        xrSpatialManager?.onEmulationStarted()
         Toast.makeText(
             applicationContext,
             getString(R.string.emulation_menu_help),
@@ -396,7 +425,38 @@ class EmulationActivity : AppCompatActivity() {
     }
 
     fun applyOrientationSettings() {
+        if (XrDeviceUtil.isAndroidXr(this)) {
+            return
+        }
         requestedOrientation = CitraSettings.activeSettings.get(IntSetting.ORIENTATION_OPTION)
+    }
+
+    fun isXrSpatialAvailable(): Boolean = xrSpatialManager?.isAvailable() == true
+
+    fun isXrSpatialActive(): Boolean = xrSpatialManager?.isSpatialModeActive == true
+
+    fun toggleXrSpatialMode() {
+        xrSpatialManager?.toggleSpatialMode()
+    }
+
+    fun onXrPrimarySurfaceChanged(surface: Surface) {
+        emulationFragmentOrNull()?.setXrPrimarySurface(surface)
+    }
+
+    fun onXrPrimarySurfaceCleared() {
+        emulationFragmentOrNull()?.clearXrPrimarySurface()
+    }
+
+    fun onXrSpatialStateChanged(active: Boolean) {
+        emulationFragmentOrNull()?.updateXrMenuItem(active)
+    }
+
+    fun openInGameDrawer() {
+        emulationFragmentOrNull()?.openInGameDrawer()
+    }
+
+    fun closeInGameDrawer() {
+        emulationFragmentOrNull()?.closeInGameDrawer()
     }
 
     // Gets button presses
@@ -491,5 +551,6 @@ class EmulationActivity : AppCompatActivity() {
         private var instance: EmulationActivity? = null
         var processGame: Game? = null
         fun isRunning(): Boolean = instance?.isEmulationRunning ?: false
+        fun isXrSpatialModeActive(): Boolean = instance?.isXrSpatialActive() == true
     }
 }
