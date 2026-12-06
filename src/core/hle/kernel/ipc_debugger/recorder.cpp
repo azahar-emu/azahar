@@ -1,6 +1,6 @@
-// Copyright 2019 Citra Emulator Project
-// Licensed under GPLv2 or any later version
-// Refer to the misc/licenses/gplv2.txt file included.
+// Copyright 2019-2026 Citra Emulator Project / Azahar Emulator Project
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
 
 #include "common/assert.h"
 #include "common/logging/log.h"
@@ -118,7 +118,8 @@ void Recorder::SetReplyInfo(const std::shared_ptr<Kernel::Thread>& client_thread
     }
 
     auto& record = *record_map[thread_id];
-    if (record.status != RequestStatus::HLEUnimplemented) {
+    if (record.status != RequestStatus::HLEUnimplemented &&
+        record.status != RequestStatus::HLEMalformed) {
         record.status = RequestStatus::Handled;
     }
 
@@ -139,6 +140,17 @@ void Recorder::SetHLEUnimplemented(const std::shared_ptr<Kernel::Thread>& client
 
     auto& record = *record_map[thread_id];
     record.status = RequestStatus::HLEUnimplemented;
+}
+
+void Recorder::SetHLEMalformed(const std::shared_ptr<Kernel::Thread>& client_thread) {
+    const u32 thread_id = client_thread->GetThreadId();
+    if (!record_map.count(thread_id)) {
+        // This is possible when the recorder is enabled after application started
+        LOG_ERROR(Kernel, "No request is associated with the thread");
+        return;
+    }
+
+    record_map[thread_id]->status = RequestStatus::HLEMalformed;
 }
 
 CallbackHandle Recorder::BindCallback(CallbackType callback) {
