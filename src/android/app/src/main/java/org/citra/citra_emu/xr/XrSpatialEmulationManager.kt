@@ -7,7 +7,10 @@ package org.citra.citra_emu.xr
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Color
+import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.os.Handler
+import android.os.Looper
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -77,6 +80,9 @@ class XrSpatialEmulationManager(private val activity: EmulationActivity) {
     private var stereoToggleButton: Button? = null
     private var resolutionButton: Button? = null
     private var depthLabel: TextView? = null
+    private var fpsLabel: TextView? = null
+    private val fpsHandler = Handler(Looper.getMainLooper())
+    private var fpsUpdater: Runnable? = null
     private var currentTopWidthM: Float = TOP_DEFAULT_SIZE_M.width
 
     private enum class SpaceTarget {
@@ -400,6 +406,7 @@ class XrSpatialEmulationManager(private val activity: EmulationActivity) {
 
         // 6. Position/hide the MainPanelEntity (re-shown on demand for the in-game menu).
         updateMainPanelVisibility()
+        startFpsMonitor()
         activity.onXrSpatialStateChanged(true)
     }
 
@@ -409,6 +416,7 @@ class XrSpatialEmulationManager(private val activity: EmulationActivity) {
         }
         Log.info("[XrSpatial] Deactivating XR spatial entities")
         isSpatialModeActive = false
+        stopFpsMonitor()
 
         val oldBottomEntity = bottomPanelEntity
         val oldTopEntity = topSurfaceEntity
@@ -420,6 +428,7 @@ class XrSpatialEmulationManager(private val activity: EmulationActivity) {
         stereoToggleButton = null
         resolutionButton = null
         depthLabel = null
+        fpsLabel = null
 
         // 1. Restore MainPanelEntity visibility and settings first so 2D Home Space is ready.
         try {
@@ -689,6 +698,27 @@ class XrSpatialEmulationManager(private val activity: EmulationActivity) {
             activity.window?.decorView?.post { exitSpatialMode() }
         }
 
+        val fpsText = TextView(context).apply {
+            text = context.getString(R.string.xr_fps_idle)
+            setTextColor(Color.parseColor("#FFB0BAC9"))
+            textSize = 12f
+            typeface = Typeface.MONOSPACE
+            isSingleLine = true
+            gravity = Gravity.CENTER
+            setPadding(12, 8, 12, 8)
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#FF10131C"))
+                cornerRadius = 20f
+            }
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                setMargins(6, 0, 6, 0)
+            }
+        }
+        fpsLabel = fpsText
+
         controlBar.addView(menuBtn)
         controlBar.addView(stereoBtn)
         controlBar.addView(resBtn)
@@ -697,6 +727,7 @@ class XrSpatialEmulationManager(private val activity: EmulationActivity) {
         controlBar.addView(depthPlusBtn)
         controlBar.addView(recenterBtn)
         controlBar.addView(exitBtn)
+        controlBar.addView(fpsText)
 
         container.addView(surfaceView)
         container.addView(controlBar)
@@ -710,13 +741,14 @@ class XrSpatialEmulationManager(private val activity: EmulationActivity) {
     ): Button = Button(context).apply {
         text = label
         isAllCaps = false
+        isSingleLine = true
         setTextColor(Color.WHITE)
-        textSize = 13f
+        textSize = 12.5f
         minimumWidth = 0
         minWidth = 0
         minimumHeight = 0
         minHeight = 0
-        setPadding(22, 12, 22, 12)
+        setPadding(16, 10, 16, 10)
         background = GradientDrawable().apply {
             setColor(Color.parseColor("#FF2A3142"))
             cornerRadius = 24f
@@ -725,9 +757,46 @@ class XrSpatialEmulationManager(private val activity: EmulationActivity) {
             LinearLayout.LayoutParams.WRAP_CONTENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
         ).apply {
-            setMargins(8, 0, 8, 0)
+            setMargins(5, 0, 5, 0)
         }
         setOnClickListener { onClick() }
+    }
+
+    private fun startFpsMonitor() {
+        stopFpsMonitor()
+        val runnable = object : Runnable {
+            override fun run() {
+                if (!isSpatialModeActive || activity.isFinishing || activity.isDestroyed) {
+                    return
+                }
+                val label = fpsLabel
+                if (label != null && NativeLibrary.isRunning()) {
+                    val stats = NativeLibrary.getPerfStats()
+                    val fps = if (stats.size > 1) (stats[1] + 0.5).toInt() else 0
+                    val speed = if (stats.size > 2) (stats[2] * 100.0 + 0.5).toInt() else 0
+                    if (fps > 0) {
+                        label.text = activity.getString(R.string.xr_fps_format, fps, speed)
+                        val color = when {
+                            speed >= 95 -> "#FF8BE9A0"
+                            speed >= 75 -> "#FFFFD166"
+                            else -> "#FFFF7B7B"
+                        }
+                        label.setTextColor(Color.parseColor(color))
+                    } else {
+                        label.text = activity.getString(R.string.xr_fps_idle)
+                        label.setTextColor(Color.parseColor("#FFB0BAC9"))
+                    }
+                }
+                fpsHandler.postDelayed(this, FPS_UPDATE_INTERVAL_MS)
+            }
+        }
+        fpsUpdater = runnable
+        fpsHandler.post(runnable)
+    }
+
+    private fun stopFpsMonitor() {
+        fpsUpdater?.let { fpsHandler.removeCallbacks(it) }
+        fpsUpdater = null
     }
 
     private fun toggleInGameMenuPanel() {
@@ -1059,6 +1128,7 @@ class XrSpatialEmulationManager(private val activity: EmulationActivity) {
             BOTTOM_WIDTH_PX.toFloat() / BOTTOM_TOTAL_HEIGHT_PX.toFloat()
 
         private const val DEFAULT_XR_STEREO_DEPTH = 50
+        private const val FPS_UPDATE_INTERVAL_MS = 1000L
 
         // Sized to fit both 3DS screens + control bar comfortably inside XR glasses vertical FOV
         // (~35 deg at ~1.6m = ~1.0m vertical span) while remaining freely resizable up to 2.4m.

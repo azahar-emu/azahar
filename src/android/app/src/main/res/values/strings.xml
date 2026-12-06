@@ -1159,5 +1159,7 @@
     <string name="xr_2d_panel">2D Panel</string>
     <string name="xr_3d_spatial">3D Spatial</string>
     <string name="xr_res_format">%1$dx</string>
+    <string name="xr_fps_format">%1$d FPS (%2$d%%)</string>
+    <string name="xr_fps_idle">-- FPS</string>
 
 </resources>
