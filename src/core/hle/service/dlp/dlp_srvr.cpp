@@ -118,6 +118,11 @@ bool DLP_SRVR::CacheContentFileInMemory(u32 process_id) {
         romfs->Close();
     } else {
         // try to open the current loaded game's romfs as a fallback
+        // This is needed if someone launches a CCI game image without mounting it
+        // into the filesystem, HLE FS functions can't find the game data when looking
+        // for the TID
+        // This is a hack which attempts to load the current rom's DLP child if it can't
+        // find any mounted TID associated with the PID requesting this
         auto dlp_child_ncch = FileSys::NCCHContainer(FileUtil::GetCurrentRomPath(), *index);
         std::shared_ptr<FileSys::RomFSReader> romfs_reader;
         if (dlp_child_ncch.ReadRomFS(romfs_reader) != Loader::ResultStatus::Success) {
