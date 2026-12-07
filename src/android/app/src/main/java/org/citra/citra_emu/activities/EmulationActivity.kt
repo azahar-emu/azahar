@@ -124,6 +124,7 @@ class EmulationActivity : AppCompatActivity() {
         secondaryDisplayManager.updateDisplay()
 
         launchGame(intent)
+        if (isFinishing) return
 
         NativeLibrary.initMultiplayer()
 
@@ -179,6 +180,7 @@ class EmulationActivity : AppCompatActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        setIntent(intent)
         enableFullscreenImmersive()
         if (launchGame(intent)) {
             val navHostFragment =
@@ -210,7 +212,7 @@ class EmulationActivity : AppCompatActivity() {
         var launchPath = game.path
         if (launchPath.startsWith("fd://")) {
             val uri = GameHelper.getLaunchUri(intent)
-            val gameFd = uri?.let {
+            gameFd = uri?.let {
                 contentResolver.openFileDescriptor(it, "r")?.detachFd()
             }
             if (gameFd == null) {
