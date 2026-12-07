@@ -305,6 +305,11 @@ class EmulationActivity : AppCompatActivity() {
         NativeLibrary.reloadCameraDevices()
     }
 
+    override fun finish() {
+        EmulationState.stop()
+        super.finish()
+    }
+
     override fun onDestroy() {
         instance = null
         secondaryDisplayManager.releasePresentation()
@@ -395,7 +400,7 @@ class EmulationActivity : AppCompatActivity() {
     @SuppressLint("GestureBackNavigation")
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         // TODO: Move this check into native code - prevents crash if input pressed before starting emulation
-        if (!NativeLibrary.isRunning()) {
+        if (!EmulationState.isRunning) {
             return false
         }
 
@@ -442,7 +447,7 @@ class EmulationActivity : AppCompatActivity() {
 
     override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
         // TODO: Move this check into native code - prevents crash if input pressed before starting emulation
-        if (!NativeLibrary.isRunning() ||
+        if (!EmulationState.isRunning ||
             (event.source and InputDevice.SOURCE_CLASS_JOYSTICK == 0) ||
             emulationFragment.isDrawerOpen()
         ) {
