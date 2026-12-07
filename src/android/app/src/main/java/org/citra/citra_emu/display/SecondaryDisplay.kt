@@ -6,17 +6,25 @@ package org.citra.citra_emu.display
 
 import android.app.Presentation
 import android.content.Context
+import android.graphics.Color
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
 import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
+import android.view.ContextThemeWrapper
 import android.view.Display
+import android.view.Gravity
 import android.view.MotionEvent
 import android.view.SurfaceHolder
 import android.view.SurfaceView
+import android.view.View
 import android.view.WindowManager
+import android.widget.FrameLayout
+import androidx.core.view.isVisible
+import com.google.android.material.button.MaterialButton
 import org.citra.citra_emu.NativeLibrary
+import org.citra.citra_emu.R
 import org.citra.citra_emu.features.settings.model.BooleanSetting
 import org.citra.citra_emu.features.settings.model.CitraSettings
 import org.citra.citra_emu.features.settings.model.IntSetting
@@ -206,6 +214,10 @@ class SecondaryDisplay(val context: Context) : DisplayManager.DisplayListener {
         rejectedDisplays.remove(displayId)
         updateDisplay()
     }
+
+    fun setPaused(paused: Boolean) {
+        pres?.setPaused(paused)
+    }
 }
 class SecondaryDisplayPresentation(
     context: Context,
@@ -213,6 +225,9 @@ class SecondaryDisplayPresentation(
     val parent: SecondaryDisplay
 ) : Presentation(context, display) {
     private lateinit var surfaceView: SurfaceView
+    private lateinit var rootView: FrameLayout
+    private lateinit var dimView: View
+    private lateinit var resumeButton: MaterialButton
     private var touchscreenPointerId = -1
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -225,6 +240,7 @@ class SecondaryDisplayPresentation(
         }
         window?.setFlags(flags, flags)
 
+        rootView = FrameLayout(context)
         // Initialize SurfaceView
         surfaceView = SurfaceView(context)
         surfaceView.holder.addCallback(object : SurfaceHolder.Callback {
@@ -247,6 +263,45 @@ class SecondaryDisplayPresentation(
                 EmulationState.clearSecondarySurface(holder.surface)
             }
         })
+
+        rootView.addView(
+            surfaceView,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        )
+        dimView = View(context)
+        dimView.setBackgroundColor(Color.argb(192, 0, 0, 0))
+        dimView.isVisible = EmulationState.isUserPaused
+
+        rootView.addView(
+            dimView,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        )
+
+        resumeButton = MaterialButton(
+            ContextThemeWrapper(context, R.style.Theme_Citra_Main),
+            null,
+            com.google.android.material.R.attr.materialButtonStyle
+        ).apply {
+            setText(R.string.resume_emulation)
+            textSize = 24f
+            isVisible = EmulationState.isUserPaused
+            setOnClickListener { EmulationState.userResume() }
+        }
+
+        rootView.addView(
+            resumeButton,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER
+            )
+        )
 
         this.surfaceView.setOnTouchListener { view, event ->
             // Deliver the touch events as they arrive instead of batching them to the next
@@ -289,7 +344,12 @@ class SecondaryDisplayPresentation(
             true
         }
 
-        setContentView(surfaceView) // Set SurfaceView as content
+        setContentView(rootView) // Set SurfaceView as content
+    }
+
+    fun setPaused(paused: Boolean) {
+        dimView.isVisible = paused
+        resumeButton.isVisible = paused
     }
 
     // Publicly accessible method to get the SurfaceHolder

@@ -446,8 +446,9 @@ class EmulationFragment :
             launch {
                 repeatOnLifecycle(Lifecycle.State.STARTED) {
                     EmulationState.userPausedStateFlow.collect { paused ->
+                        emulationActivity.secondaryDisplayManager.setPaused(paused)
                         binding.resumeButton.isVisible = paused
-                        val alpha = if (paused) 128 else 0
+                        val alpha = if (paused) 192 else 0
                         binding.surfaceInputOverlay.setBackgroundColor(
                             Color.argb(alpha, 0, 0, 0)
                         )
