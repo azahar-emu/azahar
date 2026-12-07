@@ -465,9 +465,9 @@ bool Instance::CreateDevice() {
                       "it is broken on Qualcomm drivers");
     const bool has_portability_subset = add_extension(VK_KHR_PORTABILITY_SUBSET_EXTENSION_NAME);
     const bool has_extended_dynamic_state =
-        add_extension(VK_EXT_EXTENDED_DYNAMIC_STATE_EXTENSION_NAME);
+        add_extension(VK_EXT_EXTENDED_DYNAMIC_STATE_EXTENSION_NAME, is_qualcomm, "Broken on Qualcomm drivers");
     const bool has_extended_dynamic_state3 =
-        add_extension(VK_EXT_EXTENDED_DYNAMIC_STATE_3_EXTENSION_NAME);
+        add_extension(VK_EXT_EXTENDED_DYNAMIC_STATE_3_EXTENSION_NAME, is_qualcomm, "Broken on Qualcomm drivers");
     const u32 nvidia_version = (properties.driverVersion >> 22) << 16 |
                                ((properties.driverVersion >> 14) & 0xff) << 8 |
                                ((properties.driverVersion >> 6) & 0xff);
@@ -477,9 +477,8 @@ bool Instance::CreateDevice() {
         is_qualcomm && properties.driverVersion < VK_MAKE_VERSION(512, 746, 0);
     const bool has_vertex_input_dynamic_state = add_extension(
         VK_EXT_VERTEX_INPUT_DYNAMIC_STATE_EXTENSION_NAME,
-        is_intel_windows || is_nvidia_before_580_119_02 || is_qualcomm_before_512_746,
-        "it is broken on Intel Windows, Nvidia drivers older than 580.119.02 and Qualcomm "
-        "drivers older than 512.746");
+        is_intel_windows || is_nvidia_before_580_119_02 || is_qualcomm,
+        "it is broken on Intel Windows, Nvidia drivers older than 580.119.02 and Qualcomm drivers");
     const bool has_custom_border_color =
         add_extension(VK_EXT_CUSTOM_BORDER_COLOR_EXTENSION_NAME, is_qualcomm,
                       "it is broken on most Qualcomm driver versions");
