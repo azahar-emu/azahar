@@ -557,6 +557,10 @@ void Java_org_citra_citra_1emu_NativeLibrary_secondarySurfaceChanged(JNIEnv* env
 
     if (notify && system.IsPoweredOn()) {
         system.GPU().Renderer().NotifySurfaceChanged(true);
+        if (pause_emulation) {
+            paused_needs_redraw = true;
+            running_cv.notify_all();
+        }
     }
 
     LOG_INFO(Frontend, "Secondary Surface changed");
