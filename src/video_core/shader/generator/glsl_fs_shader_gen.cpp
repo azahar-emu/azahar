@@ -45,12 +45,10 @@ static std::string LutScale(u32 lut) {
 static constexpr char fragment_shader_precision_OES[] = R"(
 #if GL_ES
 #if defined(GL_FRAGMENT_PRECISION_HIGH) && !USE_FLOAT16
-precision highp int;
 precision highp float;
 precision highp samplerBuffer;
 precision highp uimage2D;
 #else
-precision mediump int;
 precision mediump float;
 precision mediump samplerBuffer;
 precision mediump uimage2D;
