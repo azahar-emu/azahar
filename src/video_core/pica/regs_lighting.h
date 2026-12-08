@@ -326,6 +326,7 @@ struct LightingRegs {
         // by Pica.  For N enabled lights (specified by register 0x1c2, or 'src_num' above), the
         // first N slots below will be set to integers within the range of 0-7, corresponding to the
         // actual light that is enabled for each slot.
+        u32 raw;
 
         BitField<0, 3, u32> slot_0;
         BitField<4, 3, u32> slot_1;
@@ -336,11 +337,10 @@ struct LightingRegs {
         BitField<24, 3, u32> slot_6;
         BitField<28, 3, u32> slot_7;
 
-        unsigned GetNum(unsigned index) const {
-            const unsigned enable_slots[] = {slot_0, slot_1, slot_2, slot_3,
-                                             slot_4, slot_5, slot_6, slot_7};
-            return enable_slots[index];
+        u8 GetNum(u32 index) const {
+            return (raw >> (index * 4)) & 0b111;
         }
+
     } light_enable;
 
     INSERT_PADDING_WORDS(0x26);
