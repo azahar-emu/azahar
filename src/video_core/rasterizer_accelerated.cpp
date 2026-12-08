@@ -233,11 +233,9 @@ void RasterizerAccelerated::SyncDrawUniforms() {
         fs_data_dirty = true;
     }
 
-    // Sync the attenuation enables
+    // Sync the spot attenuation enables
     if (dirty.CheckLightingConfig()) {
         for (u32 light_index = 0; light_index < 8; light_index++) {
-            fs_data.light_src[light_index].dist_atten_enable =
-                !regs.lighting.IsDistAttenDisabled(light_index);
             fs_data.light_src[light_index].spot_atten_enable =
                 !regs.lighting.IsSpotAttenDisabled(light_index);
         }

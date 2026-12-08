@@ -23,7 +23,6 @@ struct LightSrc {
     alignas(16) Common::Vec3f spot_direction; // negated
     f32 dist_atten_bias;
     f32 dist_atten_scale;
-    s32 dist_atten_enable;
     s32 spot_atten_enable;
 };
 

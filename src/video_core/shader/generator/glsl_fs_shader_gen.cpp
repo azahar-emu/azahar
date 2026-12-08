@@ -71,7 +71,6 @@ struct LightSrc {
     vec3 spot_direction;
     float dist_atten_bias;
     float dist_atten_scale;
-    int dist_atten_enable;
     int spot_atten_enable;
 };
 layout (binding = 2, std140) uniform fs_data {
@@ -511,7 +510,9 @@ void FragmentModule::WriteLighting() {
            "vec3 half_vector = vec3(0.0);\n"
            "float dot_product = 0.0;\n"
            "float clamp_highlights = 1.0;\n"
-           "float geo_factor = 1.0;\n";
+           "float geo_factor = 1.0;\n"
+           "float spot_atten = 1.0;\n"
+           "float dist_atten = 1.0;\n";
 
     // Compute fragment normals and tangents
     const auto perturbation = [&] {
@@ -671,25 +672,31 @@ void FragmentModule::WriteLighting() {
             out += "clamp_highlights = sign(dot_product);\n";
         }
 
-        // If enabled, compute spot light attenuation value
+        // If enabled, compute spot light attenuation value.
+        // Use an if block instead of ?: so disabled lights skip the LUT lookup.
         std::string spot_atten = "1.0";
-        if (LightingRegs::IsLightingSamplerSupported(
-                lighting.config, LightingRegs::LightingSampler::SpotlightAttenuation)) {
+        if (lighting.spot_atten) {
             const std::string value =
                 get_lut_value(LightingRegs::SpotlightAttenuationSampler(light_config.num),
                               light_config.num, lighting.lut_sp.type, lighting.lut_sp.abs_input);
-            spot_atten = fmt::format("({}.spot_atten_enable != 0 ? {} * {} : 1.0)", light_src,
-                                     LutScale(2), value);
+            out += fmt::format("spot_atten = 1.0;\n"
+                               "if ({}.spot_atten_enable != 0) {{\n"
+                               "spot_atten = {} * {};\n"
+                               "}}\n",
+                               light_src, LutScale(2), value);
+            spot_atten = "spot_atten";
         }
 
         // If enabled, compute distance attenuation value
-        const std::string index = fmt::format("clamp({}.dist_atten_scale * light_distance "
-                                              "+ {}.dist_atten_bias, 0.0, 1.0)",
-                                              light_src, light_src, light_src);
-        const auto sampler = LightingRegs::DistanceAttenuationSampler(light_config.num);
-        const std::string dist_atten =
-            fmt::format("({}.dist_atten_enable != 0 ? LookupLightingLUTUnsigned({}, {}) : 1.0)",
-                        light_src, sampler, index);
+        std::string dist_atten = "1.0";
+        if (light_config.dist_atten_enable) {
+            const std::string index = fmt::format("clamp({}.dist_atten_scale * light_distance "
+                                                  "+ {}.dist_atten_bias, 0.0, 1.0)",
+                                                  light_src, light_src);
+            const auto sampler = LightingRegs::DistanceAttenuationSampler(light_config.num);
+            out += fmt::format("dist_atten = LookupLightingLUTUnsigned({}, {});\n", sampler, index);
+            dist_atten = "dist_atten";
+        }
 
         if (light_config.geometric_factor_0 || light_config.geometric_factor_1) {
             out += "geo_factor = dot(half_vector, half_vector);\n"

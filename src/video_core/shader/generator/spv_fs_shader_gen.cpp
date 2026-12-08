@@ -487,9 +487,8 @@ void FragmentModule::WriteLighting() {
 
         // If enabled, compute spot light attenuation value
         Id spot_atten{ConstF32(1.f)};
-        if (LightingRegs::IsLightingSamplerSupported(
-                lighting.config, LightingRegs::LightingSampler::SpotlightAttenuation)) {
-            spot_atten = enabled_atten(9, [&] {
+        if (lighting.spot_atten) {
+            spot_atten = enabled_atten(8, [&] {
                 const Id value{get_lut_value(
                     LightingRegs::SpotlightAttenuationSampler(light_config.num), light_config.num,
                     lighting.lut_sp.type, lighting.lut_sp.abs_input)};
@@ -498,15 +497,16 @@ void FragmentModule::WriteLighting() {
         }
 
         // If enabled, compute distance attenuation value
-        const Id dist_atten{enabled_atten(8, [&] {
+        Id dist_atten{ConstF32(1.f)};
+        if (light_config.dist_atten_enable) {
             const Id dist_atten_scale{GetLightMember(7)};
             const Id dist_atten_bias{GetLightMember(6)};
             const Id index{OpFma(f32_id, dist_atten_scale, light_distance, dist_atten_bias)};
             const Id clamped_index{OpFClamp(f32_id, index, ConstF32(0.f), ConstF32(1.f))};
             const Id sampler{ConstS32(
                 static_cast<s32>(LightingRegs::DistanceAttenuationSampler(light_config.num)))};
-            return lookup_lighting_lut_unsigned(sampler, clamped_index);
-        })};
+            dist_atten = lookup_lighting_lut_unsigned(sampler, clamped_index);
+        }
 
         if (light_config.geometric_factor_0 || light_config.geometric_factor_1) {
             geo_factor = OpDot(f32_id, half_vector, half_vector);
@@ -1587,7 +1587,7 @@ void FragmentModule::DefineEntryPoint() {
 void FragmentModule::DefineUniformStructs() {
     const Id light_src_struct_id{TypeStruct(vec_ids.Get(3), vec_ids.Get(3), vec_ids.Get(3),
                                             vec_ids.Get(3), vec_ids.Get(3), vec_ids.Get(3), f32_id,
-                                            f32_id, i32_id, i32_id)};
+                                            f32_id, i32_id)};
 
     const Id light_src_array_id{TypeArray(light_src_struct_id, ConstU32(NUM_LIGHTS))};
     const Id lighting_lut_array_id{TypeArray(ivec_ids.Get(4), ConstU32(NUM_LIGHTING_SAMPLERS / 4))};
@@ -1603,7 +1603,7 @@ void FragmentModule::DefineUniformStructs() {
         light_src_array_id, const_color_array_id, vec_ids.Get(4), vec_ids.Get(3),
         border_color_array_id, vec_ids.Get(4), lut_scale_array_id, tev_scale_array_id)};
 
-    constexpr std::array light_src_offsets{0u, 16u, 32u, 48u, 64u, 80u, 92u, 96u, 100u, 104u};
+    constexpr std::array light_src_offsets{0u, 16u, 32u, 48u, 64u, 80u, 92u, 96u, 100u};
     constexpr std::array shader_data_offsets{0u,   4u,    8u,    12u,   16u,   20u,   24u,   28u,
                                              32u,  36u,   40u,   44u,   48u,   52u,   56u,   60u,
                                              64u,  68u,   80u,   176u,  192u,  200u,  208u,  224u,

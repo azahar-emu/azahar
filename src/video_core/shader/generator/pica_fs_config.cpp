@@ -450,6 +450,10 @@ LightConfig::LightConfig(const Pica::LightingRegs& regs) {
         lights[light_index].num.Assign(num);
         lights[light_index].directional.Assign(light.config.directional != 0);
         lights[light_index].two_sided_diffuse.Assign(light.config.two_sided_diffuse != 0);
+        lights[light_index].dist_atten_enable.Assign(!regs.IsDistAttenDisabled(num));
+        if (!regs.IsSpotAttenDisabled(num)) {
+            spot_atten.Assign(1);
+        }
         lights[light_index].geometric_factor_0.Assign(light.config.geometric_factor_0 != 0);
         lights[light_index].geometric_factor_1.Assign(light.config.geometric_factor_1 != 0);
         lights[light_index].shadow_enable.Assign(!regs.IsShadowDisabled(num));
@@ -498,6 +502,16 @@ LightConfig::LightConfig(const Pica::LightingRegs& regs) {
 }
 
 void LightConfig::Normalize() {
+    // The spot attenuation LUT is only read when a light enables spot attenuation
+    if (!LightingRegs::IsLightingSamplerSupported(
+            config, LightingRegs::LightingSampler::SpotlightAttenuation)) {
+        spot_atten.Assign(0);
+    }
+    if (!spot_atten) {
+        lut_sp = {};
+        lut_sp.enable.Assign(1);
+    }
+
     // A light's shadow is only read with shadow_primary or shadow_secondary
     if (!shadow_primary && !shadow_secondary) {
         for (Light& light : lights) {
