@@ -1,12 +1,13 @@
 // Copyright 2023-2026 Citra Emulator Project / Azahar Emulator Project
-// Licensed under GPLv2 or any later version
-// Refer to the misc/licenses/gplv2.txt file included.
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
 
 // Copyright 2019 yuzu Emulator Project
 // Licensed under GPLv2 or any later version
 // Refer to the misc/licenses/gplv2.txt file included.
 
 #include <algorithm>
+#include <bitset>
 #include <limits>
 #include "common/alignment.h"
 #include "common/assert.h"
@@ -51,13 +52,14 @@ vk::MemoryPropertyFlags MakePropertyFlags(BufferType type) {
     }
 }
 
-/// Get the preferred host visible memory type.
-u32 GetMemoryType(const vk::PhysicalDeviceMemoryProperties& properties, BufferType type) {
+/// Get the preferred host visible memory type among those allowed by memory_type_mask.
+u32 GetMemoryType(const vk::PhysicalDeviceMemoryProperties& properties, BufferType type,
+                  std::bitset<32> memory_type_mask) {
     vk::MemoryPropertyFlags flags = MakePropertyFlags(type);
     std::optional<u32> preferred_type;
 
     // Try to find a memory type with all the requested flags
-    preferred_type = FindMemoryType(properties, flags);
+    preferred_type = FindMemoryType(properties, flags, memory_type_mask);
     if (preferred_type) {
         return *preferred_type;
     }
@@ -74,14 +76,15 @@ u32 GetMemoryType(const vk::PhysicalDeviceMemoryProperties& properties, BufferTy
             continue;
         }
         flags &= ~remove_flag;
-        preferred_type = FindMemoryType(properties, flags);
+        preferred_type = FindMemoryType(properties, flags, memory_type_mask);
         if (preferred_type) {
             return *preferred_type;
         }
     }
 
     // If still not found, try with only eHostVisible flag
-    preferred_type = FindMemoryType(properties, vk::MemoryPropertyFlagBits::eHostVisible);
+    preferred_type =
+        FindMemoryType(properties, vk::MemoryPropertyFlagBits::eHostVisible, memory_type_mask);
     if (preferred_type) {
         return *preferred_type;
     }
@@ -177,7 +180,15 @@ void StreamBuffer::Commit(u32 size) {
 void StreamBuffer::CreateBuffers(u64 preferred_size) {
     const vk::Device device = instance.GetDevice();
     const auto memory_properties = instance.GetPhysicalDevice().getMemoryProperties();
-    const u32 preferred_type = GetMemoryType(memory_properties, type);
+
+    const vk::Buffer probe_buffer = device.createBuffer({
+        .size = 1,
+        .usage = usage,
+    });
+    const u32 memory_type_bits = device.getBufferMemoryRequirements(probe_buffer).memoryTypeBits;
+    device.destroyBuffer(probe_buffer);
+
+    const u32 preferred_type = GetMemoryType(memory_properties, type, memory_type_bits);
     const vk::MemoryType mem_type = memory_properties.memoryTypes[preferred_type];
     const u32 preferred_heap = mem_type.heapIndex;
     is_coherent =
