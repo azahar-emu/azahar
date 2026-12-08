@@ -4,6 +4,7 @@
 
 #pragma once
 
+#include <array>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -33,6 +34,14 @@ public:
     float GetAxis(int axis, bool isController) const;
     std::tuple<float, float> GetAnalog(int axis_x, int axis_y, bool isController) const;
     bool GetHatDirection(int hat, uint8_t direction) const;
+
+    /// Counts button presses and hat directions from SDL events (called by the event watcher),
+    /// so that button devices can report presses that were released before they were read.
+    void RecordButtonPress(int button, bool isController);
+    void RecordHatMotion(int hat, uint8_t value);
+    u64 GetButtonPressCount(int button, bool isController) const;
+    /// Only single directions (up, right, down, left) are counted, others always return 0.
+    u64 GetHatPressCount(int hat, uint8_t direction) const;
 
     void SetTouchpad(float x, float y, int touchpad, bool down);
     void SetAccel(const float x, const float y, const float z);
@@ -70,6 +79,12 @@ private:
         Common::Vec3<float> gyro;
         std::unordered_map<int, std::tuple<float, float, bool>> touchpad;
     } state;
+    struct PressCounts {
+        std::unordered_map<int, u64> controller_buttons;
+        std::unordered_map<int, u64> joystick_buttons;
+        std::unordered_map<int, uint8_t> hat_values;
+        std::unordered_map<int, std::array<u64, 4>> hat_directions; ///< Indexed by SDL_HAT bit
+    } press_counts;
     std::string guid;
     int port;
     bool has_gyro{false};

@@ -129,6 +129,28 @@ static Common::ParamPackage SDLEventToButtonParamPackage(SDLState& state, const 
 
 static int SDLEventWatcher(void* userdata, SDL_Event* event) {
     SDLState* sdl_state = reinterpret_cast<SDLState*>(userdata);
+
+    // Count presses so that a press shorter than the time between two reads is still seen once.
+    switch (event->type) {
+    case SDL_CONTROLLERBUTTONDOWN:
+        if (auto joystick = sdl_state->GetSDLJoystickBySDLID(event->cbutton.which)) {
+            joystick->RecordButtonPress(event->cbutton.button, true);
+        }
+        break;
+    case SDL_JOYBUTTONDOWN:
+        if (auto joystick = sdl_state->GetSDLJoystickBySDLID(event->jbutton.which)) {
+            joystick->RecordButtonPress(event->jbutton.button, false);
+        }
+        break;
+    case SDL_JOYHATMOTION:
+        if (auto joystick = sdl_state->GetSDLJoystickBySDLID(event->jhat.which)) {
+            joystick->RecordHatMotion(event->jhat.hat, event->jhat.value);
+        }
+        break;
+    default:
+        break;
+    }
+
     switch (event->type) {
     case SDL_JOYAXISMOTION:
     case SDL_JOYHATMOTION:
@@ -473,6 +495,23 @@ void SDLState::CloseJoysticks() {
     joystick_vector->clear();
 }
 
+/// Remembers the press count seen by the previous read of a button device, so that presses
+/// shorter than the time between two reads are reported once.
+class PressTracker {
+public:
+    bool PressedSinceLastRead(const SDLJoystick* joystick, u64 press_count) const {
+        // Counts are per joystick object: don't report a press when the device changed.
+        const bool pressed = joystick == last_joystick && press_count != seen_press_count;
+        last_joystick = joystick;
+        seen_press_count = press_count;
+        return pressed;
+    }
+
+private:
+    mutable const SDLJoystick* last_joystick = nullptr;
+    mutable u64 seen_press_count = 0;
+};
+
 class SDLButton final : public Input::ButtonDevice {
 public:
     explicit SDLButton(std::shared_ptr<std::vector<std::shared_ptr<SDLJoystick>>> joysticks_,
@@ -482,7 +521,10 @@ public:
     bool GetStatus() const override {
         if (port >= 0 && joysticks && static_cast<int>(joysticks->size()) > port &&
             joysticks->at(port)) {
-            return joysticks->at(port)->GetButton(button, isController);
+            const auto& joystick = joysticks->at(port);
+            const bool pressed = joystick->GetButton(button, isController);
+            const u64 press_count = joystick->GetButtonPressCount(button, isController);
+            return press_tracker.PressedSinceLastRead(joystick.get(), press_count) || pressed;
         }
         for (const auto& joystick : *joysticks) {
             if (joystick && joystick->GetButton(button, isController)) {
@@ -497,6 +539,7 @@ private:
     int button;
     bool isController = true;
     int port;
+    PressTracker press_tracker;
 };
 
 class SDLDirectionButton final : public Input::ButtonDevice {
@@ -509,7 +552,10 @@ public:
     bool GetStatus() const override {
         if (port >= 0 && joysticks && static_cast<int>(joysticks->size()) > port &&
             joysticks->at(port)) {
-            return joysticks->at(port)->GetHatDirection(hat, direction);
+            const auto& joystick = joysticks->at(port);
+            const bool pressed = joystick->GetHatDirection(hat, direction);
+            const u64 press_count = joystick->GetHatPressCount(hat, direction);
+            return press_tracker.PressedSinceLastRead(joystick.get(), press_count) || pressed;
         }
         for (const auto& joystick : *joysticks) {
             if (joystick && joystick->GetHatDirection(hat, direction))
@@ -523,6 +569,7 @@ private:
     int hat;
     Uint8 direction;
     int port;
+    PressTracker press_tracker;
 };
 
 class SDLAxisButton final : public Input::ButtonDevice {
