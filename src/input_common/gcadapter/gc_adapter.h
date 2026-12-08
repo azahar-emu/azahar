@@ -1,3 +1,7 @@
+// Copyright 2017-2026 Citra Emulator Project / Azahar Emulator Project
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
+
 // Copyright 2014 Dolphin Emulator Project
 // Licensed under GPLv2+
 // Refer to the license.txt file included.
@@ -132,7 +136,7 @@ private:
     // Release usb handles
     void ClearLibusbHandle();
 
-    libusb_device_handle* usb_adapter_handle = nullptr;
+    libusb_device_handle* usb_adapter_handle{};
     std::array<GCController, 4> pads;
     Common::SPSCQueue<GCPadStatus> pad_queue;
 
@@ -142,7 +146,7 @@ private:
     bool adapter_scan_thread_running;
     bool restart_scan_thread;
 
-    libusb_context* libusb_ctx;
+    libusb_context* libusb_ctx{};
 
     u8 input_endpoint{0};
     u8 output_endpoint{0};
