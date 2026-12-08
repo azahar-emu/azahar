@@ -8,10 +8,6 @@
 namespace Pica::Shader::Generator {
 
 void VSPicaUniformData::SetFromRegs(const Pica::ShaderSetup& setup) {
-    b = 0;
-    for (u32 j = 0; j < setup.uniforms.b.size(); j++) {
-        b |= setup.uniforms.b[j] << j;
-    }
     for (u32 j = 0; j < setup.uniforms.i.size(); j++) {
         const auto& value = setup.uniforms.i[j];
         i[j] = Common::MakeVec<u32>(value.x, value.y, value.z, value.w);

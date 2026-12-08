@@ -3,7 +3,10 @@
 // Refer to the misc/licenses/gplv2.txt file included.
 
 #include <limits>
+#include <unordered_set>
 #include <utility>
+#include <vector>
+#include <nihstro/shader_bytecode.h>
 #include "common/assert.h"
 #include "common/bit_set.h"
 #include "common/hash.h"
@@ -39,8 +42,7 @@ ShaderSetup::~ShaderSetup() = default;
 void ShaderSetup::WriteUniformBoolReg(u32 value) {
     const auto bits = BitSet32(value);
     for (u32 i = 0; i < uniforms.b.size(); ++i) {
-        const bool prev = std::exchange(uniforms.b[i], bits[i]);
-        uniforms_dirty |= prev != bits[i];
+        uniforms.b[i] = bits[i];
     }
 }
 
@@ -130,6 +132,114 @@ u64 ShaderSetup::GetSwizzleDataHash() {
         swizzle_data_hash_dirty = false;
     }
     return swizzle_data_hash;
+}
+
+u16 ShaderSetup::MaskBoolUniforms(u32 main_offset, u16 bool_uniforms) {
+    const u32 key = (main_offset << 16) | bool_uniforms;
+    if (last_masked_bool_valid && last_masked_bool_key == key) {
+        return last_masked_bool_value;
+    }
+
+    if (const auto it = masked_bool_cache.find(key); it != masked_bool_cache.end()) {
+        last_masked_bool_key = key;
+        last_masked_bool_value = it->second;
+        last_masked_bool_valid = true;
+        return it->second;
+    }
+
+    const auto& prog_code = GetProgramCode();
+    std::unordered_set<u32> visited;
+    std::vector<std::pair<u32, u32>> stack;
+    stack.emplace_back(main_offset, MAX_PROGRAM_CODE_LENGTH);
+    u16 used_mask = 0;
+
+    while (!stack.empty()) {
+        const auto [begin, end] = stack.back();
+        stack.pop_back();
+        if (!visited.emplace((begin << 16) | end).second) {
+            continue;
+        }
+
+        for (u32 offset = begin; offset != end && offset < MAX_PROGRAM_CODE_LENGTH; ++offset) {
+            const nihstro::Instruction instr = {prog_code[offset]};
+            const u32 dest = instr.flow_control.dest_offset;
+            const u32 num = instr.flow_control.num_instructions;
+            switch (instr.opcode.Value()) {
+            case nihstro::OpCode::Id::END:
+            case nihstro::OpCode::Id::BREAK:
+                offset = MAX_PROGRAM_CODE_LENGTH - 1;
+                break;
+
+            case nihstro::OpCode::Id::JMPC:
+                stack.emplace_back(dest, end);
+                break;
+
+            case nihstro::OpCode::Id::JMPU: {
+                const u32 id = instr.flow_control.bool_uniform_id;
+                used_mask |= static_cast<u16>(1u << id);
+                const bool taken = (((bool_uniforms >> id) & 1) != 0) != ((num & 1) != 0);
+                if (taken) {
+                    stack.emplace_back(dest, end);
+                    offset = MAX_PROGRAM_CODE_LENGTH - 1;
+                }
+                break;
+            }
+
+            case nihstro::OpCode::Id::CALL:
+            case nihstro::OpCode::Id::CALLC:
+                stack.emplace_back(dest, dest + num);
+                break;
+
+            case nihstro::OpCode::Id::CALLU: {
+                const u32 id = instr.flow_control.bool_uniform_id;
+                used_mask |= static_cast<u16>(1u << id);
+                if (((bool_uniforms >> id) & 1) != 0) {
+                    stack.emplace_back(dest, dest + num);
+                }
+                break;
+            }
+
+            case nihstro::OpCode::Id::LOOP:
+                stack.emplace_back(dest + 1, end);
+                stack.emplace_back(offset + 1, dest + 1);
+                offset = MAX_PROGRAM_CODE_LENGTH - 1;
+                break;
+
+            case nihstro::OpCode::Id::IFC:
+                stack.emplace_back(dest + num, end);
+                stack.emplace_back(offset + 1, dest);
+                if (num != 0) {
+                    stack.emplace_back(dest, dest + num);
+                }
+                offset = MAX_PROGRAM_CODE_LENGTH - 1;
+                break;
+
+            case nihstro::OpCode::Id::IFU: {
+                const u32 id = instr.flow_control.bool_uniform_id;
+                used_mask |= static_cast<u16>(1u << id);
+                stack.emplace_back(dest + num, end);
+                if (((bool_uniforms >> id) & 1) != 0) {
+                    stack.emplace_back(offset + 1, dest);
+                } else if (num != 0) {
+                    stack.emplace_back(dest, dest + num);
+                }
+                offset = MAX_PROGRAM_CODE_LENGTH - 1;
+                break;
+            }
+
+            default:
+                break;
+            }
+        }
+    }
+
+    const u16 masked = bool_uniforms & used_mask;
+    masked_bool_cache.emplace(key, masked);
+    last_masked_bool_key = key;
+    last_masked_bool_value = masked;
+    last_masked_bool_valid = true;
+    has_masked_bool_cache = true;
+    return masked;
 }
 
 // Returns the index of the highest most significant bit set.
@@ -246,7 +356,7 @@ void ShaderSetup::UpdateProgramCodeRange(size_t offset, const u32* __restrict va
     }
 
     if (any_changed) {
-        if (!program_code_hash_dirty) {
+        if (!program_code_hash_dirty || has_masked_bool_cache) {
             MakeProgramCodeDirty();
         }
         if ((last_changed_offset + 1) > biggest_program_size) {
