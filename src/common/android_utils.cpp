@@ -205,9 +205,9 @@ std::string GetApplicationId() {
             "Unable get application id: Function with ID 'get_application_id' is missing");
     }
     auto env = GetEnvForThread();
-    const auto jflavor =
+    const auto japp =
         (jstring)(env->CallStaticObjectMethod(native_library, get_application_id, nullptr));
-    return env->GetStringUTFChars(jflavor, nullptr);
+    return env->GetStringUTFChars(japp, nullptr);
 }
 
 bool IsPortraitMode() {
