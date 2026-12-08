@@ -281,7 +281,8 @@ public:
             // TODO: GL_NV_gpu_shader5 requires GLSL 150 / OpenGL 3.2 context.
             // Only OpenGL ES has vendor-agnostic half-float support with `mediump` precision
             // specifiers.
-            .has_float16 = driver.IsOpenGLES(),
+            .has_float16 =
+                driver.IsOpenGLES() && Settings::values.shaders_fast_precision.GetValue(),
             .has_blend_minmax_factor = driver.HasBlendMinMaxFactor(),
             .has_minus_one_to_one_range = true,
             .has_logic_op = !driver.IsOpenGLES(),

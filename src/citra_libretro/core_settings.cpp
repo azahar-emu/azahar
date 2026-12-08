@@ -59,6 +59,8 @@ static constexpr const char* graphics_api = citra_setting(BaseKeys::graphics_api
 static constexpr const char* use_hw_shader = citra_setting(BaseKeys::use_hw_shader);
 static constexpr const char* use_shader_jit = citra_setting(BaseKeys::use_shader_jit);
 static constexpr const char* shaders_accurate_mul = citra_setting(BaseKeys::shaders_accurate_mul);
+static constexpr const char* shaders_fast_precision =
+    citra_setting(BaseKeys::shaders_fast_precision);
 static constexpr const char* use_disk_shader_cache = citra_setting(BaseKeys::use_disk_shader_cache);
 static constexpr const char* resolution_factor = citra_setting(BaseKeys::resolution_factor);
 static constexpr const char* texture_filter = citra_setting(BaseKeys::texture_filter);
@@ -353,6 +355,21 @@ static constexpr retro_core_option_v2_definition option_definitions[] = {
         "Accurate Multiplication",
         "Use accurate multiplication in shaders. "
         "More accurate but can reduce performance. Only works with hardware shaders.",
+        nullptr,
+        config::category::graphics,
+        {
+            { config::enabled, "Enabled" },
+            { config::disabled, "Disabled" },
+            { nullptr, nullptr }
+        },
+        config::enabled
+    },
+    {
+        config::graphics::shaders_fast_precision,
+        "Use faster precision types",
+        "Fast Precision",
+        "Use lower, faster precision in shaders. "
+        "Less accurate arithmetic but can increase performance and efficiency. Only works with hardware shaders.",
         nullptr,
         config::category::graphics,
         {
@@ -992,6 +1009,10 @@ static void ParseGraphicsOptions(void) {
 
     Settings::values.shaders_accurate_mul =
         LibRetro::FetchVariable(config::graphics::shaders_accurate_mul, config::enabled) ==
+        config::enabled;
+
+    Settings::values.shaders_fast_precision =
+        LibRetro::FetchVariable(config::graphics::shaders_fast_precision, config::enabled) ==
         config::enabled;
 
     Settings::values.use_disk_shader_cache =

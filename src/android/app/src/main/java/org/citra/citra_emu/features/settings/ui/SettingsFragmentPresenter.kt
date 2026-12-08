@@ -997,6 +997,16 @@ class SettingsFragmentPresenter(
             add(
                 SwitchSetting(
                     editingSettings,
+                    BooleanSetting.SHADERS_FAST_PRECISION,
+                    R.string.shaders_fast_precision,
+                    R.string.shaders_fast_precision_description,
+                    BooleanSetting.SHADERS_FAST_PRECISION.key,
+                    BooleanSetting.SHADERS_FAST_PRECISION.defaultValue
+                )
+            )
+            add(
+                SwitchSetting(
+                    editingSettings,
                     BooleanSetting.DISK_SHADER_CACHE,
                     R.string.use_disk_shader_cache,
                     R.string.use_disk_shader_cache_description,
