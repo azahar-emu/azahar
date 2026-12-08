@@ -754,12 +754,7 @@ void RasterizerVulkan::SyncUtilityTextures(const Framebuffer* framebuffer) {
     bool shadow_reading = !regs.lighting.disable && regs.lighting.config0.enable_shadow;
     // Ensure at least one light is actually using shadows
     if (shadow_reading) {
-        const u8 enabled_light_mask = regs.lighting.GetEnabledLightMask();
-        const u8 shadows_disabled_mask = regs.lighting.config1.disable_shadow.Value();
-        // If any light is enabled, and doesn't have shadows disabled, then we're shadow-reading at
-        // least one light.
-        const u8 shadows_used = enabled_light_mask & ~shadows_disabled_mask;
-        shadow_reading &= (shadows_used != 0);
+        shadow_reading &= regs.lighting.IsAnyLightShadowing();
     }
     // Ensure the shadow-texture slot is actually enabled
     if (shadow_reading) {

@@ -230,6 +230,18 @@ struct LightingRegs {
         return mask;
     }
 
+    // Determine if any individual light is actually configured to use shadows. Used this to help
+    // determine when shadowing can be skipped in the case that no light is actually using it. Be
+    // sure to check the global 'disable' and 'config0.enable_shadow' registers too.
+    bool IsAnyLightShadowing() const {
+        const u8 enabled_light_mask = GetEnabledLightMask();
+        const u8 shadows_disabled_mask = static_cast<u8>(config1.disable_shadow.Value());
+        // If any light is enabled, and doesn't have shadows disabled, then at least one light is
+        // shadowing
+        const u8 shadows_used_mask = enabled_light_mask & ~shadows_disabled_mask;
+        return (shadows_used_mask != 0);
+    }
+
     bool IsDistAttenDisabled(unsigned index) const {
         return (config1.disable_dist_atten & (1 << index)) != 0;
     }
