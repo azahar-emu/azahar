@@ -44,7 +44,7 @@ static std::string LutScale(u32 lut) {
 // High precision may or may not be supported in GLES3. If it isn't, use medium precision instead.
 static constexpr char fragment_shader_precision_OES[] = R"(
 #if GL_ES
-#ifdef GL_FRAGMENT_PRECISION_HIGH && !USE_FLOAT16
+#if defined(GL_FRAGMENT_PRECISION_HIGH) && !USE_FLOAT16
 precision highp int;
 precision highp float;
 precision highp samplerBuffer;
