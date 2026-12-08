@@ -609,16 +609,6 @@ bool Instance::CreateDevice() {
     if (has_extended_dynamic_state) {
         FEAT_SET(vk::PhysicalDeviceExtendedDynamicStateFeaturesEXT, extendedDynamicState,
                  extended_dynamic_state)
-
-        // Arm erratum 3809538. ARM driver versions read as r<major>p<minor>
-        const u32 version = properties.driverVersion;
-        loses_dynamic_state_on_pipeline_change =
-            is_arm && (VK_API_VERSION_MAJOR(version) < 44 ||
-                       (VK_API_VERSION_MAJOR(version) == 44 && VK_API_VERSION_MINOR(version) < 1));
-        if (loses_dynamic_state_on_pipeline_change) {
-            LOG_INFO(Render_Vulkan, "Setting dynamic state again on pipeline changes (ARM driver "
-                                    "older than r44p1)");
-        }
     } else {
         device_chain.unlink<vk::PhysicalDeviceExtendedDynamicStateFeaturesEXT>();
     }
@@ -644,6 +634,18 @@ bool Instance::CreateDevice() {
                  vertex_input_dynamic_state)
     } else {
         device_chain.unlink<vk::PhysicalDeviceVertexInputDynamicStateFeaturesEXT>();
+    }
+
+    // Arm erratum 3809538. ARM driver versions read as r<major>p<minor>
+    const u32 arm_version = properties.driverVersion;
+    const bool is_arm_before_r44p1 =
+        is_arm &&
+        (VK_API_VERSION_MAJOR(arm_version) < 44 ||
+         (VK_API_VERSION_MAJOR(arm_version) == 44 && VK_API_VERSION_MINOR(arm_version) < 1));
+    // Adreno 740 and 750 render wrong with extended or vertex input dynamic state otherwise
+    loses_dynamic_state_on_pipeline_change = is_arm_before_r44p1 || is_qualcomm;
+    if (loses_dynamic_state_on_pipeline_change) {
+        LOG_INFO(Render_Vulkan, "Setting dynamic state again on pipeline changes");
     }
 
     if (has_custom_border_color) {
