@@ -78,7 +78,7 @@ public:
         return res;
     }
 
-    constexpr u32 ToRaw() {
+    constexpr u32 ToRaw() const {
 
 #ifdef __FLT16_MANT_DIG__
         if constexpr (M == 10 && E == 5) {
