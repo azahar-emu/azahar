@@ -301,6 +301,8 @@
     <string name="use_limit_frames_ahead_of_gpu_description">Limits how many frames ahead of the GPU the emulation thread can be. Enabling can decrease input latency, but may reduce performance.</string>
     <string name="shaders_accurate_mul">Accurate Multiplication</string>
     <string name="shaders_accurate_mul_description">Uses more accurate multiplication in hardware shaders, which may fix some graphical bugs. When enabled, performance will be reduced.</string>
+    <string name="shaders_fast_precision">Fast Precision</string>
+    <string name="shaders_fast_precision_description">Use reduced precision in shaders in exchange for better throughput and efficiency. Can help with performance when upscaling.</string>
     <string name="asynchronous_gpu">Enable Asynchronous GPU Emulation</string>
     <string name="asynchronous_gpu_description">Uses a separate thread to emulate the GPU asynchronously. When enabled, performance will be improved.</string>
     <string name="frame_limit_enable">Limit Speed</string>

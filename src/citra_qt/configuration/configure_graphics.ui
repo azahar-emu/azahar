@@ -202,6 +202,16 @@
               </property>
              </widget>
             </item>
+            <item>
+             <widget class="QCheckBox" name="toggle_fast_precision">
+              <property name="toolTip">
+               <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Use reduced precision in shaders in exchange for better throughput and efficiency.&lt;/p&gt;&lt;p&gt;This primarily benefits platforms that can process types such as 16-bit floating point values faster than 32-bit.&lt;/p&gt;&lt;p&gt;Can help with performance when upscaling.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
+              </property>
+              <property name="text">
+               <string>Fast precision</string>
+              </property>
+             </widget>
+            </item>
            </layout>
           </widget>
          </item>
@@ -451,6 +461,7 @@
  </widget>
  <tabstops>
   <tabstop>toggle_accurate_mul</tabstop>
+  <tabstop>toggle_fast_precision</tabstop>
   <tabstop>toggle_shader_jit</tabstop>
   <tabstop>toggle_disk_shader_cache</tabstop>
   <tabstop>toggle_vsync</tabstop>
