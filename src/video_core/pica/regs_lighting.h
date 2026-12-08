@@ -218,6 +218,18 @@ struct LightingRegs {
         BitField<24, 8, u32> disable_dist_atten;
     } config1;
 
+    // Returns a bit-mask where each bit-position indicates which light-slot is currently enabled.
+    // Allows for quick checks against variables like disable_dist_atten, disable_spot_atten, and
+    // disable_shadow.
+    u8 GetEnabledLightMask() const {
+        u8 mask = 0;
+        for (u32 light_index = 0; light_index <= max_light_index; ++light_index) {
+            const u32 num = light_enable.GetNum(light_index);
+            mask |= (1 << num);
+        }
+        return mask;
+    }
+
     bool IsDistAttenDisabled(unsigned index) const {
         return (config1.disable_dist_atten & (1 << index)) != 0;
     }
