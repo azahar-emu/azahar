@@ -1,6 +1,6 @@
 // Copyright 2014-2026 Citra Emulator Project / Azahar Emulator Project
-// Licensed under GPLv2 or any later version
-// Refer to the misc/licenses/gplv2.txt file included.
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
 
 #include <array>
 #include <csignal>
@@ -893,8 +893,7 @@ std::string MemorySystem::ReadCString(VAddr vaddr, std::size_t max_length) {
 
 MemorySystem::PhysMemRegionInfo MemorySystem::GetPhysMemRegionInfo(PAddr address) {
     PhysMemRegionInfo region_info = phys_mem_region_info_cache.load(std::memory_order_relaxed);
-    if (address >= region_info.region_start &&
-        address < region_info.region_end) {
+    if (address >= region_info.region_start && address < region_info.region_end) {
         return region_info;
     }
 
