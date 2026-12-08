@@ -36,10 +36,10 @@ u8 DLP_SRVR::GetSrvrState() {
     return static_cast<u32>(srvr_state);
 }
 
-void DLP_SRVR::InitializeSrvrCommon(u32 shared_mem_size, u8 max_clnts, u32 process_id,
-                                    DLP_Username uname,
-                                    std::shared_ptr<Kernel::SharedMemory> shared_mem,
-                                    std::shared_ptr<Kernel::Event> event) {
+Result DLP_SRVR::InitializeSrvrCommon(u32 shared_mem_size, u8 max_clnts, u32 process_id,
+                                      DLP_Username uname,
+                                      std::shared_ptr<Kernel::SharedMemory> shared_mem,
+                                      std::shared_ptr<Kernel::Event> event) {
     InitializeDlpBase(shared_mem_size, shared_mem, event, uname);
 
     // this gets our mac address, and we will be the host
@@ -55,14 +55,16 @@ void DLP_SRVR::InitializeSrvrCommon(u32 shared_mem_size, u8 max_clnts, u32 proce
     }
 
     if (!CacheContentFileInMemory(process_id)) {
-        LOG_WARNING(
-            Service_DLP,
-            "Unable to load cia file. You will not be able to perform content distribution!");
+        LOG_ERROR(Service_DLP,
+                  "Unable to load cia file. You will not be able to perform content distribution!");
+        FinalizeDlpBase();
+        return Result(8, ErrorModule::DLP, ErrorSummary::Internal, ErrorLevel::Permanent);
     }
 
     std::scoped_lock lock(srvr_state_mutex);
 
     srvr_state = DLP_Srvr_State::Initialized;
+    return ResultSuccess;
 }
 
 bool DLP_SRVR::CacheContentFileInMemory(u32 process_id) {
@@ -245,11 +247,12 @@ void DLP_SRVR::Initialize(Kernel::HLERequestContext& ctx) {
 
     auto [sharedmem, net_event] = rp.PopObjects<Kernel::SharedMemory, Kernel::Event>();
 
-    InitializeSrvrCommon(shared_mem_size, max_clients, process_id,
-                         String16AsDLPUsername(GetCFG()->GetUsername()), sharedmem, net_event);
+    auto result =
+        InitializeSrvrCommon(shared_mem_size, max_clients, process_id,
+                             String16AsDLPUsername(GetCFG()->GetUsername()), sharedmem, net_event);
 
     IPC::RequestBuilder rb = rp.MakeBuilder(1, 0);
-    rb.Push(ResultSuccess);
+    rb.Push(result);
 }
 
 void DLP_SRVR::InitializeWithName(Kernel::HLERequestContext& ctx) {
@@ -264,10 +267,11 @@ void DLP_SRVR::InitializeWithName(Kernel::HLERequestContext& ctx) {
 
     auto [sharedmem, net_event] = rp.PopObjects<Kernel::SharedMemory, Kernel::Event>();
 
-    InitializeSrvrCommon(shared_mem_size, max_clients, process_id, username, sharedmem, net_event);
+    auto result = InitializeSrvrCommon(shared_mem_size, max_clients, process_id, username,
+                                       sharedmem, net_event);
 
     IPC::RequestBuilder rb = rp.MakeBuilder(1, 0);
-    rb.Push(ResultSuccess);
+    rb.Push(result);
 }
 
 void DLP_SRVR::Finalize(Kernel::HLERequestContext& ctx) {

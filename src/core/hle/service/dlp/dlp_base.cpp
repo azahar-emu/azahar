@@ -28,7 +28,7 @@ std::shared_ptr<CFG::Module> DLP_Base::GetCFG() {
 }
 
 std::shared_ptr<NWM::NWM_UDS> DLP_Base::GetUDS() {
-    return _uds_handle;
+    return _uds_handle.lock();
 }
 
 std::u16string DLP_Base::DLPUsernameAsString16(DLP_Username uname) {

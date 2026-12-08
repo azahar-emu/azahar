@@ -430,7 +430,7 @@ protected:
 private:
     std::binary_semaphore sm_packet_sender_session{1};
     std::vector<u8> send_packet_ctx;
-    std::shared_ptr<NWM::NWM_UDS> _uds_handle;
+    std::weak_ptr<NWM::NWM_UDS> _uds_handle;
 };
 
 } // namespace Service::DLP
