@@ -1,9 +1,10 @@
 // Copyright 2016-2026 Citra Emulator Project / Azahar Emulator Project
-// Licensed under GPLv2 or any later version
-// Refer to the misc/licenses/gplv2.txt file included.
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
 
 #include <algorithm>
 #include <array>
+#include <optional>
 #include "audio_core/codec.h"
 #include "audio_core/hle/common.h"
 #include "audio_core/hle/source.h"
@@ -90,13 +91,24 @@ void Source::ParseConfig(SourceConfiguration::Configuration& config,
 
     if (config.reset_flag) {
         config.reset_flag.Assign(0);
-        Reset();
+        // On hardware, a reset only disables the source, clears its buffer ids and empties
+        // the queue, and for PCM clears the interpolator history. The current buffer, its
+        // position and every parameter are kept.
+        state.enabled = false;
+        if (state.format != Format::ADPCM) {
+            ClearInterpolatorHistory();
+        }
+        state.current_buffer_id = 0;
+        state.last_buffer_id = 0;
+        state.queue_filled = 0;
+        state.queue_next = 0;
         LOG_TRACE(Audio_DSP, "source_id={} reset", source_id);
     }
 
     if (config.partial_reset_flag) {
         config.partial_reset_flag.Assign(0);
-        state.input_queue = std::priority_queue<Buffer, std::vector<Buffer>, BufferOrder>{};
+        state.queue_filled = 0;
+        state.queue_next = 0;
         LOG_TRACE(Audio_DSP, "source_id={} partial_reset", source_id);
     }
 
@@ -201,77 +213,29 @@ void Source::ParseConfig(SourceConfiguration::Configuration& config,
                   static_cast<std::size_t>(state.mono_or_stereo));
     }
 
-    // play_position applies only to the embedded buffer, and defaults to 0 w/o a dirty bit
-    // This will be the starting sample for the first time the buffer is played.
-    u32_dsp play_position = {};
+    std::optional<u32> play_position;
     if (config.play_position_dirty) {
         config.play_position_dirty.Assign(0);
         play_position = config.play_position;
     }
 
-    // TODO(xperia64): Is this in the correct spot in terms of the bit handling order?
     if (config.partial_embedded_buffer_dirty) {
         config.partial_embedded_buffer_dirty.Assign(0);
 
-        // As this bit is set by the game, three config options are also updated:
-        // buffer_id (after a check comparing the buffer_id to something, probably to make sure it's
-        // the same buffer?), flags2_raw.is_looping, and length.
+        // Changes the length and looping flag of the current buffer, whether it came from the
+        // queue or not, if it has the given buffer_id.
+        if (config.buffer_id == state.current_buffer_id) {
+            state.current_buffer_length = config.length;
+            state.current_buffer_is_looping = config.is_looping != 0;
 
-        // A quick and dirty way of extending the current buffer is to just read the whole thing
-        // again with the new length. Note that this uses the latched physical address instead of
-        // whatever is in config, because that may be invalid.
-        const u8* const memory =
-            memory_system->GetPhysicalPointer(state.current_buffer_physical_address & 0xFFFFFFFC);
-
-        // TODO(xperia64): This could potentially be optimized by only decoding the new data and
-        // appending that to the buffer.
-        if (memory) {
-            const unsigned num_channels = state.mono_or_stereo == MonoOrStereo::Stereo ? 2 : 1;
-            bool valid = false;
-            switch (state.format) {
-            case Format::PCM8:
-                // TODO(xperia64): This may just work fine like PCM16, but I haven't tested and
-                // couldn't find any test case games
-                UNIMPLEMENTED_MSG("{} not handled for partial buffer updates", "PCM8");
-                // state.current_buffer = Codec::DecodePCM8(num_channels, memory, config.length);
-                break;
-            case Format::PCM16:
-                state.current_buffer = Codec::DecodePCM16(num_channels, memory, config.length);
-                state.current_buffer_length = config.length;
-                state.current_buffer_mono_or_stereo = state.mono_or_stereo;
-                state.current_buffer_format = state.format;
-                state.current_buffer_is_looping = config.is_looping != 0;
-                valid = true;
-                break;
-            case Format::ADPCM:
-                // TODO(xperia64): Are partial embedded buffer updates even valid for ADPCM? What
-                // about the adpcm state?
-                UNIMPLEMENTED_MSG("{} not handled for partial buffer updates", "ADPCM");
-                /* state.current_buffer =
-                    Codec::DecodeADPCM(memory, config.length, state.adpcm_coeffs,
-                   state.adpcm_state); */
-                break;
-            default:
-                UNIMPLEMENTED();
-                break;
-            }
-
-            // Again, because our interpolation consumes samples instead of using an index, let's
-            // just re-consume the samples up to the current sample number. There may be some
-            // imprecision here with the current sample number, as Detective Pikachu sounds a little
-            // rough at times.
-            if (valid) {
-
-                // TODO(xperia64): Tomodachi life apparently can decrease config.length when the
-                // user skips dialog. I don't know the correct behavior, but to avoid crashing, just
-                // reset the current sample number to 0 and don't try to truncate the buffer
-                if (state.current_buffer.size() < state.current_sample_number) {
-                    state.current_sample_number = 0;
-                } else {
-                    state.current_buffer.erase(
-                        state.current_buffer.begin(),
-                        std::next(state.current_buffer.begin(), state.current_sample_number));
-                }
+            // Samples read past the new end are dropped, except for the first one, which the
+            // firmware has taken into its interpolator history. A position past the new end ends
+            // the pass.
+            const u32 end = state.current_buffer_length;
+            const std::size_t keep = std::max<std::size_t>(
+                1, end > state.current_sample_number ? end - state.current_sample_number : 0);
+            if (state.current_buffer.size() > keep) {
+                state.current_buffer.resize(keep);
             }
         }
         LOG_TRACE(Audio_DSP, "partially updating embedded buffer addr={:#010x} len={} id={}",
@@ -282,13 +246,10 @@ void Source::ParseConfig(SourceConfiguration::Configuration& config,
     if (config.embedded_buffer_dirty) {
         config.embedded_buffer_dirty.Assign(0);
         // HACK
-        // Luigi's Mansion Dark Moon configures the embedded buffer with an extremely large value
-        // for length, causing the Dequeue method to allocate a buffer of that size, eating up all
-        // of the users RAM. It appears that the game is calculating the length of the sample by
-        // using some value from the DSP and subtracting another value, which causes it to
-        // underflow. We need to investigate further into what value the game is reading from and
-        // fix that, but as a stop gap, we can just prevent these underflowed values from playing in
-        // the mean time
+        // Luigi's Mansion Dark Moon configures the embedded buffer with an extremely large length.
+        // The game seems to subtract a value it reads from the DSP and the result underflows. This
+        // does not happen with LLE, so another HLE difference is the likely cause. Until it is
+        // found, such buffers are skipped instead of playing memory far past the sample data.
         if (static_cast<s32>(config.length) < 0) {
             LOG_ERROR(
                 Audio_DSP,
@@ -296,24 +257,24 @@ void Source::ParseConfig(SourceConfiguration::Configuration& config,
                 "addr {:X} length {:X}",
                 static_cast<u32>(config.physical_address), static_cast<u32>(config.length));
         } else {
-            state.input_queue.emplace(Buffer{
+            // The embedded buffer replaces the current buffer and empties the queue, but the next
+            // queue slot to play stays the same.
+            state.embedded_buffer = Buffer{
                 config.physical_address,
                 config.length,
-                static_cast<u8>(config.adpcm_ps),
                 {config.adpcm_yn[0], config.adpcm_yn[1]},
                 static_cast<bool>(config.adpcm_dirty),
                 static_cast<bool>(config.is_looping),
                 config.buffer_id,
-                state.mono_or_stereo,
-                state.format,
-                false,
-                play_position,
-                false,
-            });
+                play_position.value_or(0),
+                play_position.has_value(),
+            };
+            state.embedded_buffer_pending = true;
+            state.queue_filled = 0;
         }
         LOG_TRACE(Audio_DSP, "enqueuing embedded addr={:#010x} len={} id={} start={}",
                   static_cast<u32>(config.physical_address), static_cast<u32>(config.length),
-                  config.buffer_id, static_cast<u32>(config.play_position));
+                  config.buffer_id, play_position.value_or(0));
     }
 
     if (config.loop_related_dirty && config.loop_related != 0) {
@@ -333,20 +294,11 @@ void Source::ParseConfig(SourceConfiguration::Configuration& config,
                               "length. addr {:X} length {:X}",
                               static_cast<u32>(b.physical_address), static_cast<u32>(b.length));
                 } else {
-                    state.input_queue.emplace(Buffer{
-                        b.physical_address,
-                        b.length,
-                        static_cast<u8>(b.adpcm_ps),
-                        {b.adpcm_yn[0], b.adpcm_yn[1]},
-                        b.adpcm_dirty != 0,
-                        b.is_looping != 0,
-                        b.buffer_id,
-                        state.mono_or_stereo,
-                        state.format,
-                        true,  // from_queue
-                        0,     // play_position
-                        false, // has_played
-                    });
+                    state.queue[i] = Buffer{
+                        b.physical_address, b.length,          {b.adpcm_yn[0], b.adpcm_yn[1]},
+                        b.adpcm_dirty != 0, b.is_looping != 0, b.buffer_id,
+                    };
+                    state.queue_filled |= static_cast<u8>(1 << i);
                 }
                 LOG_TRACE(Audio_DSP, "enqueuing queued {} addr={:#010x} len={} id={}", i,
                           static_cast<u32>(b.physical_address), static_cast<u32>(b.length),
@@ -366,31 +318,8 @@ void Source::ParseConfig(SourceConfiguration::Configuration& config,
 void Source::GenerateFrame() {
     current_frame.fill({});
 
-    // A looping PCM buffer can be updated by the application while the DSP is
-    // playing it. Refresh only the not-yet-consumed part from emulated RAM.
-    //
-    // current_sample_number is maintained below from the exact amount of input
-    // removed by AudioInterp, so the memory offset and current_buffer stay in sync.
-    if (!state.current_buffer.empty() && state.current_buffer_is_looping &&
-        state.current_buffer_format == Format::PCM16 &&
-        state.current_buffer_physical_address != 0 &&
-        state.current_sample_number < state.current_buffer_length) {
-        const unsigned num_channels =
-            state.current_buffer_mono_or_stereo == MonoOrStereo::Stereo ? 2 : 1;
-
-        const u32 byte_offset =
-            state.current_sample_number * num_channels * static_cast<u32>(sizeof(s16));
-        const PAddr physical_address =
-            (state.current_buffer_physical_address & 0xFFFFFFFC) + byte_offset;
-        const u8* const memory = memory_system->GetPhysicalPointer(physical_address);
-
-        if (memory) {
-            const u32 remaining_samples = state.current_buffer_length - state.current_sample_number;
-            state.current_buffer = Codec::DecodePCM16(num_channels, memory, remaining_samples);
-        }
-    }
-
-    if (state.current_buffer.empty()) {
+    if (state.embedded_buffer_pending ||
+        (CurrentBufferFinished() && !state.current_buffer_is_looping)) {
         // TODO(SachinV): Should dequeue happen at the end of the frame generation?
         if (DequeueBuffer()) {
             return;
@@ -404,8 +333,22 @@ void Source::GenerateFrame() {
 
     std::size_t frame_position = 0;
     while (frame_position < current_frame.size()) {
-        if (state.current_buffer.empty() && !DequeueBuffer()) {
-            break;
+        if (CurrentBufferFinished()) {
+            if (state.current_buffer_is_looping) {
+                RestartLoop();
+            } else if (!DequeueBuffer()) {
+                break;
+            }
+        }
+
+        ReadSamples(AudioInterp::InputSamplesNeeded(state.interp_state, state.rate_multiplier,
+                                                    current_frame.size() - frame_position));
+        if (state.current_buffer.empty()) {
+            if (state.current_buffer_is_looping) {
+                // A looping buffer without samples would never end.
+                break;
+            }
+            continue;
         }
 
         // AudioInterp consumes samples from current_buffer and already preserves
@@ -440,78 +383,159 @@ void Source::GenerateFrame() {
     state.filters.ProcessFrame(current_frame);
 }
 
+bool Source::CurrentBufferFinished() const {
+    return state.current_buffer.empty() &&
+           state.current_sample_number >= state.current_buffer_length;
+}
+
 bool Source::DequeueBuffer() {
-    ASSERT_MSG(state.current_buffer.empty(),
-               "Shouldn't dequeue; we still have data in current_buffer");
-
-    if (state.input_queue.empty())
+    Buffer buf;
+    const bool from_queue = !state.embedded_buffer_pending;
+    if (state.embedded_buffer_pending) {
+        buf = state.embedded_buffer;
+        state.embedded_buffer_pending = false;
+        if (buf.has_play_position) {
+            state.current_buffer.clear();
+            state.current_sample_number = buf.play_position;
+            state.interp_state = {};
+        } else {
+            // On hardware, without the play_position dirty bit the embedded buffer
+            // continues from the position the previous buffer reached, as after a reset.
+            const bool silent_sample = state.format != Format::ADPCM && ClearInterpolatorHistory();
+            state.current_buffer.resize(silent_sample ? 1 : 0);
+        }
+    } else if (state.queue_filled & (1 << state.queue_next)) {
+        ASSERT_MSG(state.current_buffer.empty(),
+                   "Shouldn't dequeue; we still have data in current_buffer");
+        buf = state.queue[state.queue_next];
+        state.queue_filled &= static_cast<u8>(~(1 << state.queue_next));
+        state.queue_next = static_cast<u8>((state.queue_next + 1) % state.queue.size());
+        state.current_sample_number = 0;
+    } else {
         return false;
+    }
 
-    Buffer buf = state.input_queue.top();
-    state.input_queue.pop();
+    state.current_buffer_physical_address = buf.physical_address;
+    state.current_buffer_length = buf.length;
+    state.current_buffer_is_looping = buf.is_looping;
+    state.current_buffer_adpcm_dirty = buf.adpcm_dirty;
+    state.current_buffer_adpcm_yn = buf.adpcm_yn;
+    state.current_buffer_id = buf.buffer_id;
+    state.buffer_update = from_queue;
 
     if (buf.adpcm_dirty) {
-        state.adpcm_state.yn1 = buf.adpcm_yn[0];
-        state.adpcm_state.yn2 = buf.adpcm_yn[1];
+        state.adpcm_state.yn1 = static_cast<s16>(buf.adpcm_yn[0]);
+        state.adpcm_state.yn2 = static_cast<s16>(buf.adpcm_yn[1]);
     }
+    if (!from_queue || buf.adpcm_dirty) {
+        LoadAdpcmHistory();
+    }
+
+    LOG_TRACE(Audio_DSP, "source_id={} buffer_id={} from_queue={} length={} start={}", source_id,
+              buf.buffer_id, from_queue, buf.length, state.current_sample_number);
+    return true;
+}
+
+void Source::RestartLoop() {
+    state.current_sample_number = 0;
+    if (state.format != Format::ADPCM) {
+        return;
+    }
+    // On hardware, every pass of a looping ADPCM buffer starts from its configured
+    // history, or from a zero history when it has none.
+    state.adpcm_state = {};
+    if (state.current_buffer_adpcm_dirty) {
+        state.adpcm_state.yn1 = static_cast<s16>(state.current_buffer_adpcm_yn[0]);
+        state.adpcm_state.yn2 = static_cast<s16>(state.current_buffer_adpcm_yn[1]);
+    }
+    LoadAdpcmHistory();
+}
+
+void Source::LoadAdpcmHistory() {
+    if (state.format != Format::ADPCM) {
+        return;
+    }
+    // On hardware, the ADPCM history is also the history of the interpolator, so it plays
+    // in place of the two last samples of the previous buffer or pass.
+    state.interp_state.xn1.fill(state.adpcm_state.yn1);
+    state.interp_state.xn2.fill(state.adpcm_state.yn2);
+}
+
+bool Source::ClearInterpolatorHistory() {
+    // The firmware's history also holds the next input sample, which is cleared with it.
+    ReadSamples(1);
+    const bool moved_past = AudioInterp::ClearHistory(state.interp_state);
+    if (state.current_buffer.empty()) {
+        return false;
+    }
+    if (moved_past) {
+        state.current_buffer.pop_front();
+        state.current_sample_number++;
+        return false;
+    }
+    state.current_buffer.front() = {};
+    return true;
+}
+
+void Source::ReadSamples(std::size_t needed) {
+    // The firmware reads the buffer from memory as it plays, so applications can change the
+    // samples that have not played yet.
+    const std::size_t read_count = state.current_buffer.size();
+    const u32 read_position = state.current_sample_number + static_cast<u32>(read_count);
+    if (read_count >= needed || read_position >= state.current_buffer_length) {
+        return;
+    }
+    const u32 count = static_cast<u32>(
+        std::min<std::size_t>(needed - read_count, state.current_buffer_length - read_position));
 
     // This physical address masking occurs due to how the DSP DMA hardware is configured by the
     // firmware.
-    const u8* const memory = memory_system->GetPhysicalPointer(buf.physical_address & 0xFFFFFFFC);
-    if (memory) {
-        const unsigned num_channels = buf.mono_or_stereo == MonoOrStereo::Stereo ? 2 : 1;
-        switch (buf.format) {
-        case Format::PCM8:
-            state.current_buffer = Codec::DecodePCM8(num_channels, memory, buf.length);
-            break;
-        case Format::PCM16:
-            state.current_buffer = Codec::DecodePCM16(num_channels, memory, buf.length);
-            break;
-        case Format::ADPCM:
-            DEBUG_ASSERT(num_channels == 1);
-            state.current_buffer =
-                Codec::DecodeADPCM(memory, buf.length, state.adpcm_coeffs, state.adpcm_state);
-            break;
-        default:
-            UNIMPLEMENTED();
-            break;
+    const PAddr address = state.current_buffer_physical_address & 0xFFFFFFFC;
+    // The format applies to the current buffer as soon as it changes.
+    const unsigned num_channels = state.mono_or_stereo == MonoOrStereo::Stereo ? 2 : 1;
+
+    const u8* memory = nullptr;
+    AudioInterp::StereoBuffer16 samples;
+    switch (state.format) {
+    case Format::PCM8:
+        memory = memory_system->GetPhysicalPointer(address + read_position * num_channels);
+        if (memory) {
+            samples = Codec::DecodePCM8(num_channels, memory, count);
         }
-    } else {
+        break;
+    case Format::PCM16:
+        memory = memory_system->GetPhysicalPointer(address + read_position * num_channels *
+                                                                 static_cast<u32>(sizeof(s16)));
+        if (memory) {
+            samples = Codec::DecodePCM16(num_channels, memory, count);
+        }
+        break;
+    case Format::ADPCM:
+        DEBUG_ASSERT(num_channels == 1);
+        // 8-byte frames of 14 samples
+        memory = memory_system->GetPhysicalPointer(address + (read_position / 14) * 8);
+        if (memory) {
+            samples = Codec::DecodeADPCM(memory, read_position % 14, count, state.adpcm_coeffs,
+                                         state.adpcm_state);
+        }
+        break;
+    default:
+        UNIMPLEMENTED();
+        break;
+    }
+
+    if (!memory) {
         LOG_WARNING(Audio_DSP,
                     "source_id={} buffer_id={} length={}: Invalid physical address {:#010x}",
-                    source_id, buf.buffer_id, buf.length, buf.physical_address);
+                    source_id, state.current_buffer_id, state.current_buffer_length,
+                    state.current_buffer_physical_address);
         state.current_buffer.clear();
-        return true;
+        state.current_sample_number = state.current_buffer_length;
+        state.current_buffer_is_looping = false;
+        return;
     }
 
-    // the first playthrough starts at play_position, loops start at the beginning of the buffer
-    state.current_sample_number = (!buf.has_played) ? buf.play_position : 0;
-    state.current_buffer_physical_address = buf.physical_address;
-    state.current_buffer_length = buf.length;
-    state.current_buffer_mono_or_stereo = buf.mono_or_stereo;
-    state.current_buffer_format = buf.format;
-    state.current_buffer_is_looping = buf.is_looping;
-    state.current_buffer_id = buf.buffer_id;
-    state.last_buffer_id = 0;
-    state.buffer_update = buf.from_queue && !buf.has_played;
-
-    if (buf.is_looping) {
-        buf.has_played = true;
-        state.input_queue.push(buf);
-    }
-
-    // Because our interpolation consumes samples instead of using an index,
-    // let's just consume the samples up to the current sample number.
-    state.current_buffer.erase(
-        state.current_buffer.begin(),
-        std::next(state.current_buffer.begin(), state.current_sample_number));
-
-    LOG_TRACE(Audio_DSP,
-              "source_id={} buffer_id={} from_queue={} current_buffer.size()={}, "
-              "buf.has_played={}, buf.play_position={}",
-              source_id, buf.buffer_id, buf.from_queue, state.current_buffer.size(), buf.has_played,
-              buf.play_position);
-    return true;
+    state.current_buffer.insert(state.current_buffer.end(), samples.begin(), samples.end());
 }
 
 SourceStatus::Status Source::GetCurrentStatus() {
