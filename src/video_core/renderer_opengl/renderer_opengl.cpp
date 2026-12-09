@@ -208,18 +208,17 @@ void RendererOpenGL::PrepareRendertarget() {
         const auto& framebuffer = framebuffer_config[fb_id];
         auto& texture = screen_infos[i].texture;
 
-        const auto color_fill = fb_id == 0 ? regs_lcd.color_fill_top : regs_lcd.color_fill_bottom;
-        if (color_fill.is_enabled) {
-            // Resize the texture to let it be reconfigured
-            texture.width = 1;
-            texture.height = 1;
-        }
-
         if (texture.width != framebuffer.width || texture.height != framebuffer.height ||
             texture.format != framebuffer.color_format) {
-            ConfigureFramebufferTexture(texture, framebuffer, color_fill);
+            ConfigureFramebufferTexture(texture, framebuffer);
         }
-        LoadFBToScreenInfo(framebuffer, screen_infos[i], i == 1, color_fill);
+
+        const auto color_fill = fb_id == 0 ? regs_lcd.color_fill_top : regs_lcd.color_fill_bottom;
+        if (color_fill.is_enabled) {
+            FillScreen(color_fill.AsVector(), screen_infos[i], fill_textures[i]);
+            continue;
+        }
+        LoadFBToScreenInfo(framebuffer, screen_infos[i], i == 1);
     }
 }
 
@@ -276,8 +275,7 @@ void RendererOpenGL::RenderToMailbox(const Layout::FramebufferLayout& layout,
  * Loads framebuffer from emulated memory into the active OpenGL texture.
  */
 void RendererOpenGL::LoadFBToScreenInfo(const Pica::FramebufferConfig& framebuffer,
-                                        ScreenInfo& screen_info, bool right_eye,
-                                        const Pica::ColorFill& color_fill) {
+                                        ScreenInfo& screen_info, bool right_eye) {
 
     if (framebuffer.address_right1 == 0 || framebuffer.address_right2 == 0)
         right_eye = false;
@@ -301,12 +299,8 @@ void RendererOpenGL::LoadFBToScreenInfo(const Pica::FramebufferConfig& framebuff
     // only allows rows to have a memory alignement of 4.
     ASSERT(pixel_stride % 4 == 0);
 
-    if (color_fill.is_enabled ||
-        !rasterizer.AccelerateDisplay(framebuffer, framebuffer_addr, static_cast<u32>(pixel_stride),
+    if (!rasterizer.AccelerateDisplay(framebuffer, framebuffer_addr, static_cast<u32>(pixel_stride),
                                       screen_info)) {
-        u32 width = framebuffer.width;
-        u32 height = framebuffer.height;
-        u8 fill_pixel[3];
         // Reset the screen info's display texture to its own permanent texture
         screen_info.display_texture = screen_info.texture.resource.handle;
         screen_info.display_texcoords = Common::Rectangle<f32>(0.f, 0.f, 1.f, 1.f);
@@ -314,14 +308,6 @@ void RendererOpenGL::LoadFBToScreenInfo(const Pica::FramebufferConfig& framebuff
         rasterizer.FlushRegion(framebuffer_addr, framebuffer.stride * framebuffer.height);
 
         u8* framebuffer_data = system.Memory().GetPhysicalPointer(framebuffer_addr);
-
-        if (color_fill.is_enabled) {
-            memcpy(fill_pixel, color_fill.AsVector().AsArray(), sizeof(fill_pixel));
-            framebuffer_data = fill_pixel;
-            width = 1;
-            height = 1;
-            pixel_stride = 0;
-        }
 
         state.texture_units[0].texture_2d = screen_info.texture.resource.handle;
         state.Apply();
@@ -334,14 +320,32 @@ void RendererOpenGL::LoadFBToScreenInfo(const Pica::FramebufferConfig& framebuff
         //       they differ from the LCD resolution.
         // TODO: Applications could theoretically crash Citra here by specifying too large
         //       framebuffer sizes. We should make sure that this cannot happen.
-        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, width, height, screen_info.texture.gl_format,
-                        screen_info.texture.gl_type, framebuffer_data);
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, framebuffer.width, framebuffer.height,
+                        screen_info.texture.gl_format, screen_info.texture.gl_type,
+                        framebuffer_data);
 
         glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
 
         state.texture_units[0].texture_2d = 0;
         state.Apply();
     }
+}
+
+void RendererOpenGL::FillScreen(Common::Vec3<u8> color, ScreenInfo& screen_info,
+                                const OGLTexture& fill_texture) {
+    const std::array<u8, 4> fill_pixel{color.r(), color.g(), color.b(), 255};
+
+    state.texture_units[0].texture_2d = fill_texture.handle;
+    state.Apply();
+
+    glActiveTexture(GL_TEXTURE0);
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, fill_pixel.data());
+
+    state.texture_units[0].texture_2d = 0;
+    state.Apply();
+
+    screen_info.display_texture = fill_texture.handle;
+    screen_info.display_texcoords = Common::Rectangle<f32>(0.f, 0.f, 1.f, 1.f);
 }
 
 /**
@@ -401,6 +405,21 @@ void RendererOpenGL::InitOpenGLObjects() {
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
 
         screen_info.display_texture = screen_info.texture.resource.handle;
+    }
+
+    for (auto& fill_texture : fill_textures) {
+        fill_texture.Create();
+
+        state.texture_units[0].texture_2d = fill_texture.handle;
+        state.Apply();
+
+        glActiveTexture(GL_TEXTURE0);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 0);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     }
 
     state.texture_units[0].texture_2d = 0;
@@ -467,8 +486,7 @@ void RendererOpenGL::ReloadShader(Settings::StereoRenderOption render_3d) {
 }
 
 void RendererOpenGL::ConfigureFramebufferTexture(TextureInfo& texture,
-                                                 const Pica::FramebufferConfig& framebuffer,
-                                                 const Pica::ColorFill& color_fill) {
+                                                 const Pica::FramebufferConfig& framebuffer) {
     Pica::PixelFormat format = framebuffer.color_format;
     GLint internal_format{};
     u32 width, height;
@@ -476,11 +494,6 @@ void RendererOpenGL::ConfigureFramebufferTexture(TextureInfo& texture,
     texture.format = format;
     width = texture.width = framebuffer.width;
     height = texture.height = framebuffer.height;
-    if (color_fill.is_enabled) {
-        width = 1;
-        height = 1;
-        format = Pica::PixelFormat::RGB8;
-    }
 
     switch (format) {
     case Pica::PixelFormat::RGBA8:

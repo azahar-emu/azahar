@@ -129,6 +129,7 @@ RendererVulkan::RendererVulkan(Core::System& system, Pica::PicaCore& pica_,
     CompileShaders();
     BuildLayouts();
     BuildPipelines();
+    CreateScreenTextures();
     if (secondary_window) {
         secondary_present_window_ptr = std::make_unique<PresentWindow>(
             *secondary_window, instance, scheduler, IsLowRefreshRate());
@@ -169,16 +170,14 @@ void RendererVulkan::PrepareRendertarget() {
         const auto& framebuffer = framebuffer_config[fb_id];
         auto& texture = screen_infos[i].texture;
 
+        texture.width = framebuffer.width;
+        texture.height = framebuffer.height;
+
         const auto color_fill = fb_id == 0 ? regs_lcd.color_fill_top : regs_lcd.color_fill_bottom;
         if (color_fill.is_enabled) {
             screen_infos[i].image_view = texture.image_view;
             FillScreen(color_fill.AsVector(), texture);
             continue;
-        }
-
-        if (texture.width != framebuffer.width || texture.height != framebuffer.height ||
-            texture.format != framebuffer.color_format) {
-            ConfigureFramebufferTexture(texture, framebuffer);
         }
 
         LoadFBToScreenInfo(framebuffer, screen_infos[i], i == 1);
@@ -606,27 +605,20 @@ void RendererVulkan::BuildPipelines() {
     }
 }
 
-void RendererVulkan::ConfigureFramebufferTexture(TextureInfo& texture,
-                                                 const Pica::FramebufferConfig& framebuffer) {
-    vk::Device device = instance.GetDevice();
-    if (texture.image_view) {
-        device.destroyImageView(texture.image_view);
-    }
-    if (texture.image) {
-        vmaDestroyImage(instance.GetAllocator(), texture.image, texture.allocation);
-    }
-
-    const VideoCore::PixelFormat pixel_format =
-        VideoCore::PixelFormatFromGPUPixelFormat(framebuffer.color_format);
-    const vk::Format format = instance.GetTraits(pixel_format).native;
+void RendererVulkan::CreateScreenTextures() {
+    const vk::Device device = instance.GetDevice();
+    // The screen textures only hold the LCD fill color, framebuffers are displayed from the
+    // rasterizer cache.
+    // TODO(PabloMK7): Cleanup all of this code because on practice only the fill texture is used.
+    constexpr vk::Format format = vk::Format::eR8G8B8A8Unorm;
     const vk::ImageCreateInfo image_info = {
         .imageType = vk::ImageType::e2D,
         .format = format,
-        .extent = {framebuffer.width, framebuffer.height, 1},
+        .extent = {1, 1, 1},
         .mipLevels = 1,
         .arrayLayers = 1,
         .samples = vk::SampleCountFlagBits::e1,
-        .usage = vk::ImageUsageFlagBits::eSampled,
+        .usage = vk::ImageUsageFlagBits::eSampled | vk::ImageUsageFlagBits::eTransferDst,
     };
 
     const VmaAllocationCreateInfo alloc_info = {
@@ -638,42 +630,39 @@ void RendererVulkan::ConfigureFramebufferTexture(TextureInfo& texture,
         .pUserData = nullptr,
     };
 
-    VkImage unsafe_image{};
-    VkImageCreateInfo unsafe_image_info = static_cast<VkImageCreateInfo>(image_info);
+    for (auto& info : screen_infos) {
+        TextureInfo& texture = info.texture;
+        VkImage unsafe_image{};
+        VkImageCreateInfo unsafe_image_info = static_cast<VkImageCreateInfo>(image_info);
 
-    VkResult result = vmaCreateImage(instance.GetAllocator(), &unsafe_image_info, &alloc_info,
-                                     &unsafe_image, &texture.allocation, nullptr);
-    if (result != VK_SUCCESS) [[unlikely]] {
-        LOG_CRITICAL(Render_Vulkan, "Failed allocating texture with error {}", result);
-        UNREACHABLE();
+        VkResult result = vmaCreateImage(instance.GetAllocator(), &unsafe_image_info, &alloc_info,
+                                         &unsafe_image, &texture.allocation, nullptr);
+        if (result != VK_SUCCESS) [[unlikely]] {
+            LOG_CRITICAL(Render_Vulkan, "Failed allocating texture with error {}", result);
+            UNREACHABLE();
+        }
+        texture.image = vk::Image{unsafe_image};
+
+        const vk::ImageViewCreateInfo view_info = {
+            .image = texture.image,
+            .viewType = vk::ImageViewType::e2D,
+            .format = format,
+            .subresourceRange{
+                .aspectMask = vk::ImageAspectFlagBits::eColor,
+                .baseMipLevel = 0,
+                .levelCount = 1,
+                .baseArrayLayer = 0,
+                .layerCount = 1,
+            },
+        };
+        texture.image_view = device.createImageView(view_info);
+        info.image_view = texture.image_view;
+
+        FillScreen(Common::MakeVec<u8>(0, 0, 0), texture);
     }
-    texture.image = vk::Image{unsafe_image};
-
-    const vk::ImageViewCreateInfo view_info = {
-        .image = texture.image,
-        .viewType = vk::ImageViewType::e2D,
-        .format = format,
-        .subresourceRange{
-            .aspectMask = vk::ImageAspectFlagBits::eColor,
-            .baseMipLevel = 0,
-            .levelCount = 1,
-            .baseArrayLayer = 0,
-            .layerCount = 1,
-        },
-    };
-    texture.image_view = device.createImageView(view_info);
-
-    texture.width = framebuffer.width;
-    texture.height = framebuffer.height;
-    texture.format = framebuffer.color_format;
 }
 
 void RendererVulkan::FillScreen(Common::Vec3<u8> color, const TextureInfo& texture) {
-    // When loading some 3GX extensions, FillScreen may be called before texture image is available
-    if (!texture.image) {
-        return;
-    }
-
     const vk::ClearColorValue clear_color = {
         .float32 =
             std::array{
@@ -695,9 +684,9 @@ void RendererVulkan::FillScreen(Common::Vec3<u8> color, const TextureInfo& textu
         };
 
         const vk::ImageMemoryBarrier pre_barrier = {
-            .srcAccessMask = vk::AccessFlagBits::eShaderRead | vk::AccessFlagBits::eTransferRead,
+            .srcAccessMask = vk::AccessFlagBits::eShaderRead,
             .dstAccessMask = vk::AccessFlagBits::eTransferWrite,
-            .oldLayout = vk::ImageLayout::eGeneral,
+            .oldLayout = vk::ImageLayout::eUndefined,
             .newLayout = vk::ImageLayout::eTransferDstOptimal,
             .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
             .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
@@ -707,7 +696,7 @@ void RendererVulkan::FillScreen(Common::Vec3<u8> color, const TextureInfo& textu
 
         const vk::ImageMemoryBarrier post_barrier = {
             .srcAccessMask = vk::AccessFlagBits::eTransferWrite,
-            .dstAccessMask = vk::AccessFlagBits::eShaderRead | vk::AccessFlagBits::eTransferRead,
+            .dstAccessMask = vk::AccessFlagBits::eShaderRead,
             .oldLayout = vk::ImageLayout::eTransferDstOptimal,
             .newLayout = vk::ImageLayout::eGeneral,
             .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
