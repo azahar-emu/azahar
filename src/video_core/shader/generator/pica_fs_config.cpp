@@ -512,8 +512,9 @@ void LightConfig::Normalize() {
         lut_sp.enable.Assign(1);
     }
 
-    // A light's shadow is only read with shadow_primary or shadow_secondary
-    if (!shadow_primary && !shadow_secondary) {
+    // - If shadows are disabled globally, then each light's shadowing should be disabled
+    // - A light's shadow is only read with shadow_primary or shadow_secondary
+    if (!enable_shadow || (!shadow_primary && !shadow_secondary)) {
         for (Light& light : lights) {
             light.shadow_enable.Assign(0);
         }
