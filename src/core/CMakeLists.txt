@@ -513,7 +513,7 @@ create_target_directory_groups(citra_core)
 
 target_link_libraries(citra_core PUBLIC citra_common PRIVATE audio_core network video_core input_common)
 target_link_libraries(citra_core PRIVATE Boost::boost Boost::serialization Boost::iostreams httplib)
-target_link_libraries(citra_core PUBLIC dds-ktx PRIVATE atomic cryptopp fmt lodepng open_source_archives)
+target_link_libraries(citra_core PUBLIC dds-ktx PRIVATE cryptopp fmt lodepng open_source_archives)
 
 if (ENABLE_WEB_SERVICE)
     target_link_libraries(citra_core PRIVATE web_service)
@@ -549,6 +549,10 @@ endif()
 if (ENABLE_FFMPEG)
     target_link_libraries(citra_core PRIVATE ${FFMPEG_LIBRARIES})
     target_include_directories(citra_core PRIVATE ${FFMPEG_INCLUDE_DIRS})
+endif()
+
+if (ENABLE_LIBRETRO AND WIN32)
+    target_link_libraries(citra_core PRIVATE atomic)
 endif()
 
 if ("x86_64" IN_LIST ARCHITECTURE OR "arm64" IN_LIST ARCHITECTURE)
