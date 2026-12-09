@@ -26,6 +26,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.preference.PreferenceManager
 import java.lang.NullPointerException
+import kotlin.math.max
 import kotlin.math.min
 import org.citra.citra_emu.CitraApplication
 import org.citra.citra_emu.NativeLibrary
@@ -1177,8 +1178,14 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
         private fun resizeBitmap(context: Context, bitmap: Bitmap, scale: Float): Bitmap {
             // Determine the button size based on the smaller screen dimension.
             // This makes sure the buttons are the same size in both portrait and landscape.
+            // On screens squarer than 16:9 (tablets, foldable inner displays) size the buttons
+            // as if the screen were 16:9, otherwise they grow too large to fit the default
+            // layout and end up overlapping each other or running off the screen edge.
             val dm = context.resources.displayMetrics
-            val minDimension = min(dm.widthPixels, dm.heightPixels)
+            val minDimension = min(
+                min(dm.widthPixels, dm.heightPixels),
+                (max(dm.widthPixels, dm.heightPixels) * 9f / 16f).toInt()
+            )
             return Bitmap.createScaledBitmap(
                 bitmap,
                 (minDimension * scale).toInt(),
