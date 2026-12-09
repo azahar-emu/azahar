@@ -1,6 +1,6 @@
-// Copyright 2016 Citra Emulator Project
-// Licensed under GPLv2 or any later version
-// Refer to the misc/licenses/gplv2.txt file included.
+// Copyright 2016-2026 Citra Emulator Project / Azahar Emulator Project
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
 
 #pragma once
 
@@ -45,5 +45,21 @@ void None(State& state, StereoBuffer16& input, float rate, StereoFrame16& output
  */
 void Linear(State& state, StereoBuffer16& input, float rate, StereoFrame16& output,
             std::size_t& outputi);
+
+/**
+ * @param state Interpolation state.
+ * @param rate Stretch factor, as given to None or Linear.
+ * @param output_count Number of samples to produce.
+ * @return Number of input samples, after the two historical samples, needed to produce
+ *         output_count samples.
+ */
+std::size_t InputSamplesNeeded(const State& state, float rate, std::size_t output_count);
+
+/**
+ * Clears the two historical samples.
+ * @param state Interpolation state.
+ * @return Whether the position has moved past the next input sample.
+ */
+bool ClearHistory(State& state);
 
 } // namespace AudioCore::AudioInterp

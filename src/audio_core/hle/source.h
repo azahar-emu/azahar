@@ -1,16 +1,12 @@
 // Copyright 2016-2026 Citra Emulator Project / Azahar Emulator Project
-// Licensed under GPLv2 or any later version
-// Refer to the misc/licenses/gplv2.txt file included.
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
 
 #pragma once
 
 #include <array>
-#include <vector>
 #include <boost/serialization/array.hpp>
 #include <boost/serialization/deque.hpp>
-#include <boost/serialization/priority_queue.hpp>
-#include <boost/serialization/vector.hpp>
-#include <queue>
 #include "audio_core/audio_types.h"
 #include "audio_core/codec.h"
 #include "audio_core/hle/common.h"
@@ -79,45 +75,28 @@ private:
 
     /// Internal representation of a buffer for our buffer queue
     struct Buffer {
-        PAddr physical_address;
-        u32 length;
-        u8 adpcm_ps;
-        std::array<u16, 2> adpcm_yn;
-        bool adpcm_dirty;
-        bool is_looping;
-        u16 buffer_id;
-
-        MonoOrStereo mono_or_stereo;
-        Format format;
-
-        bool from_queue;
-        u32 play_position; // = 0;
-        bool has_played;   // = false;
+        PAddr physical_address = 0;
+        u32 length = 0;
+        std::array<u16, 2> adpcm_yn = {};
+        bool adpcm_dirty = false;
+        bool is_looping = false;
+        u16 buffer_id = 0;
+        u32 play_position = 0; ///< Starting sample, for the embedded buffer
+        bool has_play_position = false;
 
     private:
         template <class Archive>
         void serialize(Archive& ar, const unsigned int) {
             ar & physical_address;
             ar & length;
-            ar & adpcm_ps;
             ar & adpcm_yn;
             ar & adpcm_dirty;
             ar & is_looping;
             ar & buffer_id;
-            ar & mono_or_stereo;
-            ar & format;
-            ar & from_queue;
             ar & play_position;
-            ar & has_played;
+            ar & has_play_position;
         }
         friend class boost::serialization::access;
-    };
-
-    struct BufferOrder {
-        bool operator()(const Buffer& a, const Buffer& b) const {
-            // Lower buffer_id comes first.
-            return a.buffer_id > b.buffer_id;
-        }
     };
 
     struct SourceState {
@@ -135,7 +114,12 @@ private:
 
         // Buffer queue
 
-        std::priority_queue<Buffer, std::vector<Buffer>, BufferOrder> input_queue = {};
+        Buffer embedded_buffer = {};
+        bool embedded_buffer_pending = false;
+
+        std::array<Buffer, 4> queue = {};
+        u8 queue_filled = 0;
+        u8 queue_next = 0;
         MonoOrStereo mono_or_stereo = MonoOrStereo::Mono;
         Format format = Format::ADPCM;
 
@@ -144,9 +128,9 @@ private:
         u32 current_sample_number = 0;
         PAddr current_buffer_physical_address = 0;
         u32 current_buffer_length = 0;
-        MonoOrStereo current_buffer_mono_or_stereo = MonoOrStereo::Mono;
-        Format current_buffer_format = Format::ADPCM;
         bool current_buffer_is_looping = false;
+        bool current_buffer_adpcm_dirty = false;
+        std::array<u16, 2> current_buffer_adpcm_yn = {};
         AudioInterp::StereoBuffer16 current_buffer = {};
 
         // buffer_id state
@@ -178,21 +162,31 @@ private:
             ar & gain;
             ar & gain_ramp_start;
             ar & gain_ramp_active;
-            ar & input_queue;
+            ar & embedded_buffer;
+            ar & embedded_buffer_pending;
+            ar & queue;
+            ar & queue_filled;
+            ar & queue_next;
             ar & mono_or_stereo;
             ar & format;
             ar & current_sample_number;
             ar & current_buffer_physical_address;
             ar & current_buffer_length;
-            ar & current_buffer_mono_or_stereo;
-            ar & current_buffer_format;
             ar & current_buffer_is_looping;
+            ar & current_buffer_adpcm_dirty;
+            ar & current_buffer_adpcm_yn;
             ar & current_buffer;
             ar & buffer_update;
+            ar & last_buffer_id;
             ar & current_buffer_id;
             ar & adpcm_coeffs;
+            ar & adpcm_state.yn1;
+            ar & adpcm_state.yn2;
             ar & rate_multiplier;
             ar & interpolation_mode;
+            ar & interp_state.xn1;
+            ar & interp_state.xn2;
+            ar & interp_state.fposition;
         }
         friend class boost::serialization::access;
     };
@@ -206,9 +200,21 @@ private:
     void ParseConfig(SourceConfiguration::Configuration& config, const s16_le (&adpcm_coeffs)[16]);
     /// INTERNAL: Generate the current audio output for this frame based on our internal state.
     void GenerateFrame();
-    /// INTERNAL: Dequeues a buffer and does preprocessing on it (decoding, resampling). Puts it
-    /// into current_buffer.
+    /// INTERNAL: Makes the pending embedded buffer, or else the next queued buffer, the current
+    /// buffer. Returns false when there is none.
     bool DequeueBuffer();
+    /// INTERNAL: Whether every sample of the current buffer has been consumed.
+    bool CurrentBufferFinished() const;
+    /// INTERNAL: Starts the next pass of a looping current buffer.
+    void RestartLoop();
+    /// INTERNAL: Copies the ADPCM decoder history into the interpolator history.
+    void LoadAdpcmHistory();
+    /// INTERNAL: Clears the interpolator history. Returns whether it left a silent sample at the
+    /// front of current_buffer.
+    bool ClearInterpolatorHistory();
+    /// INTERNAL: Reads samples of the current buffer from memory until current_buffer holds
+    /// `needed` samples or reaches the end of the buffer.
+    void ReadSamples(std::size_t needed);
     /// INTERNAL: Generates a SourceStatus::Status based on our internal state.
     SourceStatus::Status GetCurrentStatus();
 
