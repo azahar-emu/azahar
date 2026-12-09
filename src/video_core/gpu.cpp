@@ -303,6 +303,19 @@ Result GPU::Execute(const Service::GSP::Command& command) {
 }
 
 void GPU::SetBufferSwap(u32 screen_id, const Service::GSP::FrameBufferInfo& info) {
+    auto& framebuffer = impl->pica.regs.framebuffer_config[screen_id];
+    const u32 mode = info.format & 0x70;
+
+    // With neither the 2D (0x40) nor the 3D (0x20) bit set the screen shows
+    // 800 lines of the left framebuffer instead of 400.
+    if (screen_id == 0) {
+        if (mode == 0x00) {
+            framebuffer.height.Assign(800);
+        } else if (mode == 0x20 || mode == 0x40) {
+            framebuffer.height.Assign(400);
+        }
+    }
+
     // The GSP module does not apply a framebuffer outside GPU visible memory. The right address
     // is used only for the top screen in stereoscopic mode and when it is not zero.
     // Otherwise the left address is used for both eyes.
@@ -312,9 +325,8 @@ void GPU::SetBufferSwap(u32 screen_id, const Service::GSP::FrameBufferInfo& info
     }
 
     // Update framebuffer properties.
-    auto& framebuffer = impl->pica.regs.framebuffer_config[screen_id];
     if (screen_id == 0) {
-        const bool stereoscopic = (info.format & 0x70) == 0x20;
+        const bool stereoscopic = mode == 0x20;
         const PAddr phys_address_right =
             (!stereoscopic || info.address_right == 0)
                 ? *phys_address_left
