@@ -1,6 +1,6 @@
 // Copyright 2016-2026 Citra Emulator Project / Azahar Emulator Project
-// Licensed under GPLv2 or any later version
-// Refer to the misc/licenses/gplv2.txt file included.
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
 
 #pragma once
 
@@ -397,10 +397,12 @@ struct DspConfiguration {
 
         u16_le enable;
         INSERT_PADDING_DSPWORDS(1);
+        /// Number of channels the effect processes, starting at channel 0. The other channels pass
+        /// through unchanged. Value 0 bypasses the effect and value above 4 is ignored.
         u16_le outputs;
         /// The application allocates a block of memory for the DSP to use as a work buffer.
         u32_dsp work_buffer_address;
-        /// Frames to delay by
+        /// Frames to delay by, 0 delays by one frame.
         u16_le frame_count;
 
         // Coefficients
@@ -412,8 +414,8 @@ struct DspConfiguration {
     DelayEffect delay_effect[2];
 
     /**
-     * Reverb effect. This is two comb filters and one all-pass filter in the standard
-     * configuration, plus a pre-delay feeding the tail and a separate early reflection tap.
+     * Reverb effect. Two comb filters, the second one subtracted, an all-pass filter and a low-pass
+     * filter, after a pre-delay, plus a separate early reflection tap.
      */
     struct ReverbEffect {
         /// These dirty flags are set by the application when it updates the fields in this struct.
@@ -427,6 +429,7 @@ struct DspConfiguration {
 
         u16_le enable;
         INSERT_PADDING_DSPWORDS(1);
+        /// Number of channels to be processed, as in DelayEffect.
         u16_le outputs;
 
         /// The application allocates the work buffers the DSP uses for each delay line.
@@ -435,24 +438,24 @@ struct DspConfiguration {
         std::array<u32_dsp, 2> comb_buffer_address;
         u32_dsp all_pass_buffer_address;
 
-        /// Delay line lengths, in frames of samples_per_frame samples each.
+        /// Delay line lengths, in frames of samples_per_frame samples each, 0 is one frame.
         u16_le early_delay_frame_count;
         u16_le pre_delay_frame_count;
         std::array<u16_le, 2> comb_frame_count;
         u16_le all_pass_frame_count;
 
-        // All of the following values are fixed point with 7 fractional bits.
+        // All of the following values are signed fixed point with 7 fractional bits.
 
         /// Gain applied to the early reflection tap.
-        u16_le early_g;
+        s16_le early_g;
         /// Gain applied to the late (comb + all-pass) signal when fused with the early tap.
-        u16_le fused_g;
-        /// All pass fitler coefficient.
-        u16_le all_pass_coef;
+        s16_le fused_g;
+        /// All-pass filter coefficient.
+        s16_le all_pass_coef;
         /// Comb filter feedback coefficients.
-        std::array<u16_le, 2> comb_coef;
+        std::array<s16_le, 2> comb_coef;
 
-        /// Single pole filter in the comb feedback arms.
+        /// Single pole low-pass filter on the all-pass output, a * x[n] + b * y[n - 1].
         s16_le a;
         s16_le b;
     };

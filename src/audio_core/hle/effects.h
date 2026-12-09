@@ -1,6 +1,6 @@
 // Copyright 2026 Citra Emulator Project / Azahar Emulator Project
-// Licensed under GPLv2 or any later version
-// Refer to the misc/licenses/gplv2.txt file included.
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
 
 #pragma once
 
@@ -13,11 +13,54 @@
 #include "audio_core/hle/shared_memory.h"
 #include "common/common_types.h"
 
+// Both effects reproduce the DSP firmware's fixed point arithmetic bit for bit.
+// The firmware keeps the delay lines in the work buffers the application provides. They are kept
+// in HLE instead. The firmware outputs silence until a line has been filled after a reset.
+
 namespace AudioCore::HLE {
 
+/// A delay line of whole audio frames for the four channels.
+class EffectLine final {
+public:
+    /// Sets the length and clears the line.
+    void Reset(u16 frame_count);
+
+    s32 Read(std::size_t channel) const {
+        return buffer[channel][pos];
+    }
+    void Write(std::size_t channel, s64 value) {
+        buffer[channel][pos] = static_cast<s32>(value);
+    }
+    void Advance() {
+        pos = (pos + 1) % buffer[0].size();
+    }
+
+private:
+    // Limits the memory a garbage frame count could allocate (not a real hardware limit).
+    static constexpr u32 max_samples = 4 * native_sample_rate;
+
+    std::array<std::vector<s32>, 4> buffer{};
+    std::size_t pos = 0;
+
+    template <class Archive>
+    void serialize(Archive& ar, const unsigned int) {
+        ar & buffer;
+        ar & pos;
+    }
+    friend class boost::serialization::access;
+};
+
+/**
+ * Delay effect, the echo of DspConfiguration::DelayEffect.
+ *
+ *      y[n] = line[n - N]
+ *      line[n] = (a * (x[n] - g * y[n]) + b * line[n - 1]) / 128
+ */
 class DelayEffect final {
 public:
-    void Reset();
+    DelayEffect() {
+        Configure({});
+    }
 
     void ParseConfig(DspConfiguration::DelayEffect& config, std::size_t index);
 
@@ -28,35 +71,27 @@ public:
     }
 
 private:
-    // Set a max delay to prevent garbage data allocating too much memory.
-    // 4 seconds seems like a reasonable amount.
-    // TODO: Check if real HW limits this in another way.
-    static constexpr u32 max_delay_samples = 4 * native_sample_rate;
-
-    void Resize(u32 samples);
+    void Configure(const DspConfiguration::DelayEffect& config);
 
     bool enabled = false;
-    u32 delay_samples = 0;
+    u16 channels = 0;
+    s16 g = 0;
+    s16 a = 0;
+    s16 b = 0;
 
-    // Coefficients, converted from the s16 Q7 values in shared memory.
-    float g = 0.0f;
-    float a = 0.0f;
-    float b = 0.0f;
-
-    std::array<std::vector<float>, 4> delay_output{};
-    std::array<float, 4> last_output{};
-    std::size_t delay_pos = 0;
+    EffectLine line;
+    // b * line[n - 1] per channel
+    std::array<s32, 4> feedback{};
 
     template <class Archive>
     void serialize(Archive& ar, const unsigned int) {
         ar & enabled;
-        ar & delay_samples;
+        ar & channels;
         ar & g;
         ar & a;
         ar & b;
-        ar & delay_output;
-        ar & last_output;
-        ar & delay_pos;
+        ar & line;
+        ar & feedback;
     }
     friend class boost::serialization::access;
 };
@@ -64,17 +99,22 @@ private:
 /**
  * Reverb effect.
  *
- * Signal chain:
+ * The input goes into two delay lines, the early delay and the pre-delay.
  *
- *      x --> pre delay --> comb 0 + comb 1 -----> all-pass --> late --> * fused_g --+--> y
- *        |                                                                          |
- *        \ --> early delay ------------------> early --> * early_g ---------------- /
+ * The pre-delay output feeds two comb filters. Each one is a delay line whose output is scaled by
+ * its comb coefficient and added back to its input. The output of comb 1 is subtracted from the
+ * output of comb 0.
  *
- * Each comb has a single-pole filter (coeficients a and b) in its feedback arm.
+ * That difference goes through an all-pass filter, then through a low-pass filter that computes
+ * a * x[n] + b * y[n - 1].
+ *
+ * The result is the low-pass output times fused_g plus the early delay output times early_g.
  */
 class ReverbEffect final {
 public:
-    void Reset();
+    ReverbEffect() {
+        Configure({});
+    }
 
     void ParseConfig(DspConfiguration::ReverbEffect& config, std::size_t index);
 
@@ -85,75 +125,39 @@ public:
     }
 
 private:
-    // Set a max delay to prevent garbage data allocating too much memory, as in DelayEffect.
-    static constexpr u32 max_delay_samples = 4 * native_sample_rate;
-
-    // A quadraphonic delay line. All four channels share a length and a read/write position.
-    struct DelayLine {
-        std::array<std::vector<float>, 4> buffer{};
-        u32 length = 0;
-        std::size_t pos = 0;
-
-        void Resize(u32 samples);
-        void Clear();
-
-        bool Empty() const {
-            return length == 0;
-        }
-        float Peek(std::size_t channel) const {
-            return buffer[channel][pos];
-        }
-        void Poke(std::size_t channel, float value) {
-            buffer[channel][pos] = value;
-        }
-        // Advances by one sample.
-        void Advance() {
-            pos = (pos + 1) % length;
-        }
-
-        template <class Archive>
-        void serialize(Archive& ar, const unsigned int) {
-            ar & buffer;
-            ar & length;
-            ar & pos;
-        }
-        friend class boost::serialization::access;
-    };
-
-    // Converts a frame count into a clamped sample count, returns 0 for a bypassed stage.
-    u32 FrameCountToSamples(s16 frame_count, std::size_t index, const char* name) const;
+    void Configure(const DspConfiguration::ReverbEffect& config);
 
     bool enabled = false;
+    u16 channels = 0;
+    s16 early_g = 0;
+    s16 fused_g = 0;
+    s16 all_pass_coef = 0;
+    std::array<s16, 2> comb_coef{};
+    s16 a = 0;
+    s16 b = 0;
 
-    DelayLine pre_delay{};
-    DelayLine early_delay{};
-    std::array<DelayLine, 2> comb{};
-    DelayLine all_pass{};
-
-    // Single-pole filter state, per comb, per channel.
-    std::array<std::array<float, 4>, 2> comb_filter_state{};
-
-    float early_g = 0.0f;
-    float fused_g = 0.0f;
-    float all_pass_coef = 0.0f;
-    std::array<float, 2> comb_coef{};
-    float a = 0.0f;
-    float b = 0.0f;
+    EffectLine early_delay;
+    EffectLine pre_delay;
+    std::array<EffectLine, 2> comb;
+    EffectLine all_pass;
+    // b * low-pass output, per channel
+    std::array<s32, 4> low_pass_feedback{};
 
     template <class Archive>
     void serialize(Archive& ar, const unsigned int) {
         ar & enabled;
-        ar & pre_delay;
-        ar & early_delay;
-        ar & comb;
-        ar & all_pass;
-        ar & comb_filter_state;
+        ar & channels;
         ar & early_g;
         ar & fused_g;
         ar & all_pass_coef;
         ar & comb_coef;
         ar & a;
         ar & b;
+        ar & early_delay;
+        ar & pre_delay;
+        ar & comb;
+        ar & all_pass;
+        ar & low_pass_feedback;
     }
     friend class boost::serialization::access;
 };
