@@ -1023,9 +1023,12 @@ void GSP_GPU::SaveVramSysArea(Kernel::HLERequestContext& ctx) {
     if (top_screen) {
         u8 bytes_per_pixel = bpp_per_format[top_screen->GetPixelFormat()];
         const auto& top_fb = *top_screen;
+        // In 800px mode, the stride is doubled to save every other line of the wide framebuffer.
+        const bool wide = (top_fb.format & 0x70) == 0x00;
+        const u32 src_stride = wide ? top_fb.stride * 2 : top_fb.stride;
         if (top_fb.address_left && bytes_per_pixel != 0 && bytes_per_pixel != 4) {
             CopyFrameBuffer(system, FRAMEBUFFER_SAVE_AREA_TOP_LEFT, top_fb.address_left,
-                            FRAMEBUFFER_WIDTH * bytes_per_pixel, top_fb.stride,
+                            FRAMEBUFFER_WIDTH * bytes_per_pixel, src_stride,
                             TOP_FRAMEBUFFER_HEIGHT);
         } else {
             LOG_DEBUG(Service_GSP, "Invalid framebuffer bound to top left screen, clearing...");
@@ -1034,7 +1037,7 @@ void GSP_GPU::SaveVramSysArea(Kernel::HLERequestContext& ctx) {
         }
         if (top_fb.address_right && bytes_per_pixel != 0 && bytes_per_pixel != 4) {
             CopyFrameBuffer(system, FRAMEBUFFER_SAVE_AREA_TOP_RIGHT, top_fb.address_right,
-                            FRAMEBUFFER_WIDTH * bytes_per_pixel, top_fb.stride,
+                            FRAMEBUFFER_WIDTH * bytes_per_pixel, src_stride,
                             TOP_FRAMEBUFFER_HEIGHT);
         } else {
             LOG_DEBUG(Service_GSP, "Invalid framebuffer bound to top right screen, clearing...");
@@ -1045,6 +1048,10 @@ void GSP_GPU::SaveVramSysArea(Kernel::HLERequestContext& ctx) {
         top_screen->address_left = FRAMEBUFFER_SAVE_AREA_TOP_LEFT;
         top_screen->address_right = FRAMEBUFFER_SAVE_AREA_TOP_RIGHT;
         top_screen->stride = FRAMEBUFFER_WIDTH * bytes_per_pixel;
+        // In 800px mode, force the saved format as 400px 2D mode.
+        if (wide) {
+            top_screen->format = (top_screen->format & ~0x70) | 0x40;
+        }
         force_buffer_swap[0] = true;
     } else {
         LOG_WARNING(Service_GSP, "No top screen bound, skipping capture.");
