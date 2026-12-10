@@ -15,11 +15,15 @@ namespace ConfigurationShared {
 enum class CheckState;
 }
 
+namespace Core {
+class System;
+}
+
 class ConfigureAudio : public QWidget {
     Q_OBJECT
 
 public:
-    explicit ConfigureAudio(bool is_powered_on, QWidget* parent = nullptr);
+    explicit ConfigureAudio(Core::System& system, bool is_powered_on, QWidget* parent = nullptr);
     ~ConfigureAudio() override;
 
     void ApplyConfiguration();
@@ -36,6 +40,7 @@ private:
     void SetInputDeviceFromDeviceID();
     void SetVolumeIndicatorText(int percentage);
     void SetHleFeaturesEnabled();
+    void UpdateSurroundInfo();
 
     void SetupPerGameUI();
 
@@ -43,5 +48,7 @@ private:
     ConfigurationShared::CheckState audio_stretching;
     ConfigurationShared::CheckState realtime_audio;
     ConfigurationShared::CheckState simulate_headphones_plugged;
+    Core::System& system;
+    int sound_output_mode = 0;
     std::unique_ptr<Ui::ConfigureAudio> ui;
 };

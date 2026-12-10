@@ -74,7 +74,6 @@ private:
     int birthmonth = 0;
     int birthday = 0;
     int language_index = 0;
-    int sound_index = 0;
     u8 country_code;
     u16 play_coin;
     bool system_setup;

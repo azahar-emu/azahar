@@ -320,32 +320,6 @@ installed applications.</string>
               </item>
              </widget>
             </item>
-            <item row="8" column="0">
-             <widget class="QLabel" name="label_sound">
-              <property name="text">
-               <string>Sound output mode</string>
-              </property>
-             </widget>
-            </item>
-            <item row="8" column="1">
-             <widget class="QComboBox" name="combo_sound">
-              <item>
-               <property name="text">
-                <string>Mono</string>
-               </property>
-              </item>
-              <item>
-               <property name="text">
-                <string>Stereo</string>
-               </property>
-              </item>
-              <item>
-               <property name="text">
-                <string>Surround</string>
-               </property>
-              </item>
-             </widget>
-            </item>
             <item row="9" column="0">
              <widget class="QLabel" name="label_country">
               <property name="text">
@@ -877,7 +851,6 @@ installed applications.</string>
   <tabstop>combo_birthmonth</tabstop>
   <tabstop>combo_birthday</tabstop>
   <tabstop>combo_language</tabstop>
-  <tabstop>combo_sound</tabstop>
   <tabstop>combo_country</tabstop>
   <tabstop>combo_init_clock</tabstop>
   <tabstop>edit_init_time</tabstop>

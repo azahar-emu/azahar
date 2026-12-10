@@ -1872,18 +1872,23 @@ class SettingsFragmentPresenter(
                     IntSetting.AUDIO_INPUT_TYPE.defaultValue
                 )
             )
-            add(
-                SingleChoiceSetting(
-                    editingSettings,
-                    null,
-                    R.string.sound_output_mode,
-                    0,
-                    R.array.soundOutputModes,
-                    R.array.soundOutputModeValues,
-                    getValue = { SystemSaveGame.getSoundOutputMode() },
-                    setValue = { SystemSaveGame.setSoundOutputMode(it) }
+            if (!isPerApp) {
+                add(
+                    SingleChoiceSetting(
+                        editingSettings,
+                        null,
+                        R.string.sound_output_mode,
+                        0,
+                        R.array.soundOutputModes,
+                        R.array.soundOutputModeValues,
+                        getValue = { SystemSaveGame.getSoundOutputMode() },
+                        setValue = { SystemSaveGame.setSoundOutputMode(it) },
+                        descriptionForValue = {
+                            if (it == 2) R.string.sound_output_mode_surround_description else 0
+                        }
+                    )
                 )
-            )
+            }
         }
     }
 
