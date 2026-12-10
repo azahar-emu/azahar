@@ -25,12 +25,12 @@ u16 GainToFixed(float gain) {
 
 SourceStatus::Status Source::Tick(SourceConfiguration::Configuration& config,
                                   const s16_le (&adpcm_coeffs)[16],
-                                  std::array<QuadFrame32, 3>& intermediate_mixes) {
+                                  IntermediateMixes& intermediate_mixes) {
     if (state.enabled) {
         GenerateFrame();
     }
-    for (std::size_t mix = 0; mix < intermediate_mixes.size(); mix++) {
-        MixInto(intermediate_mixes[mix], mix);
+    for (std::size_t mix = 0; mix < intermediate_mixes.mix.size(); mix++) {
+        MixInto(intermediate_mixes, mix);
     }
 
     // A reset stops the source, so a source enabled in the same frame starts again.
@@ -44,17 +44,36 @@ SourceStatus::Status Source::Tick(SourceConfiguration::Configuration& config,
     return GetCurrentStatus();
 }
 
-void Source::MixInto(QuadFrame32& dest, std::size_t intermediate_mix_id) {
+void Source::MixInto(IntermediateMixes& mixes, std::size_t intermediate_mix_id) {
     if (!state.enabled) {
         return;
     }
-
     const std::array<u16, 4>& gains = state.gain[intermediate_mix_id];
     std::array<u16, 4>& played_gains = state.played_gain[intermediate_mix_id];
-    if (gains == played_gains) {
-        if (gains == std::array<u16, 4>{}) {
-            return;
+    if (gains == played_gains && gains == std::array<u16, 4>{}) {
+        return;
+    }
+
+    // The front channels of mix 0 may skip the surround processing.
+    QuadFrame32& quad = mixes.mix[intermediate_mix_id];
+    if (intermediate_mix_id != 0 || !state.front_bypass) {
+        MixGains(quad, gains, played_gains);
+    } else {
+        QuadFrame32 mixed{};
+        MixGains(mixed, gains, played_gains);
+        for (std::size_t samplei = 0; samplei < samples_per_frame; samplei++) {
+            for (std::size_t channel = 0; channel < 2; channel++) {
+                mixes.front_bypass[samplei][channel] += mixed[samplei][channel];
+                quad[samplei][channel + 2] += mixed[samplei][channel + 2];
+            }
         }
+    }
+    played_gains = gains;
+}
+
+void Source::MixGains(QuadFrame32& dest, const std::array<u16, 4>& gains,
+                      const std::array<u16, 4>& played_gains) const {
+    if (gains == played_gains) {
         const std::array<s32, 4> gain{gains[0], gains[1], gains[2], gains[3]};
         for (std::size_t samplei = 0; samplei < samples_per_frame; samplei++) {
             const s32 left = current_frame[samplei][0];
@@ -90,8 +109,6 @@ void Source::MixInto(QuadFrame32& dest, std::size_t intermediate_mix_id) {
         dest[samplei][2] += (left * gain(2)) >> 15;
         dest[samplei][3] += (right * gain(3)) >> 15;
     }
-
-    played_gains = gains;
 }
 
 void Source::Reset() {
@@ -293,6 +310,7 @@ void Source::ParseConfig(SourceConfiguration::Configuration& config,
             state.embedded_buffer_pending = true;
             state.queue_filled = 0;
             state.fade_in = config.fade_in != 0;
+            state.front_bypass = config.front_bypass != 0;
         }
         LOG_TRACE(Audio_DSP, "enqueuing embedded addr={:#010x} len={} id={} start={}",
                   static_cast<u32>(config.physical_address), static_cast<u32>(config.length),

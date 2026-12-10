@@ -7,6 +7,7 @@
 #include <array>
 #include <boost/serialization/array.hpp>
 #include "audio_core/audio_types.h"
+#include "audio_core/hle/common.h"
 #include "audio_core/hle/effects.h"
 #include "audio_core/hle/shared_memory.h"
 
@@ -25,7 +26,7 @@ public:
 
     /// The aux returns are read from aux_samples and then replaced by the aux sends.
     DspStatus Tick(DspConfiguration& config, IntermediateMixSamples& aux_samples,
-                   const std::array<QuadFrame32, 3>& input);
+                   const IntermediateMixes& input);
 
     StereoFrame16 GetOutput() const {
         return current_frame;
@@ -43,6 +44,7 @@ private:
         std::array<u16, 2> aux_return_volume = {};
 
         std::array<bool, 2> aux_bus_enable = {};
+        std::array<bool, 2> aux_front_bypass = {};
         std::array<QuadFrame32, 3> intermediate_mix_buffer = {};
 
         // Effect index i applies to intermediate_mix_buffer[i + 1].
@@ -59,6 +61,7 @@ private:
             ar & master_volume;
             ar & aux_return_volume;
             ar & aux_bus_enable;
+            ar & aux_front_bypass;
             ar & intermediate_mix_buffer;
             ar & delay_effect;
             ar & reverb_effect;
@@ -79,7 +82,7 @@ private:
     /// INTERNAL: Whether an aux bus is on or has an effect enabled.
     bool IsBusActive(std::size_t bus) const;
     /// INTERNAL: Mix current_frame.
-    void MixCurrentFrame();
+    void MixCurrentFrame(const IntermediateMixes& input);
     /// INTERNAL: Apply the master volume and convert a sample to the output range.
     s16 FinalSample(s32 sample) const;
     /// INTERNAL: Generate DspStatus based on internal state.

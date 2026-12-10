@@ -51,13 +51,13 @@ public:
      * @param config The new configuration we've got for this Source from the application.
      * @param adpcm_coeffs ADPCM coefficients to use if config tells us to use them (may contain
      * invalid values otherwise).
-     * @param intermediate_mixes The three intermediate mixes to mix this source's output into.
+     * @param intermediate_mixes The intermediate mixes to mix this source's output into.
      * @return The current status of this Source. This is given back to the emulated application via
      * SharedMemory.
      */
     SourceStatus::Status Tick(SourceConfiguration::Configuration& config,
                               const s16_le (&adpcm_coeffs)[16],
-                              std::array<QuadFrame32, 3>& intermediate_mixes);
+                              IntermediateMixes& intermediate_mixes);
 
 private:
     const std::size_t source_id;
@@ -108,6 +108,8 @@ private:
         std::array<std::array<u16, 4>, 3> gain = {};
         std::array<std::array<u16, 4>, 3> played_gain = {};
         bool fade_in = false;
+        /// The front channels of mix 0 skip the surround processing.
+        bool front_bypass = false;
 
         // Buffer queue
 
@@ -163,6 +165,7 @@ private:
             ar & gain;
             ar & played_gain;
             ar & fade_in;
+            ar & front_bypass;
             ar & embedded_buffer;
             ar & embedded_buffer_pending;
             ar & queue;
@@ -203,9 +206,13 @@ private:
     void ParseConfig(SourceConfiguration::Configuration& config, const s16_le (&adpcm_coeffs)[16]);
     /// INTERNAL: Generate the current audio output for this frame based on our internal state.
     void GenerateFrame();
-    /// INTERNAL: Mix this source's output into dest, using the gains for the
+    /// INTERNAL: Mix this source's output into the intermediate mixes, using the gains for the
     /// `intermediate_mix_id` intermediate mixer.
-    void MixInto(QuadFrame32& dest, std::size_t intermediate_mix_id);
+    void MixInto(IntermediateMixes& mixes, std::size_t intermediate_mix_id);
+    /// INTERNAL: Add this source's output to dest, ramping from played_gains to gains when they
+    /// differ.
+    void MixGains(QuadFrame32& dest, const std::array<u16, 4>& gains,
+                  const std::array<u16, 4>& played_gains) const;
     /// INTERNAL: Starts a new embedded buffer, or the next queued buffer when the current one has
     /// ended, or ends the source.
     void AdvanceBuffers();

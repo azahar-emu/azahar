@@ -8,11 +8,19 @@
 #include <bit>
 #include <cstddef>
 #include <limits>
+#include "audio_core/audio_types.h"
 #include "common/common_types.h"
 
 namespace AudioCore::HLE {
 
 constexpr std::size_t num_sources = 24;
+
+/// Representation of what the sources mix into.
+struct IntermediateMixes {
+    std::array<QuadFrame32, 3> mix{};
+    /// Front channels that skip the surround processing.
+    StereoFrame32 front_bypass{};
+};
 
 /**
  * Converts a float to unsigned fixed point with the given number of fractional bits, as the DSP
