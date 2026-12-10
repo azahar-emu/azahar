@@ -68,7 +68,7 @@ private:
     void Initialize();
     void Sleep();
     void Wakeup();
-    void FinishPendingSleep();
+    void FinishPendingStop();
 
     void ResetPipes();
     void WriteU16(DspPipe pipe_number, u16 value);
@@ -85,12 +85,18 @@ private:
     DspState dsp_state = DspState::Off;
     std::array<std::vector<u8>, num_dsp_pipe> pipe_data{};
 
-    // On hardware, the DSP firmware enters sleep at its next audio frame, only then sending the
-    // pipe reply and its interrupt, and sets reply register 0 two frames later. We need to emulate
-    // this timing due to races in some games such as NSMB2, where replying immediately causes a
-    // fatal error when opening the home menu.
-    bool sleep_pending = false;
-    u32 sleep_reply_frames = 0;
+    enum class PendingStop : u8 {
+        None,
+        Shutdown,
+        Sleep,
+    };
+
+    // On hardware, the DSP firmware shuts down or enters sleep at its next audio frame and sets
+    // reply register 0 after two (shutdown) or three (sleep) frames. We need to emulate this
+    // timing due to races in some games such as NSMB2, where replying immediately causes a fatal
+    // error when opening the home menu.
+    PendingStop pending_stop = PendingStop::None;
+    u32 reply_frames = 0;
 
 public:
     HLE::DspMemory* dsp_memory;
@@ -121,8 +127,8 @@ private:
                                                      backup_dsp_memory.raw_memory.size());
         ar & dsp_state;
         ar & pipe_data;
-        ar & sleep_pending;
-        ar & sleep_reply_frames;
+        ar & pending_stop;
+        ar & reply_frames;
         ar & sources;
         ar & mixers;
         // interrupt_handler is reregistered when loading state from DSP_DSP
@@ -159,8 +165,8 @@ u16 DspHle::Impl::RecvData(u32 register_number) {
     ASSERT_MSG(register_number == 0, "Unknown register_number {}", register_number);
 
     // Application reads this after requesting DSP shutdown, to verify the DSP has indeed shutdown
-    // or slept. While a sleep is in progress it returns the value the reply will have.
-    if (sleep_pending || sleep_reply_frames > 0) {
+    // or slept. While a shutdown or sleep is in progress it returns the value the reply will have.
+    if (pending_stop != PendingStop::None || reply_frames > 0) {
         return 1;
     }
 
@@ -178,7 +184,7 @@ u16 DspHle::Impl::RecvData(u32 register_number) {
 
 bool DspHle::Impl::RecvDataIsReady(u32 register_number) const {
     ASSERT_MSG(register_number == 0, "Unknown register_number {}", register_number);
-    return !sleep_pending && sleep_reply_frames == 0;
+    return pending_stop == PendingStop::None && reply_frames == 0;
 }
 
 std::vector<u8> DspHle::Impl::PipeRead(DspPipe pipe_number, std::size_t length) {
@@ -243,8 +249,8 @@ void DspHle::Impl::PipeWrite(DspPipe pipe_number, std::span<const u8> buffer) {
         // Implement this.) Applications store away the state of these structs before
         // sleeping and reset it back after wakeup on behalf of the DSP.
 
-        FinishPendingSleep();
-        sleep_reply_frames = 0;
+        FinishPendingStop();
+        reply_frames = 0;
 
         switch (static_cast<StateChange>(buffer[0])) {
         case StateChange::Initialize:
@@ -255,7 +261,7 @@ void DspHle::Impl::PipeWrite(DspPipe pipe_number, std::span<const u8> buffer) {
             break;
         case StateChange::Shutdown:
             LOG_INFO(Audio_DSP, "Application has requested shutdown of DSP hardware");
-            dsp_state = DspState::Off;
+            pending_stop = PendingStop::Shutdown;
             break;
         case StateChange::Wakeup:
             LOG_INFO(Audio_DSP, "Application has requested wakeup of DSP hardware");
@@ -265,7 +271,7 @@ void DspHle::Impl::PipeWrite(DspPipe pipe_number, std::span<const u8> buffer) {
             break;
         case StateChange::Sleep:
             LOG_INFO(Audio_DSP, "Application has requested sleep of DSP hardware");
-            sleep_pending = true;
+            pending_stop = PendingStop::Sleep;
             break;
         default:
             LOG_ERROR(Audio_DSP,
@@ -338,14 +344,19 @@ void DspHle::Impl::Sleep() {
     // of the AAC decoder, probably not.
 }
 
-void DspHle::Impl::FinishPendingSleep() {
-    if (!sleep_pending) {
+void DspHle::Impl::FinishPendingStop() {
+    switch (pending_stop) {
+    case PendingStop::None:
         return;
+    case PendingStop::Shutdown:
+        dsp_state = DspState::Off;
+        break;
+    case PendingStop::Sleep:
+        Sleep();
+        dsp_state = DspState::Sleeping;
+        break;
     }
-    sleep_pending = false;
-    Sleep();
-    AudioPipeWriteStructAddresses();
-    dsp_state = DspState::Sleeping;
+    pending_stop = PendingStop::None;
 }
 
 void DspHle::Impl::Wakeup() {
@@ -444,10 +455,8 @@ StereoFrame16 DspHle::Impl::GenerateCurrentFrame() {
     // Generate intermediate mixes
     for (std::size_t i = 0; i < HLE::num_sources; i++) {
         write.source_statuses.status[i] =
-            sources[i].Tick(read.source_configurations.config[i], read.adpcm_coefficients.coeff[i]);
-        for (std::size_t mix = 0; mix < 3; mix++) {
-            sources[i].MixInto(intermediate_mixes[mix], mix);
-        }
+            sources[i].Tick(read.source_configurations.config[i], read.adpcm_coefficients.coeff[i],
+                            intermediate_mixes);
     }
 
     // Generate final mix
@@ -483,16 +492,18 @@ bool DspHle::Impl::Tick() {
 }
 
 void DspHle::Impl::AudioTickCallback(s64 cycles_late) {
-    if (sleep_pending) {
-        FinishPendingSleep();
-        sleep_reply_frames = 2;
-    } else if (sleep_reply_frames > 0 && --sleep_reply_frames == 0) {
+    if (reply_frames > 0 && --reply_frames == 0) {
         interrupt_handler(InterruptType::Zero, DspPipe::Debug);
     }
 
     if (Tick()) {
         // TODO(merry): Signal all the other interrupts as appropriate.
         interrupt_handler(InterruptType::Pipe, DspPipe::Audio);
+    }
+
+    if (pending_stop != PendingStop::None) {
+        reply_frames = pending_stop == PendingStop::Shutdown ? 2 : 3;
+        FinishPendingStop();
     }
 
     // Reschedule recurrent event

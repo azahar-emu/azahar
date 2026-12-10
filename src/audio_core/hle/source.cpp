@@ -16,12 +16,23 @@
 namespace AudioCore::HLE {
 
 SourceStatus::Status Source::Tick(SourceConfiguration::Configuration& config,
-                                  const s16_le (&adpcm_coeffs)[16]) {
-    ParseConfig(config, adpcm_coeffs);
-
+                                  const s16_le (&adpcm_coeffs)[16],
+                                  std::array<QuadFrame32, 3>& intermediate_mixes) {
+    const bool was_enabled = state.enabled;
     if (state.enabled) {
         GenerateFrame();
     }
+    for (std::size_t mix = 0; mix < intermediate_mixes.size(); mix++) {
+        MixInto(intermediate_mixes[mix], mix);
+    }
+
+    ParseConfig(config, adpcm_coeffs);
+    if (!was_enabled) {
+        // On hardware, the gains do not ramp in the first frame a source plays.
+        state.gain_ramp_start = state.gain;
+        state.gain_ramp_active.fill(false);
+    }
+    AdvanceBuffers();
 
     return GetCurrentStatus();
 }
@@ -126,15 +137,9 @@ void Source::ParseConfig(SourceConfiguration::Configuration& config,
 
     if (config.rate_multiplier_dirty) {
         config.rate_multiplier_dirty.Assign(0);
-        state.rate_multiplier = config.rate_multiplier;
-        LOG_TRACE(Audio_DSP, "source_id={} rate={}", source_id, state.rate_multiplier);
-
-        if (state.rate_multiplier <= 0) {
-            LOG_ERROR(Audio_DSP, "Was given an invalid rate multiplier: source_id={} rate={}",
-                      source_id, state.rate_multiplier);
-            state.rate_multiplier = 1.0f;
-            // Note: Actual firmware starts producing garbage if this occurs.
-        }
+        const float rate = config.rate_multiplier;
+        state.rate_step = AudioInterp::RateToStep(rate);
+        LOG_TRACE(Audio_DSP, "source_id={} rate={} step={:#x}", source_id, rate, state.rate_step);
     }
 
     if (config.adpcm_coefficients_dirty) {
@@ -233,7 +238,8 @@ void Source::ParseConfig(SourceConfiguration::Configuration& config,
             // the pass.
             const u32 end = state.current_buffer_length;
             const std::size_t keep = std::max<std::size_t>(
-                1, end > state.current_sample_number ? end - state.current_sample_number : 0);
+                1, state.carried_samples +
+                       (end > state.current_sample_number ? end - state.current_sample_number : 0));
             if (state.current_buffer.size() > keep) {
                 state.current_buffer.resize(keep);
             }
@@ -315,19 +321,33 @@ void Source::ParseConfig(SourceConfiguration::Configuration& config,
     config.dirty_raw = 0;
 }
 
+void Source::AdvanceBuffers() {
+    if (state.embedded_buffer_pending) {
+        DequeueBuffer();
+        return;
+    }
+    // The interpolator holds the next sample, so it ends a buffer when one sample
+    // is left. That sample is read now and carried to play before the next buffer.
+    if (!state.enabled || RemainingSamples() > 1 || state.current_buffer_is_looping) {
+        return;
+    }
+    if (RemainingSamples() == 1) {
+        ReadSamples(state.carried_samples + 1);
+    }
+    if (DequeueBuffer()) {
+        return;
+    }
+    state.enabled = false;
+    state.buffer_update = true;
+    state.last_buffer_id = state.current_buffer_id;
+    state.current_buffer_id = 0;
+}
+
 void Source::GenerateFrame() {
     current_frame.fill({});
 
-    if (state.embedded_buffer_pending ||
-        (CurrentBufferFinished() && !state.current_buffer_is_looping)) {
-        // TODO(SachinV): Should dequeue happen at the end of the frame generation?
-        if (DequeueBuffer()) {
-            return;
-        }
-        state.enabled = false;
-        state.buffer_update = true;
-        state.last_buffer_id = state.current_buffer_id;
-        state.current_buffer_id = 0;
+    if (state.rate_step == 0) {
+        // On hardware, a rate of exactly +0.0 holds the position and plays silence.
         return;
     }
 
@@ -341,7 +361,15 @@ void Source::GenerateFrame() {
             }
         }
 
-        ReadSamples(AudioInterp::InputSamplesNeeded(state.interp_state, state.rate_multiplier,
+        if ((state.rate_step >> 31) != 0 && !state.current_buffer_is_looping) {
+            // On hardware, a step with bit 31 set ends a non looping buffer immediately.
+            state.current_buffer.clear();
+            state.carried_samples = 0;
+            state.current_sample_number = state.current_buffer_length;
+            continue;
+        }
+
+        ReadSamples(AudioInterp::InputSamplesNeeded(state.interp_state, state.rate_step,
                                                     current_frame.size() - frame_position));
         if (state.current_buffer.empty()) {
             if (state.current_buffer_is_looping) {
@@ -358,16 +386,16 @@ void Source::GenerateFrame() {
 
         switch (state.interpolation_mode) {
         case InterpolationMode::None:
-            AudioInterp::None(state.interp_state, state.current_buffer, state.rate_multiplier,
+            AudioInterp::None(state.interp_state, state.current_buffer, state.rate_step,
                               current_frame, frame_position);
             break;
         case InterpolationMode::Linear:
-            AudioInterp::Linear(state.interp_state, state.current_buffer, state.rate_multiplier,
+            AudioInterp::Linear(state.interp_state, state.current_buffer, state.rate_step,
                                 current_frame, frame_position);
             break;
         case InterpolationMode::Polyphase:
             // TODO(merry): Implement polyphase interpolation
-            AudioInterp::Linear(state.interp_state, state.current_buffer, state.rate_multiplier,
+            AudioInterp::Linear(state.interp_state, state.current_buffer, state.rate_step,
                                 current_frame, frame_position);
             break;
         default:
@@ -377,15 +405,25 @@ void Source::GenerateFrame() {
 
         const std::size_t input_size_after = state.current_buffer.size();
         ASSERT(input_size_after <= input_size_before);
-        state.current_sample_number += static_cast<u32>(input_size_before - input_size_after);
+        const u32 consumed = static_cast<u32>(input_size_before - input_size_after);
+        const u32 carried = std::min(consumed, state.carried_samples);
+        state.carried_samples -= carried;
+        state.current_sample_number += consumed - carried;
     }
 
+    state.current_buffer_played = true;
     state.filters.ProcessFrame(current_frame);
 }
 
 bool Source::CurrentBufferFinished() const {
-    return state.current_buffer.empty() &&
+    return state.current_buffer.size() == state.carried_samples &&
            state.current_sample_number >= state.current_buffer_length;
+}
+
+u32 Source::RemainingSamples() const {
+    return state.current_sample_number < state.current_buffer_length
+               ? state.current_buffer_length - state.current_sample_number
+               : 0;
 }
 
 bool Source::DequeueBuffer() {
@@ -394,6 +432,7 @@ bool Source::DequeueBuffer() {
     if (state.embedded_buffer_pending) {
         buf = state.embedded_buffer;
         state.embedded_buffer_pending = false;
+        state.carried_samples = 0;
         if (buf.has_play_position) {
             state.current_buffer.clear();
             state.current_sample_number = buf.play_position;
@@ -405,8 +444,8 @@ bool Source::DequeueBuffer() {
             state.current_buffer.resize(silent_sample ? 1 : 0);
         }
     } else if (state.queue_filled & (1 << state.queue_next)) {
-        ASSERT_MSG(state.current_buffer.empty(),
-                   "Shouldn't dequeue; we still have data in current_buffer");
+        // Samples of the previous buffer still in current_buffer play before this one.
+        state.carried_samples = static_cast<u32>(state.current_buffer.size());
         buf = state.queue[state.queue_next];
         state.queue_filled &= static_cast<u8>(~(1 << state.queue_next));
         state.queue_next = static_cast<u8>((state.queue_next + 1) % state.queue.size());
@@ -415,6 +454,7 @@ bool Source::DequeueBuffer() {
         return false;
     }
 
+    state.current_buffer_played = false;
     state.current_buffer_physical_address = buf.physical_address;
     state.current_buffer_length = buf.length;
     state.current_buffer_is_looping = buf.is_looping;
@@ -470,7 +510,11 @@ bool Source::ClearInterpolatorHistory() {
     }
     if (moved_past) {
         state.current_buffer.pop_front();
-        state.current_sample_number++;
+        if (state.carried_samples > 0) {
+            state.carried_samples--;
+        } else {
+            state.current_sample_number++;
+        }
         return false;
     }
     state.current_buffer.front() = {};
@@ -481,7 +525,8 @@ void Source::ReadSamples(std::size_t needed) {
     // The firmware reads the buffer from memory as it plays, so applications can change the
     // samples that have not played yet.
     const std::size_t read_count = state.current_buffer.size();
-    const u32 read_position = state.current_sample_number + static_cast<u32>(read_count);
+    const u32 read_position =
+        state.current_sample_number + static_cast<u32>(read_count - state.carried_samples);
     if (read_count >= needed || read_position >= state.current_buffer_length) {
         return;
     }
@@ -530,6 +575,7 @@ void Source::ReadSamples(std::size_t needed) {
                     source_id, state.current_buffer_id, state.current_buffer_length,
                     state.current_buffer_physical_address);
         state.current_buffer.clear();
+        state.carried_samples = 0;
         state.current_sample_number = state.current_buffer_length;
         state.current_buffer_is_looping = false;
         return;
@@ -548,7 +594,9 @@ SourceStatus::Status Source::GetCurrentStatus() {
     ret.current_buffer_id_dirty = state.buffer_update ? 1 : 0;
     state.buffer_update = false;
     ret.sync_count = state.sync_count;
-    ret.buffer_position = state.current_sample_number;
+    ret.buffer_position = state.current_buffer_played ? std::min(state.current_sample_number + 1,
+                                                                 state.current_buffer_length)
+                                                      : state.current_sample_number;
     ret.current_buffer_id = state.current_buffer_id;
     ret.last_buffer_id = state.last_buffer_id;
 
