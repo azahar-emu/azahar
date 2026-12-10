@@ -22,9 +22,15 @@ class SingleChoiceSetting(
     private val getValue: (() -> Int)? = null,
     private val setValue: ((Int) -> Unit)? = null,
     @StringRes override var disabledMessage: Int =
-        R.string.setting_disabled_description_incompatible_setting
+        R.string.setting_disabled_description_incompatible_setting,
+    private val descriptionForValue: ((Int) -> Int)? = null
 ) : SettingsItem(setting, titleId, descriptionId) {
     override val type = TYPE_SINGLE_CHOICE
+
+    private val defaultDescriptionId = descriptionId
+
+    override val descriptionId: Int
+        get() = descriptionForValue?.invoke(selectedValue) ?: defaultDescriptionId
 
     val selectedValue: Int
         get() {

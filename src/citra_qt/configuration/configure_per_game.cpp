@@ -39,7 +39,7 @@ ConfigurePerGame::ConfigurePerGame(QWidget* parent, u64 title_id_, const QString
     game_config = std::make_unique<QtConfig>(config_file_name, QtConfig::ConfigType::PerGameConfig);
 
     const bool is_powered_on = system.IsPoweredOn();
-    audio_tab = std::make_unique<ConfigureAudio>(is_powered_on, this);
+    audio_tab = std::make_unique<ConfigureAudio>(system, is_powered_on, this);
     general_tab = std::make_unique<ConfigureGeneral>(this);
     enhancements_tab = std::make_unique<ConfigureEnhancements>(this);
     layout_tab = std::make_unique<ConfigureLayout>(this);

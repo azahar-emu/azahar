@@ -1,6 +1,6 @@
-// Copyright 2024-2025 Citra Emulator Project / Azahar Emulator Project
-// Licensed under GPLv2 or any later version
-// Refer to the misc/licenses/gplv2.txt file included.
+// Copyright 2024-2026 Citra Emulator Project / Azahar Emulator Project
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
 
 #include "audio_core/hle/hle.h"
 #include "audio_core/lle/lle.h"
@@ -45,7 +45,7 @@ Result ServiceFixture::svcSignalEvent(Handle handle) {
 // dsp::DSP
 Result ServiceFixture::DSP_LoadComponent(const u8* dspfirm_data, size_t size, u8 progmask,
                                          u8 datamask, bool* dspfirm_loaded) {
-    dsp->LoadComponent({dspfirm_data, size});
+    dsp->LoadComponent({dspfirm_data, size}, std::array<u8, 0x214>{});
     *dspfirm_loaded = true;
 
     return ResultSuccess;

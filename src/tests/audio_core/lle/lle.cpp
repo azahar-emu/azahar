@@ -1,6 +1,6 @@
-// Copyright 2023 Citra Emulator Project
-// Licensed under GPLv2 or any later version
-// Refer to the misc/licenses/gplv2.txt file included.
+// Copyright 2023-2026 Citra Emulator Project / Azahar Emulator Project
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
 
 #include <catch2/catch_test_macros.hpp>
 #include <fmt/core.h>
@@ -37,7 +37,7 @@ TEST_CASE("DSP LLE Sanity", "[audio_core][lle]") {
 
         std::vector<u8> firm_file_buf(firm_file.GetSize());
         firm_file.ReadArray(firm_file_buf.data(), firm_file_buf.size());
-        lle.LoadComponent(firm_file_buf);
+        lle.LoadComponent(firm_file_buf, std::array<u8, 0x214>{});
 
         lle.SetInterruptHandler([](Service::DSP::InterruptType type, AudioCore::DspPipe pipe) {
             fmt::print("SetInterruptHandler type={} pipe={}\n", type, pipe);

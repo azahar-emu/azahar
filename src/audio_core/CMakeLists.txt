@@ -22,6 +22,9 @@ add_library(audio_core STATIC EXCLUDE_FROM_ALL
     hle/shared_memory.h
     hle/source.cpp
     hle/source.h
+    hle/surround.cpp
+    hle/surround.h
+    hle/surround_tables.h
     lle/lle.cpp
     lle/lle.h
     input.h

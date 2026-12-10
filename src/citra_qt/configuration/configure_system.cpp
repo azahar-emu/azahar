@@ -381,10 +381,6 @@ void ConfigureSystem::ReadSystemSettings() {
     language_index = cfg->GetSystemLanguage();
     ui->combo_language->setCurrentIndex(language_index);
 
-    // set sound output mode
-    sound_index = cfg->GetSoundOutputMode();
-    ui->combo_sound->setCurrentIndex(sound_index);
-
     // set the country code
     country_code = cfg->GetCountryCode();
     ui->combo_country->setCurrentIndex(ui->combo_country->findData(country_code));
@@ -436,13 +432,6 @@ void ConfigureSystem::ApplyConfiguration() {
         s32 new_language = ui->combo_language->currentIndex();
         if (language_index != new_language) {
             cfg->SetSystemLanguage(static_cast<Service::CFG::SystemLanguage>(new_language));
-            modified = true;
-        }
-
-        // apply sound
-        s32 new_sound = ui->combo_sound->currentIndex();
-        if (sound_index != new_sound) {
-            cfg->SetSoundOutputMode(static_cast<Service::CFG::SoundOutputMode>(new_sound));
             modified = true;
         }
 
@@ -752,7 +741,6 @@ void ConfigureSystem::SetupPerGameUI() {
     ui->label_init_ticks_value->setVisible(false);
     ui->label_console_id->setVisible(false);
     ui->label_mac->setVisible(false);
-    ui->label_sound->setVisible(false);
     ui->label_language->setVisible(false);
     ui->label_country->setVisible(false);
     ui->label_play_coins->setVisible(false);
@@ -769,7 +757,6 @@ void ConfigureSystem::SetupPerGameUI() {
     ui->combo_birthmonth->setVisible(false);
     ui->combo_init_clock->setVisible(false);
     ui->combo_init_ticks_type->setVisible(false);
-    ui->combo_sound->setVisible(false);
     ui->combo_language->setVisible(false);
     ui->combo_country->setVisible(false);
     ui->label_init_time_offset->setVisible(false);

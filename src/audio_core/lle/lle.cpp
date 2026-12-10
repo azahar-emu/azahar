@@ -19,7 +19,6 @@
 #include "common/thread.h"
 #include "core/core.h"
 #include "core/core_timing.h"
-#include "core/hle/service/cfg/cfg.h"
 #include "core/hle/service/dsp/dsp_dsp.h"
 
 namespace AudioCore {
@@ -669,13 +668,7 @@ void DspLle::SetInterruptHandler(
     impl->teakra.SetSemaphoreHandler([ProcessPipeEvent]() { ProcessPipeEvent(false); });
 }
 
-void DspLle::LoadComponent(std::span<const u8> buffer) {
-    // The dsp module fills the component's special segment with the 3D filters (surround
-    // calibration) from the config, or with zeros when it cannot read them.
-    std::array<u8, 0x214> filters{};
-    if (auto cfg = Service::CFG::GetModule(system)) {
-        filters = cfg->Get3dFilters();
-    }
+void DspLle::LoadComponent(std::span<const u8> buffer, std::span<const u8, 0x214> filters) {
     impl->LoadComponent(buffer, filters);
 }
 

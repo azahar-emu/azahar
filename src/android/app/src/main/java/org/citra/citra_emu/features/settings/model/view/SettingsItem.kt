@@ -19,7 +19,7 @@ import org.citra.citra_emu.features.settings.model.AbstractSetting
 abstract class SettingsItem(
     var setting: AbstractSetting<*>?,
     val nameId: Int,
-    val descriptionId: Int
+    open val descriptionId: Int
 ) {
     abstract val type: Int
 
