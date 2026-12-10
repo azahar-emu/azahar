@@ -460,8 +460,8 @@ StereoFrame16 DspHle::Impl::GenerateCurrentFrame() {
     }
 
     // Generate final mix
-    write.dsp_status = mixers.Tick(read.dsp_configuration, read.intermediate_mix_samples,
-                                   write.intermediate_mix_samples, intermediate_mixes);
+    write.dsp_status =
+        mixers.Tick(read.dsp_configuration, write.intermediate_mix_samples, intermediate_mixes);
 
     StereoFrame16 output_frame = mixers.GetOutput();
 

@@ -4,11 +4,28 @@
 
 #include <algorithm>
 #include <cstddef>
+#include "audio_core/hle/common.h"
 #include "audio_core/hle/mixers.h"
 #include "common/assert.h"
 #include "common/logging/log.h"
 
 namespace AudioCore::HLE {
+
+namespace {
+
+u16 VolumeToFixed(float volume) {
+    return static_cast<u16>(std::min<u32>(FloatToFixed(volume, 15), 0x7FFF));
+}
+
+void ScaleFrame(QuadFrame32& frame, u16 volume) {
+    for (auto& sample : frame) {
+        for (auto& value : sample) {
+            value = static_cast<s32>(MulQ15(value, volume));
+        }
+    }
+}
+
+} // Anonymous namespace
 
 void Mixers::Reset() {
     current_frame.fill({});
@@ -27,13 +44,11 @@ void Mixers::Wakeup() {
     backup_frame.fill({});
 }
 
-DspStatus Mixers::Tick(DspConfiguration& config, const IntermediateMixSamples& read_samples,
-                       IntermediateMixSamples& write_samples,
+DspStatus Mixers::Tick(DspConfiguration& config, IntermediateMixSamples& aux_samples,
                        const std::array<QuadFrame32, 3>& input) {
-    AuxReturn(read_samples);
-    AuxSend(write_samples, input);
-
-    ApplyEffects();
+    state.intermediate_mix_buffer[0] = input[0];
+    ProcessAuxBus(0, aux_samples.mix1, input[1]);
+    ProcessAuxBus(1, aux_samples.mix2, input[2]);
 
     MixCurrentFrame();
 
@@ -62,19 +77,19 @@ void Mixers::ParseConfig(DspConfiguration& config) {
 
     if (config.master_volume_dirty) {
         config.master_volume_dirty.Assign(0);
-        state.intermediate_mixer_volume[0] = config.master_volume;
+        state.master_volume = config.master_volume;
         LOG_TRACE(Audio_DSP, "mixers master_volume = {}", config.master_volume);
     }
 
     if (config.aux_return_volume_0_dirty) {
         config.aux_return_volume_0_dirty.Assign(0);
-        state.intermediate_mixer_volume[1] = config.aux_return_volume[0];
+        state.aux_return_volume[0] = VolumeToFixed(config.aux_return_volume[0]);
         LOG_TRACE(Audio_DSP, "mixers aux_return_volume[0] = {}", config.aux_return_volume[0]);
     }
 
     if (config.aux_return_volume_1_dirty) {
         config.aux_return_volume_1_dirty.Assign(0);
-        state.intermediate_mixer_volume[2] = config.aux_return_volume[1];
+        state.aux_return_volume[1] = VolumeToFixed(config.aux_return_volume[1]);
         LOG_TRACE(Audio_DSP, "mixers aux_return_volume[1] = {}", config.aux_return_volume[1]);
     }
 
@@ -168,72 +183,65 @@ void Mixers::DownmixAndMixIntoCurrentFrame(float gain, const QuadFrame32& sample
     UNREACHABLE_MSG("Invalid output_format {}", static_cast<std::size_t>(state.output_format));
 }
 
-void Mixers::AuxReturn(const IntermediateMixSamples& read_samples) {
-    // NOTE: read_samples.mix{1,2}.pcm32 annoyingly have their dimensions in reverse order to
-    // QuadFrame32.
+void Mixers::ProcessAuxBus(std::size_t bus, IntermediateMixSamples::Samples& aux_samples,
+                           const QuadFrame32& input) {
+    // NOTE: aux_samples.pcm32 annoyingly has its dimensions in reverse order to QuadFrame32.
+    QuadFrame32& buffer = state.intermediate_mix_buffer[bus + 1];
 
-    if (state.aux_bus_enable[0]) {
+    // The firmware reads the aux return from the bank it writes the aux send, before writing
+    // the send, so the ARM11 returns the send of two frames before. A bus that is off but has an
+    // effect enabled works the same with its own mix in place of the return.
+    if (state.aux_bus_enable[bus]) {
         for (std::size_t sample = 0; sample < samples_per_frame; sample++) {
             for (std::size_t channel = 0; channel < 4; channel++) {
-                state.intermediate_mix_buffer[1][sample][channel] =
-                    read_samples.mix1.pcm32[channel][sample];
+                buffer[sample][channel] = aux_samples.pcm32[channel][sample];
+                aux_samples.pcm32[channel][sample] = input[sample][channel];
             }
         }
-    }
-
-    if (state.aux_bus_enable[1]) {
+    } else if (IsBusActive(bus)) {
+        buffer = input;
+    } else {
         for (std::size_t sample = 0; sample < samples_per_frame; sample++) {
             for (std::size_t channel = 0; channel < 4; channel++) {
-                state.intermediate_mix_buffer[2][sample][channel] =
-                    read_samples.mix2.pcm32[channel][sample];
+                aux_samples.pcm32[channel][sample] = input[sample][channel];
+            }
+        }
+        return;
+    }
+
+    // A return volume of 0 mutes the bus without scaling it.
+    state.delay_effect[bus].ProcessFrame(buffer);
+    state.reverb_effect[bus].ProcessFrame(buffer);
+    if (state.aux_return_volume[bus] != 0) {
+        ScaleFrame(buffer, state.aux_return_volume[bus]);
+    }
+
+    // On hardware, a bus that is off sends its mix after its effects and return volume.
+    if (!state.aux_bus_enable[bus]) {
+        for (std::size_t sample = 0; sample < samples_per_frame; sample++) {
+            for (std::size_t channel = 0; channel < 4; channel++) {
+                aux_samples.pcm32[channel][sample] = buffer[sample][channel];
             }
         }
     }
 }
 
-void Mixers::AuxSend(IntermediateMixSamples& write_samples,
-                     const std::array<QuadFrame32, 3>& input) {
-    // NOTE: read_samples.mix{1,2}.pcm32 annoyingly have their dimensions in reverse order to
-    // QuadFrame32.
-
-    state.intermediate_mix_buffer[0] = input[0];
-
-    if (state.aux_bus_enable[0]) {
-        for (std::size_t sample = 0; sample < samples_per_frame; sample++) {
-            for (std::size_t channel = 0; channel < 4; channel++) {
-                write_samples.mix1.pcm32[channel][sample] = input[1][sample][channel];
-            }
-        }
-    } else {
-        state.intermediate_mix_buffer[1] = input[1];
-    }
-
-    if (state.aux_bus_enable[1]) {
-        for (std::size_t sample = 0; sample < samples_per_frame; sample++) {
-            for (std::size_t channel = 0; channel < 4; channel++) {
-                write_samples.mix2.pcm32[channel][sample] = input[2][sample][channel];
-            }
-        }
-    } else {
-        state.intermediate_mix_buffer[2] = input[2];
-    }
-}
-
-void Mixers::ApplyEffects() {
-    for (u32 i = 0; i < 2; i++) {
-        state.delay_effect[i].ProcessFrame(state.intermediate_mix_buffer[i + 1]);
-        state.reverb_effect[i].ProcessFrame(state.intermediate_mix_buffer[i + 1]);
-    }
+bool Mixers::IsBusActive(std::size_t bus) const {
+    return state.aux_bus_enable[bus] || state.delay_effect[bus].IsEnabled() ||
+           state.reverb_effect[bus].IsEnabled();
 }
 
 void Mixers::MixCurrentFrame() {
     current_frame.fill({});
 
-    // TODO(SachinV): This is probably not accurate, based on symbols from FE:Fates,
-    // state.intermediate_mixer_volume[0] represents the master volume
-    for (std::size_t mix = 0; mix < 3; mix++) {
-        DownmixAndMixIntoCurrentFrame(state.intermediate_mixer_volume[mix],
-                                      state.intermediate_mix_buffer[mix]);
+    // The master volume scales every mix, and an aux bus only reaches the output when it is on
+    // or has an effect enabled.
+    DownmixAndMixIntoCurrentFrame(state.master_volume, state.intermediate_mix_buffer[0]);
+    for (std::size_t bus = 0; bus < 2; bus++) {
+        if (IsBusActive(bus) && state.aux_return_volume[bus] != 0) {
+            DownmixAndMixIntoCurrentFrame(state.master_volume,
+                                          state.intermediate_mix_buffer[bus + 1]);
+        }
     }
 
     // TODO(merry): Compressor. (We currently assume a disabled compressor.)

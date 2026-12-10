@@ -33,6 +33,11 @@ constexpr u32 FloatToFixed(float value, u32 fraction_bits) {
     return static_cast<u32>(shift < 0 ? mantissa >> -shift : (mantissa << shift) & 0xFFFFFFFF);
 }
 
+/// Multiplies by a Q15 value and floors the result, as the DSP firmware does.
+constexpr s64 MulQ15(s64 value, s64 q15) {
+    return (value * q15) >> 15;
+}
+
 template <typename T>
 constexpr s16 Saturate16(T value) {
     return static_cast<s16>(std::clamp<T>(value, -32768, 32767));

@@ -1,6 +1,6 @@
 // Copyright 2016-2026 Citra Emulator Project / Azahar Emulator Project
-// Licensed under GPLv2 or any later version
-// Refer to the misc/licenses/gplv2.txt file included.
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
 
 #pragma once
 
@@ -23,8 +23,9 @@ public:
     void Sleep();
     void Wakeup();
 
-    DspStatus Tick(DspConfiguration& config, const IntermediateMixSamples& read_samples,
-                   IntermediateMixSamples& write_samples, const std::array<QuadFrame32, 3>& input);
+    /// The aux returns are read from aux_samples and then replaced by the aux sends.
+    DspStatus Tick(DspConfiguration& config, IntermediateMixSamples& aux_samples,
+                   const std::array<QuadFrame32, 3>& input);
 
     StereoFrame16 GetOutput() const {
         return current_frame;
@@ -37,7 +38,9 @@ private:
     using OutputFormat = DspConfiguration::OutputFormat;
 
     struct MixerState {
-        std::array<float, 3> intermediate_mixer_volume = {};
+        float master_volume = 0.0f;
+        /// Unsigned Q15
+        std::array<u16, 2> aux_return_volume = {};
 
         std::array<bool, 2> aux_bus_enable = {};
         std::array<QuadFrame32, 3> intermediate_mix_buffer = {};
@@ -50,7 +53,8 @@ private:
 
         template <class Archive>
         void serialize(Archive& ar, const unsigned int) {
-            ar & intermediate_mixer_volume;
+            ar & master_volume;
+            ar & aux_return_volume;
             ar & aux_bus_enable;
             ar & intermediate_mix_buffer;
             ar & delay_effect;
@@ -64,12 +68,11 @@ private:
 
     /// INTERNAL: Update our internal state based on the current config.
     void ParseConfig(DspConfiguration& config);
-    /// INTERNAL: Read samples from shared memory that have been modified by the ARM11.
-    void AuxReturn(const IntermediateMixSamples& read_samples);
-    /// INTERNAL: Write samples to shared memory for the ARM11 to modify.
-    void AuxSend(IntermediateMixSamples& write_samples, const std::array<QuadFrame32, 3>& input);
-    /// INTERNAL: Apply the delay and reverb effects.
-    void ApplyEffects();
+    /// INTERNAL: Fill the buffer of an aux bus and exchange its samples with the ARM11.
+    void ProcessAuxBus(std::size_t bus, IntermediateMixSamples::Samples& aux_samples,
+                       const QuadFrame32& input);
+    /// INTERNAL: Whether an aux bus is on or has an effect enabled.
+    bool IsBusActive(std::size_t bus) const;
     /// INTERNAL: Mix current_frame.
     void MixCurrentFrame();
     /// INTERNAL: Downmix from quadraphonic to stereo based on status.output_format and accumulate
