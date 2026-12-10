@@ -40,8 +40,8 @@ static void StepOverSamples(State& state, StereoBuffer16& input, u32 step_size,
         }
 
         u64 fraction = fposition & scale_mask;
-        output[outputi++] = fn(fraction, samples[inputi], samples[inputi + 1],
-                               samples[inputi + 2], samples[inputi + 3]);
+        output[outputi++] = fn(fraction, samples[inputi], samples[inputi + 1], samples[inputi + 2],
+                               samples[inputi + 3]);
 
         fposition += step_size;
     }
@@ -63,25 +63,26 @@ void None(State& state, StereoBuffer16& input, u32 step, StereoFrame16& output,
 
 void Linear(State& state, StereoBuffer16& input, u32 step, StereoFrame16& output,
             std::size_t& outputi) {
-    StepOverSamples(state, input, step, output, outputi,
-                    [](u64 fraction, const auto& xm1, const auto& x0, const auto& x1,
-                       const auto& x2) {
-                        // The firmware uses the top 16 bits of the fraction and floors the
-                        // product, the delta saturates.
-                        const s32 fraction16 = static_cast<s32>(fraction >> 8);
-                        std::array<s16, 2> out;
-                        for (std::size_t i = 0; i < 2; i++) {
-                            const s32 delta = std::clamp<s32>(x1[i] - x0[i], -32768, 32767);
-                            out[i] = static_cast<s16>(x0[i] + ((fraction16 * delta) >> 16));
-                        }
-                        return out;
-                    });
+    StepOverSamples(
+        state, input, step, output, outputi,
+        [](u64 fraction, const auto& xm1, const auto& x0, const auto& x1, const auto& x2) {
+            // The firmware uses the top 16 bits of the fraction and floors the
+            // product, the delta saturates.
+            const s32 fraction16 = static_cast<s32>(fraction >> 8);
+            std::array<s16, 2> out;
+            for (std::size_t i = 0; i < 2; i++) {
+                const s32 delta = std::clamp<s32>(x1[i] - x0[i], -32768, 32767);
+                out[i] = static_cast<s16>(x0[i] + ((fraction16 * delta) >> 16));
+            }
+            return out;
+        });
 }
 
 void Polyphase(State& state, StereoBuffer16& input, u32 step, u8 table, StereoFrame16& output,
                std::size_t& outputi) {
     if (table >= PolyphaseTables.size()) {
-        // On hardware, other tables read OOB DSP data. This is not emulated and we play silence instead.
+        // On hardware, other tables read OOB DSP data. This is not emulated and we play silence
+        // instead.
         StepOverSamples(state, input, step, output, outputi,
                         [](u64 fraction, const auto& xm1, const auto& x0, const auto& x1,
                            const auto& x2) { return std::array<s16, 2>{}; });

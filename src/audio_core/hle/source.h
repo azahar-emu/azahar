@@ -226,6 +226,10 @@ private:
     /// INTERNAL: Makes the pending embedded buffer, or else the next queued buffer, the current
     /// buffer. Returns false when there is none.
     bool DequeueBuffer();
+    /// INTERNAL: Resamples current_buffer into current_frame from frame_position on.
+    void Interpolate(std::size_t& frame_position);
+    /// INTERNAL: Plays the end of the stream after its last buffer.
+    void PlayStreamEnd(std::size_t& frame_position);
     /// INTERNAL: Whether every sample of the current buffer has been consumed.
     bool CurrentBufferFinished() const;
     /// INTERNAL: Number of samples of the current buffer not consumed yet.
@@ -234,6 +238,9 @@ private:
     void RestartLoop();
     /// INTERNAL: Copies the ADPCM decoder history into the interpolator history.
     void LoadAdpcmHistory();
+    /// INTERNAL: Writes the ADPCM history the next buffer or pass starts from over the last two
+    /// samples of the current buffer, once they are read.
+    void LoadNextAdpcmHistoryEarly();
     /// INTERNAL: Clears the interpolator history. Returns whether it left a silent sample at the
     /// front of current_buffer.
     bool ClearInterpolatorHistory();
