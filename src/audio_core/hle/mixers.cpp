@@ -24,6 +24,16 @@ void ScaleFrame(QuadFrame32& frame, u16 volume) {
     }
 }
 
+// The soft clip is the cubic y = 1.5u - 0.5u^3 of u = 2x/3 in Q15, so a mix up to 1.5
+// times full scale is compressed rather than clipped.
+s16 SoftClip(s64 sample) {
+    const s64 u = Saturate16(MulQ15(sample, 0x5555));
+    const s64 a = MulQ15(u, 0x6000);
+    const s64 square = MulQ15(a, a);
+    const s64 b = MulQ15(square, -9708);
+    return Saturate16(((b + 0x4000) * a) >> 13);
+}
+
 } // Anonymous namespace
 
 void Mixers::Reset() {
@@ -127,6 +137,12 @@ void Mixers::ParseConfig(DspConfiguration& config) {
         LOG_TRACE(Audio_DSP, "mixers rear_ratio = {}", rear_ratio);
     }
 
+    if (config.clipping_mode_dirty) {
+        config.clipping_mode_dirty.Assign(0);
+        state.soft_clip = config.clipping_mode != 0;
+        LOG_TRACE(Audio_DSP, "mixers clipping_mode = {}", config.clipping_mode);
+    }
+
     if (config.headphones_connected_dirty) {
         config.headphones_connected_dirty.Assign(0);
         // Do nothing. (Note: Whether headphones are connected does affect coefficients used for
@@ -228,9 +244,11 @@ void Mixers::MixCurrentFrame() {
 }
 
 s16 Mixers::FinalSample(s32 sample) const {
-    // TODO(merry): Limiter. (Currently we're performing final mixing assuming a disabled limiter.)
     const s64 scaled = MulQ15(sample, state.master_volume);
-    // Quirk: On hardware, the scaled sample wraps to 24 bits before it is saturated.
+    if (state.soft_clip) {
+        return SoftClip(scaled);
+    }
+    // On hardware, the scaled sample wraps to 24 bits before it is saturated.
     return Saturate16(Wrap24(scaled));
 }
 

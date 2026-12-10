@@ -52,6 +52,7 @@ private:
         OutputFormat output_format = OutputFormat::Stereo;
         /// Signed Q15, 0x8000 is +1.0
         s32 rear_ratio = 0;
+        bool soft_clip = false;
 
         template <class Archive>
         void serialize(Archive& ar, const unsigned int) {
@@ -63,6 +64,7 @@ private:
             ar & reverb_effect;
             ar & output_format;
             ar & rear_ratio;
+            ar & soft_clip;
         }
     };
 
