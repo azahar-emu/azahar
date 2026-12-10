@@ -107,8 +107,12 @@ public:
     virtual void SetInterruptHandler(
         std::function<void(Service::DSP::InterruptType type, DspPipe pipe)> handler) = 0;
 
-    /// Loads the DSP program
-    virtual void LoadComponent(std::span<const u8> buffer) = 0;
+    /**
+     * Loads the DSP program.
+     * @param buffer The DSP program.
+     * @param filters The 3D filters (surround calibration).
+     */
+    virtual void LoadComponent(std::span<const u8> buffer, std::span<const u8, 0x214> filters) = 0;
 
     /// Unloads the DSP program
     virtual void UnloadComponent() = 0;

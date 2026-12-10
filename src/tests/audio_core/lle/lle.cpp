@@ -37,7 +37,7 @@ TEST_CASE("DSP LLE Sanity", "[audio_core][lle]") {
 
         std::vector<u8> firm_file_buf(firm_file.GetSize());
         firm_file.ReadArray(firm_file_buf.data(), firm_file_buf.size());
-        lle.LoadComponent(firm_file_buf);
+        lle.LoadComponent(firm_file_buf, std::array<u8, 0x214>{});
 
         lle.SetInterruptHandler([](Service::DSP::InterruptType type, AudioCore::DspPipe pipe) {
             fmt::print("SetInterruptHandler type={} pipe={}\n", type, pipe);

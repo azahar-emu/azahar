@@ -10,6 +10,7 @@
 #include "audio_core/hle/common.h"
 #include "audio_core/hle/effects.h"
 #include "audio_core/hle/shared_memory.h"
+#include "audio_core/hle/surround.h"
 
 namespace AudioCore::HLE {
 
@@ -21,11 +22,16 @@ public:
 
     void Reset();
 
+    void SetSurroundFilters(const Surround::Filters& filters) {
+        surround_filters = filters;
+    }
+
     void Sleep();
     void Wakeup();
 
-    /// The aux returns are read from aux_samples and then replaced by the aux sends.
-    DspStatus Tick(DspConfiguration& config, IntermediateMixSamples& aux_samples,
+    /// The aux returns are read from aux_samples and then replaced by the aux sends. The
+    /// configuration is read from region, which the surround settings may also write to.
+    DspStatus Tick(SharedMemory& region, IntermediateMixSamples& aux_samples,
                    const IntermediateMixes& input);
 
     StereoFrame16 GetOutput() const {
@@ -56,6 +62,10 @@ private:
         s32 rear_ratio = 0;
         bool soft_clip = false;
 
+        /// The last headphones_connected value, which the surround compares against.
+        u16 headphones_connected = 0;
+        Surround surround;
+
         template <class Archive>
         void serialize(Archive& ar, const unsigned int) {
             ar & master_volume;
@@ -68,14 +78,19 @@ private:
             ar & output_format;
             ar & rear_ratio;
             ar & soft_clip;
+            ar & headphones_connected;
+            ar & surround;
         }
     };
 
     MixerState state;
     MixerState backup_state;
+    Surround::Filters surround_filters{};
 
     /// INTERNAL: Update our internal state based on the current config.
-    void ParseConfig(DspConfiguration& config);
+    void ParseConfig(SharedMemory& region);
+    /// INTERNAL: Update the surruond settings.
+    void ParseSurroundConfig(SharedMemory& region);
     /// INTERNAL: Fill the buffer of an aux bus and exchange its samples with the ARM11.
     void ProcessAuxBus(std::size_t bus, IntermediateMixSamples::Samples& aux_samples,
                        const QuadFrame32& input);
@@ -94,6 +109,7 @@ private:
         ar & backup_frame;
         ar & state;
         ar & backup_state;
+        ar & surround_filters;
     }
     friend class boost::serialization::access;
 };

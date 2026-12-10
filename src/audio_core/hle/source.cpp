@@ -48,23 +48,35 @@ void Source::MixInto(IntermediateMixes& mixes, std::size_t intermediate_mix_id) 
     if (!state.enabled) {
         return;
     }
+    // A source whose front channels enter the surround processing play nothing else.
+    if (state.surround_front && intermediate_mix_id != 0) {
+        return;
+    }
+
     const std::array<u16, 4>& gains = state.gain[intermediate_mix_id];
     std::array<u16, 4>& played_gains = state.played_gain[intermediate_mix_id];
     if (gains == played_gains && gains == std::array<u16, 4>{}) {
         return;
     }
 
-    // The front channels of mix 0 may skip the surround processing.
     QuadFrame32& quad = mixes.mix[intermediate_mix_id];
-    if (intermediate_mix_id != 0 || !state.front_bypass) {
+    StereoFrame32* front = nullptr;
+    if (intermediate_mix_id == 0 && state.front_bypass) {
+        front = &mixes.front_bypass;
+    } else if (state.surround_front) {
+        front = &mixes.surround_front;
+    }
+    if (!front) {
         MixGains(quad, gains, played_gains);
     } else {
         QuadFrame32 mixed{};
         MixGains(mixed, gains, played_gains);
         for (std::size_t samplei = 0; samplei < samples_per_frame; samplei++) {
             for (std::size_t channel = 0; channel < 2; channel++) {
-                mixes.front_bypass[samplei][channel] += mixed[samplei][channel];
-                quad[samplei][channel + 2] += mixed[samplei][channel + 2];
+                (*front)[samplei][channel] += mixed[samplei][channel];
+                if (!state.surround_front) {
+                    quad[samplei][channel + 2] += mixed[samplei][channel + 2];
+                }
             }
         }
     }
@@ -311,6 +323,7 @@ void Source::ParseConfig(SourceConfiguration::Configuration& config,
             state.queue_filled = 0;
             state.fade_in = config.fade_in != 0;
             state.front_bypass = config.front_bypass != 0;
+            state.surround_front = config.surround_front != 0;
         }
         LOG_TRACE(Audio_DSP, "enqueuing embedded addr={:#010x} len={} id={} start={}",
                   static_cast<u32>(config.physical_address), static_cast<u32>(config.length),

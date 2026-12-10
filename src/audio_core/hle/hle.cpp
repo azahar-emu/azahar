@@ -64,6 +64,10 @@ public:
     void SetInterruptHandler(
         std::function<void(Service::DSP::InterruptType type, DspPipe pipe)> handler);
 
+    void SetSurroundFilters(const HLE::Surround::Filters& filters) {
+        mixers.SetSurroundFilters(filters);
+    }
+
 private:
     void Initialize();
     void Sleep();
@@ -460,8 +464,7 @@ StereoFrame16 DspHle::Impl::GenerateCurrentFrame() {
     }
 
     // Generate final mix
-    write.dsp_status =
-        mixers.Tick(read.dsp_configuration, write.intermediate_mix_samples, intermediate_mixes);
+    write.dsp_status = mixers.Tick(read, write.intermediate_mix_samples, intermediate_mixes);
 
     StereoFrame16 output_frame = mixers.GetOutput();
 
@@ -557,7 +560,11 @@ void DspHle::SetInterruptHandler(
     impl->SetInterruptHandler(handler);
 };
 
-void DspHle::LoadComponent(std::span<const u8> component_data) {
+void DspHle::LoadComponent(std::span<const u8> component_data, std::span<const u8, 0x214> filters) {
+    HLE::Surround::Filters surround_filters;
+    std::ranges::copy(filters, surround_filters.begin());
+    impl->SetSurroundFilters(surround_filters);
+
     // HLE doesn't need DSP program. Only log some info here
     LOG_INFO(Service_DSP, "Firmware hash: {:#018x}",
              Common::ComputeHash64<Common::HashAlgo64::CityHash>(component_data.data(),

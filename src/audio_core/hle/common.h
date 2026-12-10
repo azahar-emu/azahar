@@ -5,9 +5,11 @@
 #pragma once
 
 #include <algorithm>
+#include <array>
 #include <bit>
 #include <cstddef>
 #include <limits>
+#include <span>
 #include "audio_core/audio_types.h"
 #include "common/common_types.h"
 
@@ -20,6 +22,8 @@ struct IntermediateMixes {
     std::array<QuadFrame32, 3> mix{};
     /// Front channels that skip the surround processing.
     StereoFrame32 front_bypass{};
+    /// Front channels that enter the surround processing after the panning filters.
+    StereoFrame32 surround_front{};
 };
 
 /**
@@ -83,6 +87,27 @@ constexpr s64 Multiply(s32 value, s16 coefficient) {
 // Effect coefficients have 7 fractional bits.
 constexpr s64 Round7(s64 value) {
     return Wrap40(value + 0x40) >> 7;
+}
+
+constexpr s32 Wrap32(s64 value) {
+    return static_cast<s32>(static_cast<u32>(value));
+}
+
+template <std::size_t size>
+constexpr s64 AbsSum(const std::array<s16, size>& values) {
+    s64 sum = 0;
+    for (const s16 v : values) {
+        sum += v < 0 ? -v : v;
+    }
+    return sum;
+}
+
+constexpr s64 AbsMax(std::span<const s32> values) {
+    s64 max = 0;
+    for (const s32 value : values) {
+        max = std::max<s64>(max, value < 0 ? -static_cast<s64>(value) : value);
+    }
+    return max;
 }
 
 /**

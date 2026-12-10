@@ -45,7 +45,7 @@ Result ServiceFixture::svcSignalEvent(Handle handle) {
 // dsp::DSP
 Result ServiceFixture::DSP_LoadComponent(const u8* dspfirm_data, size_t size, u8 progmask,
                                          u8 datamask, bool* dspfirm_loaded) {
-    dsp->LoadComponent({dspfirm_data, size});
+    dsp->LoadComponent({dspfirm_data, size}, std::array<u8, 0x214>{});
     *dspfirm_loaded = true;
 
     return ResultSuccess;

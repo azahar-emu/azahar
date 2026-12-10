@@ -110,6 +110,9 @@ private:
         bool fade_in = false;
         /// The front channels of mix 0 skip the surround processing.
         bool front_bypass = false;
+        /// Only the front channels of mix 0 play, running the surround processing after the
+        /// panning filters.
+        bool surround_front = false;
 
         // Buffer queue
 
@@ -166,6 +169,7 @@ private:
             ar & played_gain;
             ar & fade_in;
             ar & front_bypass;
+            ar & surround_front;
             ar & embedded_buffer;
             ar & embedded_buffer_pending;
             ar & queue;
