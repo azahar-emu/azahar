@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <bit>
 #include <cstddef>
+#include <limits>
 #include "common/common_types.h"
 
 namespace AudioCore::HLE {
@@ -30,6 +31,16 @@ constexpr u32 FloatToFixed(float value, u32 fraction_bits) {
         return 0;
     }
     return static_cast<u32>(shift < 0 ? mantissa >> -shift : (mantissa << shift) & 0xFFFFFFFF);
+}
+
+template <typename T>
+constexpr s16 Saturate16(T value) {
+    return static_cast<s16>(std::clamp<T>(value, -32768, 32767));
+}
+
+constexpr s32 Saturate32(s64 value) {
+    return static_cast<s32>(
+        std::clamp<s64>(value, std::numeric_limits<s32>::min(), std::numeric_limits<s32>::max()));
 }
 
 // Hardware computes in 40-bit accumulators with saturation off, so results wrap.
