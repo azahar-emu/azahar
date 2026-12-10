@@ -6,7 +6,6 @@
 #include <cstddef>
 #include "audio_core/hle/common.h"
 #include "audio_core/hle/mixers.h"
-#include "common/assert.h"
 #include "common/logging/log.h"
 
 namespace AudioCore::HLE {
@@ -77,7 +76,7 @@ void Mixers::ParseConfig(DspConfiguration& config) {
 
     if (config.master_volume_dirty) {
         config.master_volume_dirty.Assign(0);
-        state.master_volume = config.master_volume;
+        state.master_volume = VolumeToFixed(config.master_volume);
         LOG_TRACE(Audio_DSP, "mixers master_volume = {}", config.master_volume);
     }
 
@@ -120,6 +119,14 @@ void Mixers::ParseConfig(DspConfiguration& config) {
         state.reverb_effect[1].ParseConfig(config.reverb_effect[1], 1);
     }
 
+    if (config.rear_ratio_dirty) {
+        config.rear_ratio_dirty.Assign(0);
+        const u16 rear_ratio = config.rear_ratio;
+        // On hardware, a rear ratio of 0x8000 adds the rear channels at +1.0, not -1.0.
+        state.rear_ratio = rear_ratio == 0x8000 ? 0x8000 : static_cast<s16>(rear_ratio);
+        LOG_TRACE(Audio_DSP, "mixers rear_ratio = {}", rear_ratio);
+    }
+
     if (config.headphones_connected_dirty) {
         config.headphones_connected_dirty.Assign(0);
         // Do nothing. (Note: Whether headphones are connected does affect coefficients used for
@@ -132,55 +139,6 @@ void Mixers::ParseConfig(DspConfiguration& config) {
     }
 
     config.dirty_raw = 0;
-}
-
-static s16 ClampToS16(s32 value) {
-    return static_cast<s16>(std::clamp(value, -32768, 32767));
-}
-
-static std::array<s16, 2> AddAndClampToS16(const std::array<s16, 2>& a,
-                                           const std::array<s16, 2>& b) {
-    return {ClampToS16(static_cast<s32>(a[0]) + static_cast<s32>(b[0])),
-            ClampToS16(static_cast<s32>(a[1]) + static_cast<s32>(b[1]))};
-}
-
-void Mixers::DownmixAndMixIntoCurrentFrame(float gain, const QuadFrame32& samples) {
-    // TODO(merry): Limiter. (Currently we're performing final mixing assuming a disabled limiter.)
-
-    switch (state.output_format) {
-    case OutputFormat::Mono:
-        std::transform(
-            current_frame.begin(), current_frame.end(), samples.begin(), current_frame.begin(),
-            [gain](const std::array<s16, 2>& accumulator,
-                   const std::array<s32, 4>& sample) -> std::array<s16, 2> {
-                // Downmix to mono
-                s16 mono = ClampToS16(static_cast<s32>(
-                    (gain * sample[0] + gain * sample[1] + gain * sample[2] + gain * sample[3]) /
-                    2));
-                // Mix into current frame
-                return AddAndClampToS16(accumulator, {mono, mono});
-            });
-        return;
-
-    case OutputFormat::Surround:
-        // TODO(merry): Implement surround sound.
-        // fallthrough
-
-    case OutputFormat::Stereo:
-        std::transform(
-            current_frame.begin(), current_frame.end(), samples.begin(), current_frame.begin(),
-            [gain](const std::array<s16, 2>& accumulator,
-                   const std::array<s32, 4>& sample) -> std::array<s16, 2> {
-                // Downmix to stereo
-                s16 left = ClampToS16(static_cast<s32>(gain * sample[0] + gain * sample[2]));
-                s16 right = ClampToS16(static_cast<s32>(gain * sample[1] + gain * sample[3]));
-                // Mix into current frame
-                return AddAndClampToS16(accumulator, {left, right});
-            });
-        return;
-    }
-
-    UNREACHABLE_MSG("Invalid output_format {}", static_cast<std::size_t>(state.output_format));
 }
 
 void Mixers::ProcessAuxBus(std::size_t bus, IntermediateMixSamples::Samples& aux_samples,
@@ -232,19 +190,48 @@ bool Mixers::IsBusActive(std::size_t bus) const {
 }
 
 void Mixers::MixCurrentFrame() {
-    current_frame.fill({});
-
-    // The master volume scales every mix, and an aux bus only reaches the output when it is on
-    // or has an effect enabled.
-    DownmixAndMixIntoCurrentFrame(state.master_volume, state.intermediate_mix_buffer[0]);
+    // The firmware sums the mixes in 32 bits, adds the rear channels to the front ones scaled by
+    // the rear ratio, and the master volume scales every mix. An aux bus reaches the output only
+    // when it is on or has an effect enabled.
+    // TODO(merry): Implement surround sound.
+    const auto& buffers = state.intermediate_mix_buffer;
+    std::array<bool, 2> audible;
     for (std::size_t bus = 0; bus < 2; bus++) {
-        if (IsBusActive(bus) && state.aux_return_volume[bus] != 0) {
-            DownmixAndMixIntoCurrentFrame(state.master_volume,
-                                          state.intermediate_mix_buffer[bus + 1]);
+        audible[bus] = IsBusActive(bus) && state.aux_return_volume[bus] != 0;
+    }
+    for (std::size_t sample = 0; sample < samples_per_frame; sample++) {
+        std::array<u32, 4> sum;
+        for (std::size_t channel = 0; channel < 4; channel++) {
+            sum[channel] = static_cast<u32>(buffers[0][sample][channel]);
+            for (std::size_t bus = 0; bus < 2; bus++) {
+                if (audible[bus]) {
+                    sum[channel] += static_cast<u32>(buffers[bus + 1][sample][channel]);
+                }
+            }
+        }
+        std::array<u32, 2> mix;
+        for (std::size_t channel = 0; channel < 2; channel++) {
+            const s64 rear = MulQ15(static_cast<s32>(sum[channel + 2]), state.rear_ratio);
+            mix[channel] = sum[channel] + static_cast<u32>(rear);
+        }
+
+        if (state.output_format == OutputFormat::Mono) {
+            const s16 mono = FinalSample(static_cast<s32>(mix[0] + mix[1]) >> 1);
+            current_frame[sample] = {mono, mono};
+        } else {
+            current_frame[sample] = {FinalSample(static_cast<s32>(mix[0])),
+                                     FinalSample(static_cast<s32>(mix[1]))};
         }
     }
 
     // TODO(merry): Compressor. (We currently assume a disabled compressor.)
+}
+
+s16 Mixers::FinalSample(s32 sample) const {
+    // TODO(merry): Limiter. (Currently we're performing final mixing assuming a disabled limiter.)
+    const s64 scaled = MulQ15(sample, state.master_volume);
+    // Quirk: On hardware, the scaled sample wraps to 24 bits before it is saturated.
+    return Saturate16(Wrap24(scaled));
 }
 
 DspStatus Mixers::GetCurrentStatus() const {

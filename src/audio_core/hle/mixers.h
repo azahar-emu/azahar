@@ -38,8 +38,8 @@ private:
     using OutputFormat = DspConfiguration::OutputFormat;
 
     struct MixerState {
-        float master_volume = 0.0f;
         /// Unsigned Q15
+        u16 master_volume = 0;
         std::array<u16, 2> aux_return_volume = {};
 
         std::array<bool, 2> aux_bus_enable = {};
@@ -50,6 +50,8 @@ private:
         std::array<ReverbEffect, 2> reverb_effect = {};
 
         OutputFormat output_format = OutputFormat::Stereo;
+        /// Signed Q15, 0x8000 is +1.0
+        s32 rear_ratio = 0;
 
         template <class Archive>
         void serialize(Archive& ar, const unsigned int) {
@@ -60,6 +62,7 @@ private:
             ar & delay_effect;
             ar & reverb_effect;
             ar & output_format;
+            ar & rear_ratio;
         }
     };
 
@@ -75,9 +78,8 @@ private:
     bool IsBusActive(std::size_t bus) const;
     /// INTERNAL: Mix current_frame.
     void MixCurrentFrame();
-    /// INTERNAL: Downmix from quadraphonic to stereo based on status.output_format and accumulate
-    /// into current_frame.
-    void DownmixAndMixIntoCurrentFrame(float gain, const QuadFrame32& samples);
+    /// INTERNAL: Apply the master volume and convert a sample to the output range.
+    s16 FinalSample(s32 sample) const;
     /// INTERNAL: Generate DspStatus based on internal state.
     DspStatus GetCurrentStatus() const;
 

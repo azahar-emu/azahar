@@ -48,6 +48,10 @@ constexpr s32 Saturate32(s64 value) {
         std::clamp<s64>(value, std::numeric_limits<s32>::min(), std::numeric_limits<s32>::max()));
 }
 
+constexpr s32 Wrap24(s64 value) {
+    return static_cast<s32>(static_cast<u32>(value) << 8) >> 8;
+}
+
 // Hardware computes in 40-bit accumulators with saturation off, so results wrap.
 constexpr s64 Wrap40(s64 value) {
     return static_cast<s64>(static_cast<u64>(value) << 24) >> 24;
