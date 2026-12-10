@@ -154,6 +154,7 @@ private:
 
         u32 rate_step = 1 << 24;
         InterpolationMode interpolation_mode = InterpolationMode::Polyphase;
+        u8 polyphase_table = 0;
         AudioInterp::State interp_state = {};
 
         // Filter state
@@ -194,8 +195,10 @@ private:
             ar & adpcm_state.yn2;
             ar & rate_step;
             ar & interpolation_mode;
+            ar & polyphase_table;
             ar & interp_state.xn1;
             ar & interp_state.xn2;
+            ar & interp_state.xn3;
             ar & interp_state.fposition;
         }
         friend class boost::serialization::access;

@@ -244,8 +244,10 @@ void Source::ParseConfig(SourceConfiguration::Configuration& config,
     if (config.interpolation_dirty) {
         config.interpolation_dirty.Assign(0);
         state.interpolation_mode = config.interpolation_mode;
-        LOG_TRACE(Audio_DSP, "source_id={} interpolation_mode={}", source_id,
-                  static_cast<std::size_t>(state.interpolation_mode));
+        // The top bit of the table is ignored.
+        state.polyphase_table = config.polyphase_table & 0x7F;
+        LOG_TRACE(Audio_DSP, "source_id={} interpolation_mode={} polyphase_table={}", source_id,
+                  static_cast<std::size_t>(state.interpolation_mode), state.polyphase_table);
     }
 
     if (config.format_dirty || config.embedded_buffer_dirty) {
@@ -432,12 +434,11 @@ void Source::GenerateFrame() {
         const std::size_t input_size_before = state.current_buffer.size();
 
         switch (state.interpolation_mode) {
-        case InterpolationMode::Linear:
-            AudioInterp::Linear(state.interp_state, state.current_buffer, state.rate_step,
-                                current_frame, frame_position);
-            break;
         case InterpolationMode::Polyphase:
-            // TODO(merry): Implement polyphase interpolation
+            AudioInterp::Polyphase(state.interp_state, state.current_buffer, state.rate_step,
+                                   state.polyphase_table, current_frame, frame_position);
+            break;
+        case InterpolationMode::Linear:
             AudioInterp::Linear(state.interp_state, state.current_buffer, state.rate_step,
                                 current_frame, frame_position);
             break;

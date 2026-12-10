@@ -15,9 +15,10 @@ namespace AudioCore::AudioInterp {
 using StereoBuffer16 = std::deque<std::array<s16, 2>>;
 
 struct State {
-    /// Two historical samples.
+    /// Three historical samples. Only polyphase interpolation reads x[n-3].
     std::array<s16, 2> xn1 = {}; ///< x[n-1]
     std::array<s16, 2> xn2 = {}; ///< x[n-2]
+    std::array<s16, 2> xn3 = {}; ///< x[n-3]
     /// Current fractional position.
     u64 fposition = 0;
 };
@@ -45,8 +46,20 @@ void Linear(State& state, StereoBuffer16& input, u32 step, StereoFrame16& output
             std::size_t& outputi);
 
 /**
+ * Polyphase interpolation with 4 tap filters. There is a two sample predelay.
  * @param state Interpolation state.
- * @param step Step, as given to None or Linear.
+ * @param input Input buffer.
+ * @param step Input samples per output sample, with 24 fractional bits.
+ * @param table The firmware's filter table, 0 to 2.
+ * @param output The resampled audio buffer.
+ * @param outputi The index of output to start writing to.
+ */
+void Polyphase(State& state, StereoBuffer16& input, u32 step, u8 table, StereoFrame16& output,
+               std::size_t& outputi);
+
+/**
+ * @param state Interpolation state.
+ * @param step Step, as given to None, Linear or Polyphase.
  * @param output_count Number of samples to produce.
  * @return Number of input samples, after the two historical samples, needed to produce
  *         output_count samples.
@@ -54,7 +67,7 @@ void Linear(State& state, StereoBuffer16& input, u32 step, StereoFrame16& output
 std::size_t InputSamplesNeeded(const State& state, u32 step, std::size_t output_count);
 
 /**
- * Clears the two historical samples.
+ * Clears the historical samples.
  * @param state Interpolation state.
  * @return Whether the position has moved past the next input sample.
  */
