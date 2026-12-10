@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <bit>
+#include <vector>
 #include "audio_core/interpolate.h"
 
 namespace AudioCore::AudioInterp {
@@ -20,7 +21,11 @@ static void StepOverSamples(State& state, StereoBuffer16& input, u32 step_size,
     if (input.empty())
         return;
 
-    input.insert(input.begin(), {state.xn2, state.xn1});
+    // Indexing a deque is slow, so copy the samples to contiguous memory first.
+    std::vector<std::array<s16, 2>> samples;
+    samples.reserve(input.size() + 2);
+    samples.insert(samples.end(), {state.xn2, state.xn1});
+    samples.insert(samples.end(), input.begin(), input.end());
 
     u64 fposition = state.fposition;
     std::size_t inputi = 0;
@@ -28,22 +33,23 @@ static void StepOverSamples(State& state, StereoBuffer16& input, u32 step_size,
     while (outputi < output.size()) {
         inputi = static_cast<std::size_t>(fposition / scale_factor);
 
-        if (inputi + 2 >= input.size()) {
-            inputi = input.size() - 2;
+        if (inputi + 2 >= samples.size()) {
+            inputi = samples.size() - 2;
             break;
         }
 
         u64 fraction = fposition & scale_mask;
-        output[outputi++] = fn(fraction, input[inputi], input[inputi + 1], input[inputi + 2]);
+        output[outputi++] =
+            fn(fraction, samples[inputi], samples[inputi + 1], samples[inputi + 2]);
 
         fposition += step_size;
     }
 
-    state.xn2 = input[inputi];
-    state.xn1 = input[inputi + 1];
+    state.xn2 = samples[inputi];
+    state.xn1 = samples[inputi + 1];
     state.fposition = fposition - inputi * scale_factor;
 
-    input.erase(input.begin(), std::next(input.begin(), inputi + 2));
+    input.erase(input.begin(), std::next(input.begin(), inputi));
 }
 
 void None(State& state, StereoBuffer16& input, u32 step, StereoFrame16& output,
@@ -55,17 +61,17 @@ void None(State& state, StereoBuffer16& input, u32 step, StereoFrame16& output,
 
 void Linear(State& state, StereoBuffer16& input, u32 step, StereoFrame16& output,
             std::size_t& outputi) {
-    // Note on accuracy: Some values that this produces are +/- 1 from the actual firmware.
     StepOverSamples(state, input, step, output, outputi,
                     [](u64 fraction, const auto& x0, const auto& x1, const auto& x2) {
-                        // This is a saturated subtraction. (Verified by black-box fuzzing.)
-                        s64 delta0 = std::clamp<s64>(x1[0] - x0[0], -32768, 32767);
-                        s64 delta1 = std::clamp<s64>(x1[1] - x0[1], -32768, 32767);
-
-                        return std::array<s16, 2>{
-                            static_cast<s16>(x0[0] + fraction * delta0 / scale_factor),
-                            static_cast<s16>(x0[1] + fraction * delta1 / scale_factor),
-                        };
+                        // The firmware uses the top 16 bits of the fraction and floors the
+                        // product, the delta saturates.
+                        const s32 fraction16 = static_cast<s32>(fraction >> 8);
+                        std::array<s16, 2> out;
+                        for (std::size_t i = 0; i < 2; i++) {
+                            const s32 delta = std::clamp<s32>(x1[i] - x0[i], -32768, 32767);
+                            out[i] = static_cast<s16>(x0[i] + ((fraction16 * delta) >> 16));
+                        }
+                        return out;
                     });
 }
 

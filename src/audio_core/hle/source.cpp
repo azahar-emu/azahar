@@ -432,10 +432,6 @@ void Source::GenerateFrame() {
         const std::size_t input_size_before = state.current_buffer.size();
 
         switch (state.interpolation_mode) {
-        case InterpolationMode::None:
-            AudioInterp::None(state.interp_state, state.current_buffer, state.rate_step,
-                              current_frame, frame_position);
-            break;
         case InterpolationMode::Linear:
             AudioInterp::Linear(state.interp_state, state.current_buffer, state.rate_step,
                                 current_frame, frame_position);
@@ -446,7 +442,8 @@ void Source::GenerateFrame() {
                                 current_frame, frame_position);
             break;
         default:
-            UNIMPLEMENTED();
+            AudioInterp::None(state.interp_state, state.current_buffer, state.rate_step,
+                              current_frame, frame_position);
             break;
         }
 
