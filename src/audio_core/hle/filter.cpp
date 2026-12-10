@@ -1,6 +1,6 @@
-// Copyright 2016 Citra Emulator Project
-// Licensed under GPLv2 or any later version
-// Refer to the misc/licenses/gplv2.txt file included.
+// Copyright 2016-2026 Citra Emulator Project / Azahar Emulator Project
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
 
 #include <algorithm>
 #include <array>
@@ -14,16 +14,13 @@ namespace AudioCore::HLE {
 
 void SourceFilters::Reset() {
     Enable(false, false);
+    simple_filter.Reset();
+    biquad_filter.Reset();
 }
 
 void SourceFilters::Enable(bool simple, bool biquad) {
     simple_filter_enabled = simple;
     biquad_filter_enabled = biquad;
-
-    if (!simple)
-        simple_filter.Reset();
-    if (!biquad)
-        biquad_filter.Reset();
 }
 
 void SourceFilters::Configure(SourceConfiguration::Configuration::SimpleFilter config) {
@@ -38,12 +35,12 @@ void SourceFilters::ProcessFrame(StereoFrame16& frame) {
     if (!simple_filter_enabled && !biquad_filter_enabled)
         return;
 
-    if (simple_filter_enabled) {
-        FilterFrame(frame, simple_filter);
-    }
-
     if (biquad_filter_enabled) {
         FilterFrame(frame, biquad_filter);
+    }
+
+    if (simple_filter_enabled) {
+        FilterFrame(frame, simple_filter);
     }
 }
 
@@ -67,7 +64,7 @@ std::array<s16, 2> SourceFilters::SimpleFilter::ProcessSample(const std::array<s
     std::array<s16, 2> y0;
     for (std::size_t i = 0; i < 2; i++) {
         const s32 tmp = (b0 * x0[i] + a1 * y1[i]) >> 15;
-        y0[i] = std::clamp(tmp, -32768, 32767);
+        y0[i] = Saturate16(tmp);
     }
 
     y1 = y0;
@@ -98,10 +95,14 @@ void SourceFilters::BiquadFilter::Configure(
 }
 
 std::array<s16, 2> SourceFilters::BiquadFilter::ProcessSample(const std::array<s16, 2>& x0) {
-    std::array<s16, 2> y0;
+    std::array<s16, 2> out;
+    std::array<s32, 2> y0;
     for (std::size_t i = 0; i < 2; i++) {
-        const s32 tmp = (b0 * x0[i] + b1 * x1[i] + b2 * x2[i] + a1 * y1[i] + a2 * y2[i]) >> 14;
-        y0[i] = std::clamp(tmp, -32768, 32767);
+        const s64 acc = static_cast<s64>(b0) * x0[i] + static_cast<s64>(b1) * x1[i] +
+                        static_cast<s64>(b2) * x2[i] + static_cast<s64>(a1) * y1[i] +
+                        static_cast<s64>(a2) * y2[i];
+        y0[i] = Saturate32(acc) >> 14;
+        out[i] = Saturate16(y0[i]);
     }
 
     x2 = x1;
@@ -109,7 +110,7 @@ std::array<s16, 2> SourceFilters::BiquadFilter::ProcessSample(const std::array<s
     y2 = y1;
     y1 = y0;
 
-    return y0;
+    return out;
 }
 
 } // namespace AudioCore::HLE

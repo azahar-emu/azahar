@@ -1,4 +1,10 @@
+// Copyright 2024-2026 Citra Emulator Project / Azahar Emulator Project
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
+
+#include <algorithm>
 #include <cstdio>
+#include <limits>
 #include <catch2/catch_template_test_macros.hpp>
 #include "audio_core/hle/shared_memory.h"
 #include "common/settings.h"
@@ -67,12 +73,13 @@ TEST_CASE_METHOD(MerryAudio::MerryAudioFixture, "AudioTest-BiquadFilter",
             s32 y2 = 0;
             for (int i = 0; i < 160; i++) {
                 const s32 x0 = (i % 4 == 0 || i % 4 == 1 ? 0x1000 : 0x2000);
-                s32 y0 = ((s32)x0 * (s32)b0 + (s32)x1 * b1 + (s32)x2 * b2 + (s32)a1 * y1 +
-                          (s32)a2 * y2) >>
-                         14;
+                const s64 acc =
+                    (s64)x0 * b0 + (s64)x1 * b1 + (s64)x2 * b2 + (s64)a1 * y1 + (s64)a2 * y2;
 
-                y0 = std::clamp(y0, -32768, 32767);
-                expected_output[i] = y2;
+                const s32 y0 = (s32)std::clamp<s64>(acc, std::numeric_limits<s32>::min(),
+                                                    std::numeric_limits<s32>::max()) >>
+                               14;
+                expected_output[i] = std::clamp(y2, -32768, 32767);
 
                 x2 = x1;
                 x1 = x0;

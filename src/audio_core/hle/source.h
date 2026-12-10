@@ -104,9 +104,10 @@ private:
 
         // Mixing
 
-        std::array<std::array<float, 4>, 3> gain = {};
-        std::array<std::array<float, 4>, 3> gain_ramp_start = {};
-        std::array<bool, 3> gain_ramp_active = {};
+        /// Gains in unsigned Q15, as configured and as last played.
+        std::array<std::array<u16, 4>, 3> gain = {};
+        std::array<std::array<u16, 4>, 3> played_gain = {};
+        bool fade_in = false;
 
         // Buffer queue
 
@@ -160,8 +161,8 @@ private:
             ar & enabled;
             ar & sync_count;
             ar & gain;
-            ar & gain_ramp_start;
-            ar & gain_ramp_active;
+            ar & played_gain;
+            ar & fade_in;
             ar & embedded_buffer;
             ar & embedded_buffer_pending;
             ar & queue;

@@ -1,6 +1,6 @@
-// Copyright 2016 Citra Emulator Project
-// Licensed under GPLv2 or any later version
-// Refer to the misc/licenses/gplv2.txt file included.
+// Copyright 2016-2026 Citra Emulator Project / Azahar Emulator Project
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
 
 #pragma once
 
@@ -107,8 +107,8 @@ private:
         // Internal state
         std::array<s16, 2> x1;
         std::array<s16, 2> x2;
-        std::array<s16, 2> y1;
-        std::array<s16, 2> y2;
+        std::array<s32, 2> y1;
+        std::array<s32, 2> y2;
     } biquad_filter;
 };
 
