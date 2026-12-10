@@ -26,34 +26,32 @@ struct State {
  * No interpolation. This is equivalent to a zero-order hold. There is a two-sample predelay.
  * @param state Interpolation state.
  * @param input Input buffer.
- * @param rate Stretch factor. Must be a positive non-zero value.
- *             rate > 1.0 performs decimation and rate < 1.0 performs upsampling.
+ * @param step Input samples per output sample, with 24 fractional bits.
  * @param output The resampled audio buffer.
  * @param outputi The index of output to start writing to.
  */
-void None(State& state, StereoBuffer16& input, float rate, StereoFrame16& output,
+void None(State& state, StereoBuffer16& input, u32 step, StereoFrame16& output,
           std::size_t& outputi);
 
 /**
  * Linear interpolation. This is equivalent to a first-order hold. There is a two-sample predelay.
  * @param state Interpolation state.
  * @param input Input buffer.
- * @param rate Stretch factor. Must be a positive non-zero value.
- *             rate > 1.0 performs decimation and rate < 1.0 performs upsampling.
+ * @param step Input samples per output sample, with 24 fractional bits.
  * @param output The resampled audio buffer.
  * @param outputi The index of output to start writing to.
  */
-void Linear(State& state, StereoBuffer16& input, float rate, StereoFrame16& output,
+void Linear(State& state, StereoBuffer16& input, u32 step, StereoFrame16& output,
             std::size_t& outputi);
 
 /**
  * @param state Interpolation state.
- * @param rate Stretch factor, as given to None or Linear.
+ * @param step Step, as given to None or Linear.
  * @param output_count Number of samples to produce.
  * @return Number of input samples, after the two historical samples, needed to produce
  *         output_count samples.
  */
-std::size_t InputSamplesNeeded(const State& state, float rate, std::size_t output_count);
+std::size_t InputSamplesNeeded(const State& state, u32 step, std::size_t output_count);
 
 /**
  * Clears the two historical samples.
@@ -61,5 +59,12 @@ std::size_t InputSamplesNeeded(const State& state, float rate, std::size_t outpu
  * @return Whether the position has moved past the next input sample.
  */
 bool ClearHistory(State& state);
+
+/**
+ * Converts a source's rate multiplier to the step the DSP firmware uses.
+ * @param rate The rate multiplier.
+ * @return The step, with 24 fractional bits.
+ */
+u32 RateToStep(float rate);
 
 } // namespace AudioCore::AudioInterp

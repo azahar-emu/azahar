@@ -1,6 +1,6 @@
 // Copyright 2016-2026 Citra Emulator Project / Azahar Emulator Project
-// Licensed under GPLv2 or any later version
-// Refer to the misc/licenses/gplv2.txt file included.
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
 
 #include <algorithm>
 #include <cstddef>
@@ -30,14 +30,15 @@ void Mixers::Wakeup() {
 DspStatus Mixers::Tick(DspConfiguration& config, const IntermediateMixSamples& read_samples,
                        IntermediateMixSamples& write_samples,
                        const std::array<QuadFrame32, 3>& input) {
-    ParseConfig(config);
-
     AuxReturn(read_samples);
     AuxSend(write_samples, input);
 
     ApplyEffects();
 
     MixCurrentFrame();
+
+    // The new configuration applies from the next frame, as the DSP firmware does
+    ParseConfig(config);
 
     return GetCurrentStatus();
 }
