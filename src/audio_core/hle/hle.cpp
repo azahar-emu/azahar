@@ -115,8 +115,6 @@ private:
     }};
     HLE::Mixers mixers{};
 
-    HLE::DspMemory backup_dsp_memory;
-
     DspHle& parent;
     Core::Timing& core_timing;
     Core::TimingEventType* tick_event{};
@@ -127,8 +125,6 @@ private:
 
     template <class Archive>
     void serialize(Archive& ar, const unsigned int) {
-        ar& boost::serialization::make_binary_object(backup_dsp_memory.raw_memory.data(),
-                                                     backup_dsp_memory.raw_memory.size());
         ar & dsp_state;
         ar & pipe_data;
         ar & pending_stop;
@@ -249,10 +245,6 @@ void DspHle::Impl::PipeWrite(DspPipe pipe_number, std::span<const u8> buffer) {
             Sleep = 3,
         };
 
-        // Waking up from sleep garbles some of the structs in the memory region. (TODO:
-        // Implement this.) Applications store away the state of these structs before
-        // sleeping and reset it back after wakeup on behalf of the DSP.
-
         FinishPendingStop();
         reply_frames = 0;
 
@@ -336,16 +328,16 @@ void DspHle::Impl::Initialize() {
 }
 
 void DspHle::Impl::Sleep() {
-    // TODO(PabloMK7): This is NOT the right way to do this,
-    // but it is close enough. What state is saved on
-    // real hardware still not figured out.
-    backup_dsp_memory.raw_memory = dsp_memory->raw_memory;
-    mixers.Sleep();
-    for (auto& s : sources) {
-        s.Sleep();
+    // On hardware, the firmware copies its state over region 0 from dsp_status on. Applications
+    // keep a copy of it while the DSP sleeps and put it back before the wakeup.
+    HLE::DspSleepState sleep_state{};
+    const HLE::SharedMemory& last_frame = WriteRegion();
+    for (std::size_t i = 0; i < HLE::num_sources; i++) {
+        sources[i].SaveSleepState(sleep_state.sources[i]);
+        sleep_state.statuses[i] = last_frame.source_statuses.status[i];
     }
-    // TODO(PabloMK7): Figure out if we need to save the state
-    // of the AAC decoder, probably not.
+    mixers.SaveSleepState(sleep_state);
+    std::memcpy(&dsp_memory->region_0.dsp_status, &sleep_state, sizeof(sleep_state));
 }
 
 void DspHle::Impl::FinishPendingStop() {
@@ -364,14 +356,23 @@ void DspHle::Impl::FinishPendingStop() {
 }
 
 void DspHle::Impl::Wakeup() {
-    // TODO(PabloMK7): This is NOT the right way to do this,
-    // but it is close enough. What state is restored on
-    // real hardware still not figured out.
-    dsp_memory->raw_memory = backup_dsp_memory.raw_memory;
-    backup_dsp_memory.raw_memory.fill(0);
-    mixers.Wakeup();
-    for (auto& s : sources) {
-        s.Wakeup();
+    HLE::DspSleepState sleep_state;
+    std::memcpy(&sleep_state, &dsp_memory->region_0.dsp_status, sizeof(sleep_state));
+    // The firmware clears these structures of both regions, as on initialize.
+    const auto clear = [](auto& object) { std::memset(&object, 0, sizeof(object)); };
+    for (HLE::SharedMemory* region : {&dsp_memory->region_0, &dsp_memory->region_1}) {
+        clear(region->dsp_configuration);
+        clear(region->dsp_status);
+        clear(region->source_configurations);
+        clear(region->source_statuses);
+        clear(region->adpcm_coefficients);
+        clear(region->final_samples);
+        clear(region->intermediate_mix_samples);
+        clear(region->dsp_debug);
+    }
+    mixers.RestoreSleepState(sleep_state);
+    for (std::size_t i = 0; i < HLE::num_sources; i++) {
+        sources[i].RestoreSleepState(sleep_state.sources[i], sleep_state.statuses[i]);
     }
     aac_decoder->Reset();
     ResetPipes();

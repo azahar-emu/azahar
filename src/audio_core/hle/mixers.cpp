@@ -42,16 +42,40 @@ void Mixers::Reset() {
     state.surround.Reset(surround_filters);
 }
 
-void Mixers::Sleep() {
-    backup_state = state;
-    backup_frame = current_frame;
+void Mixers::SaveSleepState(DspSleepState& sleep_state) const {
+    auto& config = sleep_state.config;
+    config = {};
+    config.master_volume.value = state.master_volume;
+    for (std::size_t i = 0; i < 2; i++) {
+        config.aux_return_volume[i].value = state.aux_return_volume[i];
+        config.aux_front_bypass[i] = state.aux_front_bypass[i];
+        config.aux_bus_enable[i] = state.aux_bus_enable[i];
+    }
+    config.output_format = state.output_format;
+    config.clipping_mode = state.soft_clip;
+    config.headphones_connected = state.headphones_connected;
+    config.surround_depth = state.surround.GetDepth();
+    config.surround_iir_enable = state.surround.GetIirEnable();
+    config.rear_ratio = static_cast<u16>(state.rear_ratio);
 }
 
-void Mixers::Wakeup() {
-    state = backup_state;
-    current_frame = backup_frame;
-    backup_state = {};
-    backup_frame.fill({});
+void Mixers::RestoreSleepState(const DspSleepState& sleep_state) {
+    // On hardware, the effects, the frames being output and the surround settings other than the
+    // headphones keep running across a sleep. A wakeup sets the output format to stereo and
+    // switches the surround to speakers, which clears its filter history.
+    state.output_format = OutputFormat::Stereo;
+    state.headphones_connected = 0;
+    state.surround.SetHeadphones(false);
+    const auto& config = sleep_state.config;
+    state.master_volume = config.master_volume.value;
+    for (std::size_t i = 0; i < 2; i++) {
+        state.aux_return_volume[i] = config.aux_return_volume[i].value;
+        state.aux_front_bypass[i] = config.aux_front_bypass[i] != 0;
+        state.aux_bus_enable[i] = config.aux_bus_enable[i] != 0;
+    }
+    state.soft_clip = config.clipping_mode != 0;
+    const u16 rear_ratio = config.rear_ratio;
+    state.rear_ratio = rear_ratio == 0x8000 ? 0x8000 : static_cast<s16>(rear_ratio);
 }
 
 DspStatus Mixers::Tick(SharedMemory& region, IntermediateMixSamples& aux_samples,
