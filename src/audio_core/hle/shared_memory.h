@@ -6,6 +6,7 @@
 
 #include <array>
 #include <cstddef>
+#include <cstring>
 #include <memory>
 #include <type_traits>
 #include <boost/serialization/access.hpp>
@@ -41,22 +42,35 @@ constexpr u32 region1_offset = 0x70000;
  * sensible choice of keeping that little-endian. There are also some exceptions such as the
  * IntermediateMixSamples structure, which is little-endian.
  *
- * This struct implements the conversion to and from this middle-endianness.
+ * This struct implements the conversion to and from this middle-endianness. The unaligned form is
+ * for 32-bit values at offsets that are not aligned.
  */
-struct u32_dsp {
-    u32_dsp() = default;
+template <bool aligned>
+struct u32_dsp_t {
+    u32_dsp_t() = default;
     operator u32() const {
-        return Convert(storage);
+        if constexpr (aligned) {
+            return Convert(storage);
+        } else {
+            u32_le value;
+            std::memcpy(&value, storage.data(), sizeof(value));
+            return Convert(value);
+        }
     }
     void operator=(u32 new_value) {
-        storage = Convert(new_value);
+        if constexpr (aligned) {
+            storage = Convert(new_value);
+        } else {
+            const u32_le value = Convert(new_value);
+            std::memcpy(storage.data(), &value, sizeof(value));
+        }
     }
 
 private:
     static constexpr u32 Convert(u32 value) {
         return (value << 16) | (value >> 16);
     }
-    u32_le storage;
+    std::conditional_t<aligned, u32_le, std::array<u8, 4>> storage;
 
     template <class Archive>
     void serialize(Archive& ar, const unsigned int) {
@@ -64,7 +78,12 @@ private:
     }
     friend class boost::serialization::access;
 };
+using u32_dsp = u32_dsp_t<true>;
+using u32_dsp_unaligned = u32_dsp_t<false>;
 static_assert(std::is_trivially_copyable<u32_dsp>::value, "u32_dsp isn't trivially copyable");
+static_assert(std::is_trivially_copyable<u32_dsp_unaligned>::value,
+              "u32_dsp_unaligned isn't trivially copyable");
+static_assert(sizeof(u32_dsp_unaligned) == 4 && alignof(u32_dsp_unaligned) == 1);
 
 // There are 15 structures in each memory region. A table of them in the order they appear in memory
 // is presented below:
@@ -554,6 +573,78 @@ struct SurroundIir {
     std::array<u32_dsp, 5> coefficients;
 };
 ASSERT_DSP_STRUCT(SurroundIir, 0x14);
+
+/// The saved playback state of a source made by the firmware on sleep.
+struct SourceSleepRecord {
+    /// DSP addresses of the firmware's other structures of this source
+    std::array<u16_le, 2> firmware_pointers;
+    /// 0x2 for an ADPCM buffer, 0xE for an ADPCM buffer from the queue
+    u16_le decoder_flags;
+    u32_dsp_unaligned physical_address;
+    std::array<u32_dsp_unaligned, 2> length;
+    union {
+        u16_le flags_raw;
+        BitField<0, 2, u16> queue_next;
+        BitField<8, 4, u16> queue_filled;
+        BitField<13, 1, u16> is_looping;
+        BitField<14, 1, u16> is_playing;
+        BitField<15, 1, u16> keeps_adpcm_history;
+    };
+    /// Resampler position with 24 fractional bits
+    u32_dsp fposition;
+    /// The SourceConfiguration flags1_raw
+    u16_le flags1_raw;
+    /// The queue mask as last written by the application
+    u16_le queue_mask;
+    std::array<SourceConfiguration::Configuration::Buffer, 4> queue;
+    std::array<s16_le, 16> adpcm_coeffs;
+    INSERT_PADDING_DSPWORDS(1);
+    u16_le adpcm_ps;
+    std::array<s16_le, 2> adpcm_yn;
+    /// The ADPCM values the current buffer started from
+    u16_le buffer_adpcm_ps;
+    std::array<s16_le, 2> buffer_adpcm_yn;
+    INSERT_PADDING_DSPWORDS(1);
+};
+ASSERT_DSP_STRUCT(SourceSleepRecord, 0x9C);
+
+/// The firmware's copy of DspConfiguration from master_volume to the effects, kept across a sleep.
+struct DspSleepConfig {
+    struct Volume {
+        /// Unsigned Q15, with padding, where DspConfiguration had a float instead
+        u16_le value;
+        INSERT_PADDING_DSPWORDS(1);
+    };
+    Volume master_volume;
+    std::array<Volume, 2> aux_return_volume;
+    /// output_buffer_count is not kept
+    INSERT_PADDING_DSPWORDS(3);
+    DspConfiguration::OutputFormat output_format;
+    u16_le clipping_mode;
+    u16_le headphones_connected;
+    u16_le surround_depth;
+    /// surround_speaker_position is not kept
+    INSERT_PADDING_DSPWORDS(1);
+    u16_le surround_iir_enable;
+    u16_le rear_ratio;
+    std::array<u16_le, 2> aux_front_bypass;
+    std::array<u16_le, 2> aux_bus_enable;
+    /// The effects are not kept
+    INSERT_PADDING_DSPWORDS(0x48);
+};
+ASSERT_DSP_STRUCT(DspSleepConfig, 0xB8);
+
+/// The firmware's state block. On sleep the firmware copies it over region 0 from dsp_status on,
+/// and reads it back from there on wakeup. Applications keep a copy of it while the DSP sleeps
+/// (the DSP may be reset or used by another process meanwhile) and put it back before the wakeup.
+struct DspSleepState {
+    std::array<SourceSleepRecord, num_sources> sources;
+    std::array<SourceStatus::Status, num_sources> statuses;
+    DspSleepConfig config;
+    /// The firmware's frame loop state
+    INSERT_PADDING_DSPWORDS(6);
+};
+ASSERT_DSP_STRUCT(DspSleepState, 0x1084);
 
 struct SharedMemory {
     /// Padding

@@ -128,16 +128,122 @@ void Source::Reset() {
     state = {};
 }
 
-void Source::Sleep() {
-    backup_frame = current_frame;
-    backup_state = state;
+void Source::SaveSleepState(SourceSleepRecord& record) const {
+    record = {};
+    // The firmware stores here the pointers to the internal source structures,
+    // we do not need them unless we wanted to have interoperability between
+    // HLE and LLE. For the HOME menu firmware, those are:
+    // {0x18E0 + 6 * source_id, 0x4234 + 0x45 * source_id}
+    record.firmware_pointers = {};
+    const bool adpcm = state.format == Format::ADPCM;
+    record.decoder_flags = adpcm ? (state.current_buffer_from_queue ? 0xE : 0x2) : 0;
+    record.physical_address = state.current_buffer_physical_address;
+    record.length[0] = state.current_buffer_length;
+    record.length[1] = state.current_buffer_length;
+    record.queue_next.Assign(state.queue_next);
+    record.queue_filled.Assign(state.queue_filled);
+    record.is_looping.Assign(state.current_buffer_is_looping);
+    record.is_playing.Assign(state.enabled);
+    record.keeps_adpcm_history.Assign(adpcm && state.current_buffer_from_queue &&
+                                      !state.current_buffer_adpcm_dirty);
+    record.fposition = static_cast<u32>(state.interp_state.fposition);
+    record.flags1_raw = static_cast<u16>(
+        static_cast<u16>(state.mono_or_stereo) | static_cast<u16>(state.format) << 2 |
+        state.front_bypass << 4 | state.fade_in << 5 | state.surround_front << 6);
+    record.queue_mask = state.queue_mask;
+    // HLE reads the ADPCM predictor and scale from the samples, so they are left unset.
+    for (std::size_t i = 0; i < state.queue.size(); i++) {
+        const Buffer& b = state.queue[i];
+        auto& entry = record.queue[i];
+        entry.physical_address = b.physical_address;
+        entry.length = b.length;
+        entry.adpcm_yn[0] = b.adpcm_yn[0];
+        entry.adpcm_yn[1] = b.adpcm_yn[1];
+        entry.adpcm_dirty = b.adpcm_dirty;
+        entry.is_looping = b.is_looping;
+        entry.buffer_id = b.buffer_id;
+    }
+    for (std::size_t i = 0; i < state.adpcm_coeffs.size(); i++) {
+        record.adpcm_coeffs[i] = state.adpcm_coeffs[i];
+    }
+    record.adpcm_yn = {state.adpcm_state.yn1, state.adpcm_state.yn2};
+    // An embedded buffer without adpcm_dirty restarts its loops from zero.
+    if (state.current_buffer_from_queue || state.current_buffer_adpcm_dirty) {
+        record.buffer_adpcm_yn = {static_cast<s16>(state.current_buffer_adpcm_yn[0]),
+                                  static_cast<s16>(state.current_buffer_adpcm_yn[1])};
+    }
 }
 
-void Source::Wakeup() {
-    current_frame = backup_frame;
-    state = backup_state;
-    backup_frame.fill({});
-    backup_state = {};
+void Source::RestoreSleepState(const SourceSleepRecord& record,
+                               const SourceStatus::Status& status) {
+    Reset();
+    // On hardware, a wakeup keeps only the playback state. The gains, rate, interpolation,
+    // filters and interpolator history are zero until the application writes them again.
+    state.rate_step = 0;
+    state.enabled = status.is_enabled != 0;
+    state.buffer_update = status.current_buffer_id_dirty != 0;
+    state.sync_count = status.sync_count;
+    state.current_buffer_id = status.current_buffer_id;
+    state.last_buffer_id = status.last_buffer_id;
+
+    const u16 flags1 = record.flags1_raw;
+    state.mono_or_stereo = static_cast<MonoOrStereo>(flags1 & 3);
+    state.format = static_cast<Format>((flags1 >> 2) & 3);
+    state.front_bypass = (flags1 >> 4) & 1;
+    state.fade_in = (flags1 >> 5) & 1;
+    state.surround_front = (flags1 >> 6) & 1;
+
+    state.current_buffer_physical_address = record.physical_address;
+    state.current_buffer_length = record.length[0];
+    state.current_buffer_is_looping = record.is_looping != 0;
+    state.current_buffer_from_queue = (record.decoder_flags & 0xC) != 0;
+    state.current_buffer_adpcm_dirty = record.keeps_adpcm_history == 0;
+    state.current_buffer_adpcm_yn = {static_cast<u16>(record.buffer_adpcm_yn[0]),
+                                     static_cast<u16>(record.buffer_adpcm_yn[1])};
+
+    if (!state.current_buffer_from_queue) {
+        state.embedded_buffer = Buffer{
+            state.current_buffer_physical_address, state.current_buffer_length,
+            state.current_buffer_adpcm_yn,         state.current_buffer_adpcm_dirty,
+            state.current_buffer_is_looping,       state.current_buffer_id,
+        };
+    }
+
+    state.queue_mask = record.queue_mask;
+    state.queue_filled = static_cast<u8>(record.queue_filled.Value());
+    state.queue_next = static_cast<u8>(record.queue_next.Value());
+    for (std::size_t i = 0; i < state.queue.size(); i++) {
+        const auto& entry = record.queue[i];
+        state.queue[i] = Buffer{
+            entry.physical_address, entry.length,          {entry.adpcm_yn[0], entry.adpcm_yn[1]},
+            entry.adpcm_dirty != 0, entry.is_looping != 0, entry.buffer_id,
+        };
+    }
+
+    for (std::size_t i = 0; i < state.adpcm_coeffs.size(); i++) {
+        state.adpcm_coeffs[i] = record.adpcm_coeffs[i];
+    }
+    state.adpcm_state.yn1 = record.adpcm_yn[0];
+    state.adpcm_state.yn2 = record.adpcm_yn[1];
+    state.interp_state.fposition = record.fposition;
+    const u32 position = status.buffer_position;
+    if (position != 0) {
+        // The reported position is the next sample to read. The interpolator history also held
+        // the sample before it. On wakeup that history is cleared, but for ADPCM it is the
+        // decoder history, which is restored.
+        const s16 kept = state.format == Format::ADPCM ? state.adpcm_state.yn1 : 0;
+        state.current_sample_number = position - 1;
+        state.current_buffer_played = true;
+        state.current_buffer.assign(1, {kept, kept});
+        if (AudioInterp::ClearHistory(state.interp_state)) {
+            state.current_buffer.clear();
+            state.current_sample_number++;
+            state.current_buffer_played = false;
+            LoadAdpcmHistory();
+        } else if (state.format == Format::ADPCM) {
+            state.interp_state.xn1.fill(state.adpcm_state.yn2);
+        }
+    }
 }
 
 void Source::SetMemory(Memory::MemorySystem& memory) {
@@ -344,6 +450,7 @@ void Source::ParseConfig(SourceConfiguration::Configuration& config,
 
     if (config.buffer_queue_dirty) {
         config.buffer_queue_dirty.Assign(0);
+        state.queue_mask = config.buffers_dirty;
         for (std::size_t i = 0; i < 4; i++) {
             if (config.buffers_dirty & (1 << i)) {
                 const auto& b = config.buffers[i];

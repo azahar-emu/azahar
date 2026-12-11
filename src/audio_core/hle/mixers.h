@@ -26,8 +26,10 @@ public:
         surround_filters = filters;
     }
 
-    void Sleep();
-    void Wakeup();
+    /// Writes the state the firmware keeps across a sleep.
+    void SaveSleepState(DspSleepState& sleep_state) const;
+    /// Resets the mixer and rebuilds it from the state the application restored for the wakeup.
+    void RestoreSleepState(const DspSleepState& sleep_state);
 
     /// The aux returns are read from aux_samples and then replaced by the aux sends. The
     /// configuration is read from region, which the surround settings may also write to.
@@ -40,7 +42,6 @@ public:
 
 private:
     StereoFrame16 current_frame = {};
-    StereoFrame16 backup_frame = {}; // TODO(PabloMK7): Check if we actually need this
 
     using OutputFormat = DspConfiguration::OutputFormat;
 
@@ -84,7 +85,6 @@ private:
     };
 
     MixerState state;
-    MixerState backup_state;
     Surround::Filters surround_filters{};
 
     /// INTERNAL: Update our internal state based on the current config.
@@ -106,9 +106,7 @@ private:
     template <class Archive>
     void serialize(Archive& ar, const unsigned int) {
         ar & current_frame;
-        ar & backup_frame;
         ar & state;
-        ar & backup_state;
         ar & surround_filters;
     }
     friend class boost::serialization::access;

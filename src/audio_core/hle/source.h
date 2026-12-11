@@ -38,8 +38,10 @@ public:
     /// Resets internal state.
     void Reset();
 
-    void Sleep();
-    void Wakeup();
+    /// Writes the state the firmware keeps across a sleep.
+    void SaveSleepState(SourceSleepRecord& record) const;
+    /// Resets the source and rebuilds it from the state the application restored for the wakeup.
+    void RestoreSleepState(const SourceSleepRecord& record, const SourceStatus::Status& status);
 
     /// Sets the memory system to read data from
     void SetMemory(Memory::MemorySystem& memory);
@@ -63,7 +65,6 @@ private:
     const std::size_t source_id;
     Memory::MemorySystem* memory_system{};
     StereoFrame16 current_frame;
-    StereoFrame16 backup_frame; // TODO(PabloMK7): Check if we actually need this
 
     using Format = SourceConfiguration::Configuration::Format;
     using InterpolationMode = SourceConfiguration::Configuration::InterpolationMode;
@@ -120,6 +121,7 @@ private:
         bool embedded_buffer_pending = false;
 
         std::array<Buffer, 4> queue = {};
+        u16 queue_mask = 0;
         u8 queue_filled = 0;
         u8 queue_next = 0;
         MonoOrStereo mono_or_stereo = MonoOrStereo::Mono;
@@ -175,6 +177,7 @@ private:
             ar & embedded_buffer;
             ar & embedded_buffer_pending;
             ar & queue;
+            ar & queue_mask;
             ar & queue_filled;
             ar & queue_next;
             ar & mono_or_stereo;
@@ -207,7 +210,6 @@ private:
     };
 
     SourceState state;
-    SourceState backup_state;
 
     // Internal functions
 
@@ -255,9 +257,7 @@ private:
     template <class Archive>
     void serialize(Archive& ar, const unsigned int) {
         ar & state;
-        ar & backup_state;
         ar & current_frame;
-        ar & backup_frame;
     }
     friend class boost::serialization::access;
 };

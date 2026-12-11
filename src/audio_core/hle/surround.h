@@ -28,6 +28,12 @@ public:
     void SetHeadphones(bool headphones);
     void SetDepth(u16 depth);
     void SetIirEnable(bool enable);
+    u16 GetDepth() const {
+        return static_cast<u16>(depth);
+    }
+    bool GetIirEnable() const {
+        return iir_enable;
+    }
     /// Loads the firmware's tables of a speaker position into the application's structures.
     /// Returns false for an unknown position, which changes nothing.
     bool LoadSpeakerPosition(u16 position, SurroundFirTables<surround_speaker_taps>& speaker,
