@@ -525,6 +525,7 @@ bool Source::DequeueBuffer() {
     state.current_buffer_length = buf.length;
     state.current_buffer_is_looping = buf.is_looping;
     state.current_buffer_adpcm_dirty = buf.adpcm_dirty;
+    state.current_buffer_from_queue = from_queue;
     state.current_buffer_adpcm_yn = buf.adpcm_yn;
     state.current_buffer_id = buf.buffer_id;
     state.buffer_update = from_queue;
@@ -547,8 +548,11 @@ void Source::RestartLoop() {
     if (state.format != Format::ADPCM) {
         return;
     }
-    // On hardware, every pass of a looping ADPCM buffer starts from its configured
-    // history, or from a zero history when it has none.
+    // On hardware, a looping queued buffer without adpcm_dirty keeps the decoder history across
+    // passes. Any other looping buffer restarts from its own history, or from zero without one.
+    if (state.current_buffer_from_queue && !state.current_buffer_adpcm_dirty) {
+        return;
+    }
     state.adpcm_state = {};
     if (state.current_buffer_adpcm_dirty) {
         state.adpcm_state.yn1 = static_cast<s16>(state.current_buffer_adpcm_yn[0]);
@@ -579,6 +583,9 @@ void Source::LoadNextAdpcmHistoryEarly() {
     }
     std::array<u16, 2> yn = {};
     if (state.current_buffer_is_looping) {
+        if (state.current_buffer_from_queue && !state.current_buffer_adpcm_dirty) {
+            return;
+        }
         if (state.current_buffer_adpcm_dirty) {
             yn = state.current_buffer_adpcm_yn;
         }

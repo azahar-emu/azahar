@@ -131,6 +131,7 @@ private:
         PAddr current_buffer_physical_address = 0;
         u32 current_buffer_length = 0;
         bool current_buffer_is_looping = false;
+        bool current_buffer_from_queue = false;
         bool current_buffer_adpcm_dirty = false;
         std::array<u16, 2> current_buffer_adpcm_yn = {};
         AudioInterp::StereoBuffer16 current_buffer = {};
@@ -182,6 +183,7 @@ private:
             ar & current_buffer_physical_address;
             ar & current_buffer_length;
             ar & current_buffer_is_looping;
+            ar & current_buffer_from_queue;
             ar & current_buffer_adpcm_dirty;
             ar & current_buffer_adpcm_yn;
             ar & current_buffer;
