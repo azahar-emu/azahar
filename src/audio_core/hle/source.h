@@ -131,6 +131,7 @@ private:
         PAddr current_buffer_physical_address = 0;
         u32 current_buffer_length = 0;
         bool current_buffer_is_looping = false;
+        bool current_buffer_from_queue = false;
         bool current_buffer_adpcm_dirty = false;
         std::array<u16, 2> current_buffer_adpcm_yn = {};
         AudioInterp::StereoBuffer16 current_buffer = {};
@@ -154,6 +155,7 @@ private:
 
         u32 rate_step = 1 << 24;
         InterpolationMode interpolation_mode = InterpolationMode::Polyphase;
+        u8 polyphase_table = 0;
         AudioInterp::State interp_state = {};
 
         // Filter state
@@ -181,6 +183,7 @@ private:
             ar & current_buffer_physical_address;
             ar & current_buffer_length;
             ar & current_buffer_is_looping;
+            ar & current_buffer_from_queue;
             ar & current_buffer_adpcm_dirty;
             ar & current_buffer_adpcm_yn;
             ar & current_buffer;
@@ -194,8 +197,10 @@ private:
             ar & adpcm_state.yn2;
             ar & rate_step;
             ar & interpolation_mode;
+            ar & polyphase_table;
             ar & interp_state.xn1;
             ar & interp_state.xn2;
+            ar & interp_state.xn3;
             ar & interp_state.fposition;
         }
         friend class boost::serialization::access;
@@ -223,6 +228,10 @@ private:
     /// INTERNAL: Makes the pending embedded buffer, or else the next queued buffer, the current
     /// buffer. Returns false when there is none.
     bool DequeueBuffer();
+    /// INTERNAL: Resamples current_buffer into current_frame from frame_position on.
+    void Interpolate(std::size_t& frame_position);
+    /// INTERNAL: Plays the end of the stream after its last buffer.
+    void PlayStreamEnd(std::size_t& frame_position);
     /// INTERNAL: Whether every sample of the current buffer has been consumed.
     bool CurrentBufferFinished() const;
     /// INTERNAL: Number of samples of the current buffer not consumed yet.
@@ -231,6 +240,9 @@ private:
     void RestartLoop();
     /// INTERNAL: Copies the ADPCM decoder history into the interpolator history.
     void LoadAdpcmHistory();
+    /// INTERNAL: Writes the ADPCM history the next buffer or pass starts from over the last two
+    /// samples of the current buffer, once they are read.
+    void LoadNextAdpcmHistoryEarly();
     /// INTERNAL: Clears the interpolator history. Returns whether it left a silent sample at the
     /// front of current_buffer.
     bool ClearInterpolatorHistory();

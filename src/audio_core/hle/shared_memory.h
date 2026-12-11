@@ -167,7 +167,8 @@ struct SourceConfiguration {
         };
 
         InterpolationMode interpolation_mode;
-        INSERT_PADDING_BYTES(1); ///< Interpolation related
+        /// Filter table of polyphase interpolation, 0 to 2.
+        u8 polyphase_table;
 
         // Filters
 

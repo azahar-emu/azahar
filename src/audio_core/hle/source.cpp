@@ -153,11 +153,15 @@ void Source::ParseConfig(SourceConfiguration::Configuration& config,
     if (config.reset_flag) {
         config.reset_flag.Assign(0);
         // On hardware, a reset only disables the source, clears its buffer ids and empties
-        // the queue, and for PCM clears the interpolator history. The current buffer, its
-        // position and every parameter are kept.
+        // the queue, and clears the interpolator history. For ADPCM the two newest samples
+        // of the history are used as the decoder history and are kept. The current buffer,
+        // its position and every parameter are kept.
         state.enabled = false;
         if (state.format != Format::ADPCM) {
             ClearInterpolatorHistory();
+        } else {
+            state.interp_state.xn3 = {};
+            state.interp_state.xn2 = {};
         }
         state.current_buffer_id = 0;
         state.last_buffer_id = 0;
@@ -244,8 +248,10 @@ void Source::ParseConfig(SourceConfiguration::Configuration& config,
     if (config.interpolation_dirty) {
         config.interpolation_dirty.Assign(0);
         state.interpolation_mode = config.interpolation_mode;
-        LOG_TRACE(Audio_DSP, "source_id={} interpolation_mode={}", source_id,
-                  static_cast<std::size_t>(state.interpolation_mode));
+        // The top bit of the table is ignored.
+        state.polyphase_table = config.polyphase_table & 0x7F;
+        LOG_TRACE(Audio_DSP, "source_id={} interpolation_mode={} polyphase_table={}", source_id,
+                  static_cast<std::size_t>(state.interpolation_mode), state.polyphase_table);
     }
 
     if (config.format_dirty || config.embedded_buffer_dirty) {
@@ -404,6 +410,7 @@ void Source::GenerateFrame() {
             if (state.current_buffer_is_looping) {
                 RestartLoop();
             } else if (!DequeueBuffer()) {
+                PlayStreamEnd(frame_position);
                 break;
             }
         }
@@ -416,8 +423,12 @@ void Source::GenerateFrame() {
             continue;
         }
 
-        ReadSamples(AudioInterp::InputSamplesNeeded(state.interp_state, state.rate_step,
-                                                    current_frame.size() - frame_position));
+        const std::size_t needed = AudioInterp::InputSamplesNeeded(
+            state.interp_state, state.rate_step, current_frame.size() - frame_position);
+        ReadSamples(needed);
+        if (state.current_buffer.size() < needed) {
+            LoadNextAdpcmHistoryEarly();
+        }
         if (state.current_buffer.empty()) {
             if (state.current_buffer_is_looping) {
                 // A looping buffer without samples would never end.
@@ -431,24 +442,7 @@ void Source::GenerateFrame() {
         // of reconstructing the source position with a truncated float product.
         const std::size_t input_size_before = state.current_buffer.size();
 
-        switch (state.interpolation_mode) {
-        case InterpolationMode::None:
-            AudioInterp::None(state.interp_state, state.current_buffer, state.rate_step,
-                              current_frame, frame_position);
-            break;
-        case InterpolationMode::Linear:
-            AudioInterp::Linear(state.interp_state, state.current_buffer, state.rate_step,
-                                current_frame, frame_position);
-            break;
-        case InterpolationMode::Polyphase:
-            // TODO(merry): Implement polyphase interpolation
-            AudioInterp::Linear(state.interp_state, state.current_buffer, state.rate_step,
-                                current_frame, frame_position);
-            break;
-        default:
-            UNIMPLEMENTED();
-            break;
-        }
+        Interpolate(frame_position);
 
         const std::size_t input_size_after = state.current_buffer.size();
         ASSERT(input_size_after <= input_size_before);
@@ -460,6 +454,31 @@ void Source::GenerateFrame() {
 
     state.current_buffer_played = true;
     state.filters.ProcessFrame(current_frame);
+}
+
+void Source::Interpolate(std::size_t& frame_position) {
+    switch (state.interpolation_mode) {
+    case InterpolationMode::Polyphase:
+        AudioInterp::Polyphase(state.interp_state, state.current_buffer, state.rate_step,
+                               state.polyphase_table, current_frame, frame_position);
+        break;
+    case InterpolationMode::Linear:
+        AudioInterp::Linear(state.interp_state, state.current_buffer, state.rate_step,
+                            current_frame, frame_position);
+        break;
+    default:
+        AudioInterp::None(state.interp_state, state.current_buffer, state.rate_step, current_frame,
+                          frame_position);
+        break;
+    }
+}
+
+void Source::PlayStreamEnd(std::size_t& frame_position) {
+    const AudioInterp::State interp_state = state.interp_state;
+    state.current_buffer.resize(state.current_buffer.size() + 3);
+    Interpolate(frame_position);
+    state.current_buffer.clear();
+    state.interp_state = interp_state;
 }
 
 bool Source::CurrentBufferFinished() const {
@@ -506,6 +525,7 @@ bool Source::DequeueBuffer() {
     state.current_buffer_length = buf.length;
     state.current_buffer_is_looping = buf.is_looping;
     state.current_buffer_adpcm_dirty = buf.adpcm_dirty;
+    state.current_buffer_from_queue = from_queue;
     state.current_buffer_adpcm_yn = buf.adpcm_yn;
     state.current_buffer_id = buf.buffer_id;
     state.buffer_update = from_queue;
@@ -528,8 +548,11 @@ void Source::RestartLoop() {
     if (state.format != Format::ADPCM) {
         return;
     }
-    // On hardware, every pass of a looping ADPCM buffer starts from its configured
-    // history, or from a zero history when it has none.
+    // On hardware, a looping queued buffer without adpcm_dirty keeps the decoder history across
+    // passes. Any other looping buffer restarts from its own history, or from zero without one.
+    if (state.current_buffer_from_queue && !state.current_buffer_adpcm_dirty) {
+        return;
+    }
     state.adpcm_state = {};
     if (state.current_buffer_adpcm_dirty) {
         state.adpcm_state.yn1 = static_cast<s16>(state.current_buffer_adpcm_yn[0]);
@@ -546,6 +569,34 @@ void Source::LoadAdpcmHistory() {
     // in place of the two last samples of the previous buffer or pass.
     state.interp_state.xn1.fill(state.adpcm_state.yn1);
     state.interp_state.xn2.fill(state.adpcm_state.yn2);
+}
+
+void Source::LoadNextAdpcmHistoryEarly() {
+    // On hardware, the samples of a frame are all decoded before any is interpolated. When an
+    // ADPCM buffer ends in the middle of a frame, the last two decoded samples are replaced by the
+    // history of the next buffer (or loop) so that the outputs just before the buffer boundary are
+    // the history.
+    if (state.format != Format::ADPCM || state.current_buffer.size() < state.carried_samples + 2 ||
+        state.current_sample_number + state.current_buffer.size() - state.carried_samples <
+            state.current_buffer_length) {
+        return;
+    }
+    std::array<u16, 2> yn = {};
+    if (state.current_buffer_is_looping) {
+        if (state.current_buffer_from_queue && !state.current_buffer_adpcm_dirty) {
+            return;
+        }
+        if (state.current_buffer_adpcm_dirty) {
+            yn = state.current_buffer_adpcm_yn;
+        }
+    } else if ((state.queue_filled & (1 << state.queue_next)) &&
+               state.queue[state.queue_next].adpcm_dirty) {
+        yn = state.queue[state.queue_next].adpcm_yn;
+    } else {
+        return;
+    }
+    state.current_buffer.rbegin()[0].fill(static_cast<s16>(yn[0]));
+    state.current_buffer.rbegin()[1].fill(static_cast<s16>(yn[1]));
 }
 
 bool Source::ClearInterpolatorHistory() {
