@@ -50,6 +50,16 @@ constexpr s64 MulQ15(s64 value, s64 q15) {
     return (value * q15) >> 15;
 }
 
+/**
+ * The low 32 bits of MulQ15 for a Q15 value from -32768 to 32768, in 32-bit arithmetic.
+ * (value * q15 / 2^15) is (2 * (value >> 16) * q15 + (value & 0xFFFF) * q15 / 2^15), where both
+ * products fit in 32 bits and the first term is an integer.
+ */
+constexpr s32 MulQ15Low32(s32 value, s32 q15) {
+    return static_cast<s32>(2 * static_cast<u32>((value >> 16) * q15) +
+                            static_cast<u32>(((value & 0xFFFF) * q15) >> 15));
+}
+
 template <typename T>
 constexpr s16 Saturate16(T value) {
     return static_cast<s16>(std::clamp<T>(value, -32768, 32767));
@@ -62,31 +72,6 @@ constexpr s32 Saturate32(s64 value) {
 
 constexpr s32 Wrap24(s64 value) {
     return static_cast<s32>(static_cast<u32>(value) << 8) >> 8;
-}
-
-// Hardware computes in 40-bit accumulators with saturation off, so results wrap.
-constexpr s64 Wrap40(s64 value) {
-    return static_cast<s64>(static_cast<u64>(value) << 24) >> 24;
-}
-
-constexpr s32 Low32(s64 value) {
-    return static_cast<s32>(value);
-}
-
-// On hardware, the firmware multiplies 32-bit values from three 16-bit partial products and
-// leaves out the product of the two high halves. A negative coefficient times a sample outside
-// 0 to 65535 is off by 2^32.
-constexpr s64 Multiply(s32 value, s16 coefficient) {
-    const s64 value_high = value >> 16;
-    const s64 value_low = static_cast<u16>(value);
-    const s64 coef_high = coefficient < 0 ? -1 : 0;
-    const s64 coef_low = static_cast<u16>(coefficient);
-    return Wrap40(((value_high * coef_low + coef_high * value_low) << 16) + value_low * coef_low);
-}
-
-// Effect coefficients have 7 fractional bits.
-constexpr s64 Round7(s64 value) {
-    return Wrap40(value + 0x40) >> 7;
 }
 
 constexpr s32 Wrap32(s64 value) {
@@ -108,16 +93,6 @@ constexpr s64 AbsMax(std::span<const s32> values) {
         max = std::max<s64>(max, value < 0 ? -static_cast<s64>(value) : value);
     }
     return max;
-}
-
-/**
- * This performs the filter operation defined by FilterT::ProcessSample on the frame in-place.
- * FilterT::ProcessSample is called sequentially on the samples.
- */
-template <typename FrameT, typename FilterT>
-void FilterFrame(FrameT& frame, FilterT& filter) {
-    std::transform(frame.begin(), frame.end(), frame.begin(),
-                   [&filter](const auto& sample) { return filter.ProcessSample(sample); });
 }
 
 } // namespace AudioCore::HLE

@@ -35,12 +35,34 @@ void SourceFilters::ProcessFrame(StereoFrame16& frame) {
     if (!simple_filter_enabled && !biquad_filter_enabled)
         return;
 
-    if (biquad_filter_enabled) {
-        FilterFrame(frame, biquad_filter);
+    // A mono source has the same sample in both channels. If both channels of the enabled
+    // filters have the same state too, the channels stay equal and only one is filtered.
+    const bool mono =
+        std::all_of(frame.begin(), frame.end(),
+                    [](const std::array<s16, 2>& sample) { return sample[0] == sample[1]; }) &&
+        (!biquad_filter_enabled || biquad_filter.ChannelsEqual()) &&
+        (!simple_filter_enabled || simple_filter.ChannelsEqual());
+
+    const std::size_t channels = mono ? 1 : 2;
+    for (std::size_t channel = 0; channel < channels; channel++) {
+        if (biquad_filter_enabled) {
+            biquad_filter.ProcessChannel(frame, channel);
+        }
+        if (simple_filter_enabled) {
+            simple_filter.ProcessChannel(frame, channel);
+        }
     }
 
-    if (simple_filter_enabled) {
-        FilterFrame(frame, simple_filter);
+    if (mono) {
+        for (auto& sample : frame) {
+            sample[1] = sample[0];
+        }
+        if (biquad_filter_enabled) {
+            biquad_filter.CopyChannel0();
+        }
+        if (simple_filter_enabled) {
+            simple_filter.CopyChannel0();
+        }
     }
 }
 
@@ -60,16 +82,22 @@ void SourceFilters::SimpleFilter::Configure(
     b0 = config.b0;
 }
 
-std::array<s16, 2> SourceFilters::SimpleFilter::ProcessSample(const std::array<s16, 2>& x0) {
-    std::array<s16, 2> y0;
-    for (std::size_t i = 0; i < 2; i++) {
-        const s32 tmp = (b0 * x0[i] + a1 * y1[i]) >> 15;
-        y0[i] = Saturate16(tmp);
+void SourceFilters::SimpleFilter::ProcessChannel(StereoFrame16& frame, std::size_t channel) {
+    s16 y = y1[channel];
+    for (auto& sample : frame) {
+        const s32 tmp = (b0 * sample[channel] + a1 * y) >> 15;
+        y = Saturate16(tmp);
+        sample[channel] = y;
     }
+    y1[channel] = y;
+}
 
-    y1 = y0;
+bool SourceFilters::SimpleFilter::ChannelsEqual() const {
+    return y1[0] == y1[1];
+}
 
-    return y0;
+void SourceFilters::SimpleFilter::CopyChannel0() {
+    y1[1] = y1[0];
 }
 
 // BiquadFilter
@@ -94,23 +122,38 @@ void SourceFilters::BiquadFilter::Configure(
     b2 = config.b2;
 }
 
-std::array<s16, 2> SourceFilters::BiquadFilter::ProcessSample(const std::array<s16, 2>& x0) {
-    std::array<s16, 2> out;
-    std::array<s32, 2> y0;
-    for (std::size_t i = 0; i < 2; i++) {
-        const s64 acc = static_cast<s64>(b0) * x0[i] + static_cast<s64>(b1) * x1[i] +
-                        static_cast<s64>(b2) * x2[i] + static_cast<s64>(a1) * y1[i] +
-                        static_cast<s64>(a2) * y2[i];
-        y0[i] = Saturate32(acc) >> 14;
-        out[i] = Saturate16(y0[i]);
+void SourceFilters::BiquadFilter::ProcessChannel(StereoFrame16& frame, std::size_t channel) {
+    s16 x1c = x1[channel];
+    s16 x2c = x2[channel];
+    s32 y1c = y1[channel];
+    s32 y2c = y2[channel];
+    for (auto& sample : frame) {
+        const s16 x0 = sample[channel];
+        const s64 acc = static_cast<s64>(b0) * x0 + static_cast<s64>(b1) * x1c +
+                        static_cast<s64>(b2) * x2c + static_cast<s64>(a1) * y1c +
+                        static_cast<s64>(a2) * y2c;
+        const s32 y0 = Saturate32(acc) >> 14;
+        sample[channel] = Saturate16(y0);
+        x2c = x1c;
+        x1c = x0;
+        y2c = y1c;
+        y1c = y0;
     }
+    x1[channel] = x1c;
+    x2[channel] = x2c;
+    y1[channel] = y1c;
+    y2[channel] = y2c;
+}
 
-    x2 = x1;
-    x1 = x0;
-    y2 = y1;
-    y1 = y0;
+bool SourceFilters::BiquadFilter::ChannelsEqual() const {
+    return x1[0] == x1[1] && x2[0] == x2[1] && y1[0] == y1[1] && y2[0] == y2[1];
+}
 
-    return out;
+void SourceFilters::BiquadFilter::CopyChannel0() {
+    x1[1] = x1[0];
+    x2[1] = x2[0];
+    y1[1] = y1[0];
+    y2[1] = y2[0];
 }
 
 } // namespace AudioCore::HLE

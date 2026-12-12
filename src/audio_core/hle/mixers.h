@@ -98,8 +98,6 @@ private:
     bool IsBusActive(std::size_t bus) const;
     /// INTERNAL: Mix current_frame.
     void MixCurrentFrame(const IntermediateMixes& input);
-    /// INTERNAL: Apply the master volume and convert a sample to the output range.
-    s16 FinalSample(s32 sample) const;
     /// INTERNAL: Generate DspStatus based on internal state.
     DspStatus GetCurrentStatus() const;
 

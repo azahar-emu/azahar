@@ -6,7 +6,6 @@
 
 #include <array>
 #include <boost/serialization/array.hpp>
-#include <boost/serialization/deque.hpp>
 #include "audio_core/audio_types.h"
 #include "audio_core/codec.h"
 #include "audio_core/hle/common.h"
@@ -136,7 +135,7 @@ private:
         bool current_buffer_from_queue = false;
         bool current_buffer_adpcm_dirty = false;
         std::array<u16, 2> current_buffer_adpcm_yn = {};
-        AudioInterp::StereoBuffer16 current_buffer = {};
+        AudioInterp::SampleQueue current_buffer;
         /// Samples at the front of current_buffer that belong to the previous buffer.
         u32 carried_samples = 0;
         /// Whether a frame has been generated since the current buffer started.

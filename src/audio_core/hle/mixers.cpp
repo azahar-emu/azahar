@@ -19,7 +19,7 @@ u16 VolumeToFixed(float volume) {
 void ScaleFrame(QuadFrame32& frame, u16 volume) {
     for (auto& sample : frame) {
         for (auto& value : sample) {
-            value = static_cast<s32>(MulQ15(value, volume));
+            value = MulQ15Low32(value, volume);
         }
     }
 }
@@ -306,85 +306,69 @@ void Mixers::MixCurrentFrame(const IntermediateMixes& input) {
     // An aux bus reaches the output only when it is on or has an effect enabled.
     // TODO(merry): Compressor. (We currently assume a disabled compressor.)
     const auto& buffers = state.intermediate_mix_buffer;
-    std::array<bool, 2> audible;
-    std::array<u32, 2> bypass_mask;
+    QuadFrame32 quad = buffers[0];
+    StereoFrame32 bypass = input.front_bypass;
+    const auto add = [](s32& sum, s32 value) {
+        sum = static_cast<s32>(static_cast<u32>(sum) + static_cast<u32>(value));
+    };
     for (std::size_t bus = 0; bus < 2; bus++) {
-        audible[bus] = IsBusActive(bus) && state.aux_return_volume[bus] != 0;
-        bypass_mask[bus] = state.aux_front_bypass[bus] ? 0xFFFFFFFF : 0;
-    }
-    const bool surround =
-        state.output_format != OutputFormat::Mono && state.output_format != OutputFormat::Stereo;
-    QuadFrame32 quad;
-    StereoFrame32 bypass;
-    for (std::size_t sample = 0; sample < samples_per_frame; sample++) {
-        std::array<u32, 4> sum;
-        std::array<u32, 2> front_bypass;
-        for (std::size_t channel = 0; channel < 4; channel++) {
-            sum[channel] = static_cast<u32>(buffers[0][sample][channel]);
-        }
-        for (std::size_t channel = 0; channel < 2; channel++) {
-            front_bypass[channel] = static_cast<u32>(input.front_bypass[sample][channel]);
-        }
-        for (std::size_t bus = 0; bus < 2; bus++) {
-            if (!audible[bus]) {
-                continue;
-            }
-            for (std::size_t channel = 0; channel < 2; channel++) {
-                const u32 value = static_cast<u32>(buffers[bus + 1][sample][channel]);
-                front_bypass[channel] += value & bypass_mask[bus];
-                sum[channel] += value & ~bypass_mask[bus];
-            }
-            for (std::size_t channel = 2; channel < 4; channel++) {
-                sum[channel] += static_cast<u32>(buffers[bus + 1][sample][channel]);
-            }
-        }
-
-        if (surround) {
-            for (std::size_t channel = 0; channel < 4; channel++) {
-                quad[sample][channel] = static_cast<s32>(sum[channel]);
-            }
-            for (std::size_t channel = 0; channel < 2; channel++) {
-                bypass[sample][channel] = static_cast<s32>(front_bypass[channel]);
-            }
+        if (!IsBusActive(bus) || state.aux_return_volume[bus] == 0) {
             continue;
         }
-
-        std::array<u32, 2> mix;
-        for (std::size_t channel = 0; channel < 2; channel++) {
-            const s64 rear = MulQ15(static_cast<s32>(sum[channel + 2]), state.rear_ratio);
-            mix[channel] = sum[channel] + front_bypass[channel] + static_cast<u32>(rear);
-        }
-
-        if (state.output_format == OutputFormat::Mono) {
-            const s16 mono = FinalSample(static_cast<s32>(mix[0] + mix[1]) >> 1);
-            current_frame[sample] = {mono, mono};
-        } else {
-            current_frame[sample] = {FinalSample(static_cast<s32>(mix[0])),
-                                     FinalSample(static_cast<s32>(mix[1]))};
+        const QuadFrame32& buffer = buffers[bus + 1];
+        for (std::size_t sample = 0; sample < samples_per_frame; sample++) {
+            for (std::size_t channel = 0; channel < 2; channel++) {
+                add(state.aux_front_bypass[bus] ? bypass[sample][channel] : quad[sample][channel],
+                    buffer[sample][channel]);
+            }
+            for (std::size_t channel = 2; channel < 4; channel++) {
+                add(quad[sample][channel], buffer[sample][channel]);
+            }
         }
     }
 
-    if (!surround) {
+    StereoFrame32 mix;
+    if (state.output_format != OutputFormat::Mono && state.output_format != OutputFormat::Stereo) {
+        state.surround.Process(quad, input.surround_front, mix);
+        for (std::size_t sample = 0; sample < samples_per_frame; sample++) {
+            for (std::size_t channel = 0; channel < 2; channel++) {
+                add(mix[sample][channel], bypass[sample][channel]);
+            }
+        }
+    } else {
+        for (std::size_t sample = 0; sample < samples_per_frame; sample++) {
+            for (std::size_t channel = 0; channel < 2; channel++) {
+                const s32 rear = MulQ15Low32(quad[sample][channel + 2], state.rear_ratio);
+                mix[sample][channel] = quad[sample][channel];
+                add(mix[sample][channel], bypass[sample][channel]);
+                add(mix[sample][channel], rear);
+            }
+        }
+        if (state.output_format == OutputFormat::Mono) {
+            for (auto& sample : mix) {
+                add(sample[0], sample[1]);
+                sample[0] >>= 1;
+                sample[1] = sample[0];
+            }
+        }
+    }
+
+    if (state.soft_clip) {
+        for (std::size_t sample = 0; sample < samples_per_frame; sample++) {
+            for (std::size_t channel = 0; channel < 2; channel++) {
+                current_frame[sample][channel] =
+                    SoftClip(MulQ15(mix[sample][channel], state.master_volume));
+            }
+        }
         return;
     }
-    StereoFrame32 output;
-    state.surround.Process(quad, input.surround_front, output);
-    for (std::size_t sample = 0; sample < samples_per_frame; sample++) {
-        for (std::size_t channel = 0; channel < 2; channel++) {
-            const u32 mix = static_cast<u32>(output[sample][channel]) +
-                            static_cast<u32>(bypass[sample][channel]);
-            current_frame[sample][channel] = FinalSample(static_cast<s32>(mix));
-        }
-    }
-}
-
-s16 Mixers::FinalSample(s32 sample) const {
-    const s64 scaled = MulQ15(sample, state.master_volume);
-    if (state.soft_clip) {
-        return SoftClip(scaled);
-    }
     // On hardware, the scaled sample wraps to 24 bits before it is saturated.
-    return Saturate16(Wrap24(scaled));
+    const s32* in = mix[0].data();
+    s16* out = current_frame[0].data();
+    const s32 volume = state.master_volume;
+    for (std::size_t i = 0; i < 2 * samples_per_frame; i++) {
+        out[i] = static_cast<s16>(std::clamp(Wrap24(MulQ15Low32(in[i], volume)), -32768, 32767));
+    }
 }
 
 DspStatus Mixers::GetCurrentStatus() const {

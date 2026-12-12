@@ -234,7 +234,8 @@ void Source::RestoreSleepState(const SourceSleepRecord& record,
         const s16 kept = state.format == Format::ADPCM ? state.adpcm_state.yn1 : 0;
         state.current_sample_number = position - 1;
         state.current_buffer_played = true;
-        state.current_buffer.assign(1, {kept, kept});
+        state.current_buffer.clear();
+        state.current_buffer.Append(1)[0] = {kept, kept};
         if (AudioInterp::ClearHistory(state.interp_state)) {
             state.current_buffer.clear();
             state.current_sample_number++;
@@ -702,8 +703,9 @@ void Source::LoadNextAdpcmHistoryEarly() {
     } else {
         return;
     }
-    state.current_buffer.rbegin()[0].fill(static_cast<s16>(yn[0]));
-    state.current_buffer.rbegin()[1].fill(static_cast<s16>(yn[1]));
+    const std::size_t size = state.current_buffer.size();
+    state.current_buffer[size - 1].fill(static_cast<s16>(yn[0]));
+    state.current_buffer[size - 2].fill(static_cast<s16>(yn[1]));
 }
 
 bool Source::ClearInterpolatorHistory() {
@@ -744,20 +746,20 @@ void Source::ReadSamples(std::size_t needed) {
     // The format applies to the current buffer as soon as it changes.
     const unsigned num_channels = state.mono_or_stereo == MonoOrStereo::Stereo ? 2 : 1;
 
+    const std::span<AudioInterp::Sample> samples = state.current_buffer.Append(count);
     const u8* memory = nullptr;
-    AudioInterp::StereoBuffer16 samples;
     switch (state.format) {
     case Format::PCM8:
         memory = memory_system->GetPhysicalPointer(address + read_position * num_channels);
         if (memory) {
-            samples = Codec::DecodePCM8(num_channels, memory, count);
+            Codec::DecodePCM8(num_channels, memory, samples);
         }
         break;
     case Format::PCM16:
         memory = memory_system->GetPhysicalPointer(address + read_position * num_channels *
                                                                  static_cast<u32>(sizeof(s16)));
         if (memory) {
-            samples = Codec::DecodePCM16(num_channels, memory, count);
+            Codec::DecodePCM16(num_channels, memory, samples);
         }
         break;
     case Format::ADPCM:
@@ -765,8 +767,8 @@ void Source::ReadSamples(std::size_t needed) {
         // 8-byte frames of 14 samples
         memory = memory_system->GetPhysicalPointer(address + (read_position / 14) * 8);
         if (memory) {
-            samples = Codec::DecodeADPCM(memory, read_position % 14, count, state.adpcm_coeffs,
-                                         state.adpcm_state);
+            Codec::DecodeADPCM(memory, read_position % 14, samples, state.adpcm_coeffs,
+                               state.adpcm_state);
         }
         break;
     default:
@@ -783,10 +785,7 @@ void Source::ReadSamples(std::size_t needed) {
         state.carried_samples = 0;
         state.current_sample_number = state.current_buffer_length;
         state.current_buffer_is_looping = false;
-        return;
     }
-
-    state.current_buffer.insert(state.current_buffer.end(), samples.begin(), samples.end());
 }
 
 SourceStatus::Status Source::GetCurrentStatus() {

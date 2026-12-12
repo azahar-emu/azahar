@@ -4,7 +4,6 @@
 
 #include <algorithm>
 #include <bit>
-#include <vector>
 #include "audio_core/interpolate.h"
 #include "audio_core/polyphase_tables.h"
 
@@ -14,93 +13,102 @@ namespace AudioCore::AudioInterp {
 constexpr u64 scale_factor = 1 << 24;
 constexpr u64 scale_mask = scale_factor - 1;
 
+/// Produces count outputs from position fposition on and returns the position after them.
+template <bool mono, typename Function>
+static u64 Resample(const Sample* samples, u64 fposition, u32 step_size, std::size_t count,
+                    Sample* output, Function fn) {
+    for (std::size_t i = 0; i < count; i++) {
+        const Sample* x = samples + fposition / scale_factor;
+        const u64 fraction = fposition & scale_mask;
+        if constexpr (mono) {
+            const s16 value = fn(fraction, x, 0);
+            output[i] = {value, value};
+        } else {
+            output[i] = {fn(fraction, x, 0), fn(fraction, x, 1)};
+        }
+        fposition += step_size;
+    }
+    return fposition;
+}
+
 /// Here we step over the input in steps of rate, until we consume all of the input.
-/// Four adjacent samples are passed to fn each step, the first one being x[n-1].
+/// fn gets four adjacent samples, the first one being x[n-1], and the channel.
 template <typename Function>
-static void StepOverSamples(State& state, StereoBuffer16& input, u32 step_size,
-                            StereoFrame16& output, std::size_t& outputi, Function fn) {
+static void StepOverSamples(State& state, SampleQueue& input, u32 step_size, StereoFrame16& output,
+                            std::size_t& outputi, Function fn) {
     if (input.empty())
         return;
 
-    // Indexing a deque is slow, so copy the samples to contiguous memory first.
-    std::vector<std::array<s16, 2>> samples;
-    samples.reserve(input.size() + 3);
-    samples.insert(samples.end(), {state.xn3, state.xn2, state.xn1});
-    samples.insert(samples.end(), input.begin(), input.end());
+    const std::span<const Sample> samples = input.WithHistory(state);
 
-    u64 fposition = state.fposition;
-    std::size_t inputi = 0;
+    const u64 end = input.size() * scale_factor;
+    const std::size_t available =
+        state.fposition < end
+            ? static_cast<std::size_t>((end - state.fposition + step_size - 1) / step_size)
+            : 0;
+    const std::size_t remaining = output.size() - outputi;
+    const std::size_t count = std::min(available, remaining);
 
-    while (outputi < output.size()) {
-        inputi = static_cast<std::size_t>(fposition / scale_factor);
+    // When both channels of every sample are equal, only one channel is computed.
+    const bool mono = std::all_of(samples.begin(), samples.end(),
+                                  [](const Sample& sample) { return sample[0] == sample[1]; });
+    Sample* const out = output.data() + outputi;
+    const u64 fposition =
+        mono ? Resample<true>(samples.data(), state.fposition, step_size, count, out, fn)
+             : Resample<false>(samples.data(), state.fposition, step_size, count, out, fn);
+    outputi += count;
 
-        if (inputi + 3 >= samples.size()) {
-            inputi = samples.size() - 3;
-            break;
-        }
-
-        u64 fraction = fposition & scale_mask;
-        output[outputi++] = fn(fraction, samples[inputi], samples[inputi + 1], samples[inputi + 2],
-                               samples[inputi + 3]);
-
-        fposition += step_size;
+    // The samples before the next call history are removed from the queue.
+    std::size_t consumed = 0;
+    if (count < remaining) {
+        consumed = input.size();
+    } else if (count > 0) {
+        consumed = static_cast<std::size_t>((fposition - step_size) / scale_factor);
     }
-
-    state.xn3 = samples[inputi];
-    state.xn2 = samples[inputi + 1];
-    state.xn1 = samples[inputi + 2];
-    state.fposition = fposition - inputi * scale_factor;
-
-    input.erase(input.begin(), std::next(input.begin(), inputi));
+    const Sample* const history = samples.data() + consumed;
+    state.xn3 = history[0];
+    state.xn2 = history[1];
+    state.xn1 = history[2];
+    state.fposition = fposition - consumed * scale_factor;
+    input.pop_front(consumed);
 }
 
-void None(State& state, StereoBuffer16& input, u32 step, StereoFrame16& output,
-          std::size_t& outputi) {
-    StepOverSamples(state, input, step, output, outputi,
-                    [](u64 fraction, const auto& xm1, const auto& x0, const auto& x1,
-                       const auto& x2) { return x0; });
-}
-
-void Linear(State& state, StereoBuffer16& input, u32 step, StereoFrame16& output,
-            std::size_t& outputi) {
+void None(State& state, SampleQueue& input, u32 step, StereoFrame16& output, std::size_t& outputi) {
     StepOverSamples(
         state, input, step, output, outputi,
-        [](u64 fraction, const auto& xm1, const auto& x0, const auto& x1, const auto& x2) {
-            // The firmware uses the top 16 bits of the fraction and floors the
-            // product, the delta saturates.
-            const s32 fraction16 = static_cast<s32>(fraction >> 8);
-            std::array<s16, 2> out;
-            for (std::size_t i = 0; i < 2; i++) {
-                const s32 delta = std::clamp<s32>(x1[i] - x0[i], -32768, 32767);
-                out[i] = static_cast<s16>(x0[i] + ((fraction16 * delta) >> 16));
-            }
-            return out;
-        });
+        [](u64 fraction, const Sample* x, std::size_t channel) { return x[1][channel]; });
 }
 
-void Polyphase(State& state, StereoBuffer16& input, u32 step, u8 table, StereoFrame16& output,
+void Linear(State& state, SampleQueue& input, u32 step, StereoFrame16& output,
+            std::size_t& outputi) {
+    StepOverSamples(state, input, step, output, outputi,
+                    [](u64 fraction, const Sample* x, std::size_t channel) {
+                        // The firmware uses the top 16 bits of the fraction and floors the
+                        // product, the delta saturates.
+                        const s32 fraction16 = static_cast<s32>(fraction >> 8);
+                        const s32 delta =
+                            std::clamp<s32>(x[2][channel] - x[1][channel], -32768, 32767);
+                        return static_cast<s16>(x[1][channel] + ((fraction16 * delta) >> 16));
+                    });
+}
+
+void Polyphase(State& state, SampleQueue& input, u32 step, u8 table, StereoFrame16& output,
                std::size_t& outputi) {
     if (table >= PolyphaseTables.size()) {
         // On hardware, other tables read OOB DSP data. This is not emulated and we play silence
         // instead.
         StepOverSamples(state, input, step, output, outputi,
-                        [](u64 fraction, const auto& xm1, const auto& x0, const auto& x1,
-                           const auto& x2) { return std::array<s16, 2>{}; });
+                        [](u64 fraction, const Sample* x, std::size_t channel) { return s16{0}; });
         return;
     }
     StepOverSamples(state, input, step, output, outputi,
-                    [&filters = PolyphaseTables[table]](u64 fraction, const auto& xm1,
-                                                        const auto& x0, const auto& x1,
-                                                        const auto& x2) {
+                    [filters = PolyphaseTables[table].data()](u64 fraction, const Sample* x,
+                                                              std::size_t channel) {
                         // The phase is the top 7 bits of the fraction.
                         const auto& taps = filters[fraction >> 17];
-                        std::array<s16, 2> out;
-                        for (std::size_t i = 0; i < 2; i++) {
-                            const s32 sum = taps[0] * xm1[i] + taps[1] * x0[i] + taps[2] * x1[i] +
-                                            taps[3] * x2[i];
-                            out[i] = static_cast<s16>(std::clamp<s32>(sum >> 15, -32768, 32767));
-                        }
-                        return out;
+                        const s32 sum = taps[0] * x[0][channel] + taps[1] * x[1][channel] +
+                                        taps[2] * x[2][channel] + taps[3] * x[3][channel];
+                        return static_cast<s16>(std::clamp<s32>(sum >> 15, -32768, 32767));
                     });
 }
 

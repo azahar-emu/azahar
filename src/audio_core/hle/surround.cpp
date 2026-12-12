@@ -15,72 +15,146 @@ namespace {
 
 constexpr s16 default_depth = 0x7FFF;
 
-/**
- * Adds floor(h[k] * x[n - k] / 2^15) to out[n] for every tap, newest sample first. As the firmware
- * does, the sum saturates to 32 bits after each tap. buffer holds taps - 1 older samples, then the
- * frame.
- */
-template <std::size_t taps>
-void Fir(std::array<s32, samples_per_frame>& out, std::span<const s32> buffer,
-         const std::array<s16, taps>& h) {
-    constexpr std::size_t history = taps - 1;
-    const s64 bound = AbsMax(out) + ((AbsMax(buffer) * AbsSum(h)) >> 15) + taps;
-    if (bound <= 0x7FFFFFFF) {
-        // floor(h * x / 2^15) is 2 * h * x_high + floor(h * x_low / 2^15), the products fit in
-        // 32 bits. The sum is exact modulo 2^32 and in range, so it can be computed in 32 bits.
-        std::array<s32, history + samples_per_frame> high;
-        std::array<s32, history + samples_per_frame> low;
-        for (std::size_t i = 0; i < high.size(); i++) {
-            high[i] = buffer[i] >> 16;
-            low[i] = buffer[i] & 0xFFFF;
-        }
-        std::array<u32, samples_per_frame> sum;
-        for (std::size_t n = 0; n < samples_per_frame; n++) {
-            sum[n] = static_cast<u32>(out[n]);
-        }
-        static_assert(taps % 2 == 0);
-        for (std::size_t k = 0; k < taps; k += 2) {
-            const s32 h0 = h[k];
-            const s32 h1 = h[k + 1];
-            if (h0 == 0 && h1 == 0) {
-                continue;
-            }
-            const s32* x0_high = &high[history - k];
-            const s32* x0_low = &low[history - k];
-            const s32* x1_high = x0_high - 1;
-            const s32* x1_low = x0_low - 1;
-            for (std::size_t n = 0; n < samples_per_frame; n++) {
-                sum[n] +=
-                    2 * (static_cast<u32>(h0 * x0_high[n]) + static_cast<u32>(h1 * x1_high[n])) +
-                    static_cast<u32>((h0 * x0_low[n]) >> 15) +
-                    static_cast<u32>((h1 * x1_low[n]) >> 15);
-            }
-        }
-        for (std::size_t n = 0; n < samples_per_frame; n++) {
-            out[n] = static_cast<s32>(sum[n]);
-        }
-        return;
-    }
-    for (std::size_t n = 0; n < samples_per_frame; n++) {
-        const s32* x = &buffer[history + n];
-        s64 sum = out[n];
-        for (std::size_t k = 0; k < taps; k++) {
-            sum = Saturate32(sum +
-                             ((static_cast<s64>(h[k]) * x[-static_cast<std::ptrdiff_t>(k)]) >> 15));
-        }
-        out[n] = static_cast<s32>(sum);
-    }
-}
-
 /// Builds the input of a FIR from its history and the frame, and keeps the newest samples.
 template <std::size_t history_size>
-std::array<s32, history_size + samples_per_frame> FirInput(
+std::array<s32, history_size + samples_per_frame> FirBuffer(
     std::span<s32, history_size> history, const std::array<s32, samples_per_frame>& frame) {
     std::array<s32, history_size + samples_per_frame> buffer;
     std::copy(history.begin(), history.end(), buffer.begin());
     std::copy(frame.begin(), frame.end(), buffer.begin() + history_size);
     std::copy(buffer.end() - history_size, buffer.end(), history.begin());
     return buffer;
+}
+
+/**
+ * The input of FIRs, the older samples then the frame. floor(h * x / 2^15) is
+ * 2 * h * x_high + floor(h * x_low / 2^15), and these products fit in 32 bits, so the halves are
+ * split once for every FIR of the input.
+ */
+template <std::size_t size>
+class FirInput {
+public:
+    explicit FirInput(const std::array<s32, size>& samples_)
+        : samples(samples_), abs_max(AbsMax(samples_)) {
+        for (std::size_t i = 0; i < size; i++) {
+            high[i] = samples[i] >> 16;
+            low[i] = samples[i] & 0xFFFF;
+        }
+    }
+
+    const std::array<s32, size>& samples;
+    const s64 abs_max;
+    std::array<s32, size> high;
+    std::array<s32, size> low;
+};
+
+/**
+ * Whether the partial sum of a FIR fit the 32-bit range. The firmware saturates the sum after
+ * each tap, and when no partial sum leaves the range, the sum is exact modulo 2^32 and can be
+ * computed in 32 bits in any order.
+ */
+template <std::size_t taps, std::size_t size>
+bool FirFitsIn32(const std::array<s32, samples_per_frame>& out, const FirInput<size>& x,
+                 const std::array<s16, taps>& h) {
+    return AbsMax(out) + ((x.abs_max * AbsSum(h)) >> 15) + static_cast<s64>(taps) <= 0x7FFFFFFF;
+}
+
+/**
+ * Adds floor(h[k] * x[n - k] / 2^15) to out[n] for every tap, newest sample first. As the firmware
+ * does, the sum saturates to 32 bits after each tap. The input holds taps - 1 older samples, then
+ * the frame.
+ */
+template <std::size_t taps, std::size_t size>
+void Fir(std::array<s32, samples_per_frame>& out, const FirInput<size>& x,
+         const std::array<s16, taps>& h) {
+    constexpr std::size_t history = taps - 1;
+    static_assert(size == history + samples_per_frame);
+    if (x.abs_max == 0) {
+        return;
+    }
+    if (!FirFitsIn32(out, x, h)) {
+        for (std::size_t n = 0; n < samples_per_frame; n++) {
+            const s32* sample = &x.samples[history + n];
+            s64 sum = out[n];
+            for (std::size_t k = 0; k < taps; k++) {
+                sum = Saturate32(
+                    sum +
+                    ((static_cast<s64>(h[k]) * sample[-static_cast<std::ptrdiff_t>(k)]) >> 15));
+            }
+            out[n] = static_cast<s32>(sum);
+        }
+        return;
+    }
+    std::array<u32, samples_per_frame> sum;
+    for (std::size_t n = 0; n < samples_per_frame; n++) {
+        sum[n] = static_cast<u32>(out[n]);
+    }
+    static_assert(taps % 2 == 0);
+    for (std::size_t k = 0; k < taps; k += 2) {
+        const s32 h0 = h[k];
+        const s32 h1 = h[k + 1];
+        if (h0 == 0 && h1 == 0) {
+            continue;
+        }
+        const s32* x0_high = &x.high[history - k];
+        const s32* x0_low = &x.low[history - k];
+        const s32* x1_high = x0_high - 1;
+        const s32* x1_low = x0_low - 1;
+        for (std::size_t n = 0; n < samples_per_frame; n++) {
+            sum[n] += 2 * (static_cast<u32>(h0 * x0_high[n]) + static_cast<u32>(h1 * x1_high[n])) +
+                      static_cast<u32>((h0 * x0_low[n]) >> 15) +
+                      static_cast<u32>((h1 * x1_low[n]) >> 15);
+        }
+    }
+    for (std::size_t n = 0; n < samples_per_frame; n++) {
+        out[n] = static_cast<s32>(sum[n]);
+    }
+}
+
+/// Two FIRs of the same input, in one pass when both fit in 32 bits.
+template <std::size_t taps, std::size_t size>
+void Fir(std::array<s32, samples_per_frame>& out_a, const std::array<s16, taps>& h_a,
+         std::array<s32, samples_per_frame>& out_b, const std::array<s16, taps>& h_b,
+         const FirInput<size>& x) {
+    constexpr std::size_t history = taps - 1;
+    static_assert(size == history + samples_per_frame);
+    if (x.abs_max == 0) {
+        return;
+    }
+    if (!FirFitsIn32(out_a, x, h_a) || !FirFitsIn32(out_b, x, h_b)) {
+        Fir(out_a, x, h_a);
+        Fir(out_b, x, h_b);
+        return;
+    }
+    std::array<u32, samples_per_frame> sum_a;
+    std::array<u32, samples_per_frame> sum_b;
+    for (std::size_t n = 0; n < samples_per_frame; n++) {
+        sum_a[n] = static_cast<u32>(out_a[n]);
+        sum_b[n] = static_cast<u32>(out_b[n]);
+    }
+    static_assert(taps % 2 == 0);
+    for (std::size_t k = 0; k < taps; k += 2) {
+        const s32 a0 = h_a[k];
+        const s32 a1 = h_a[k + 1];
+        const s32 b0 = h_b[k];
+        const s32 b1 = h_b[k + 1];
+        const s32* x0_high = &x.high[history - k];
+        const s32* x0_low = &x.low[history - k];
+        for (std::size_t n = 0; n < samples_per_frame; n++) {
+            const s32 high0 = x0_high[n];
+            const s32 high1 = x0_high[n - 1];
+            const s32 low0 = x0_low[n];
+            const s32 low1 = x0_low[n - 1];
+            sum_a[n] += 2 * (static_cast<u32>(a0 * high0) + static_cast<u32>(a1 * high1)) +
+                        static_cast<u32>((a0 * low0) >> 15) + static_cast<u32>((a1 * low1) >> 15);
+            sum_b[n] += 2 * (static_cast<u32>(b0 * high0) + static_cast<u32>(b1 * high1)) +
+                        static_cast<u32>((b0 * low0) >> 15) + static_cast<u32>((b1 * low1) >> 15);
+        }
+    }
+    for (std::size_t n = 0; n < samples_per_frame; n++) {
+        out_a[n] = static_cast<s32>(sum_a[n]);
+        out_b[n] = static_cast<s32>(sum_b[n]);
+    }
 }
 
 // The firmware multiplies a Q30 coefficient by a 32-bit sample from three 16-bit partial products
@@ -236,16 +310,18 @@ void Surround::Process(const QuadFrame32& input, const StereoFrame32& surround_f
         // The history keeps the inputs of the longer filters, the newest last.
         auto& history = fir_history[channel];
         if (headphones) {
-            const auto buffer = FirInput(std::span(history), x);
+            const auto buffer = FirBuffer(std::span(history), x);
+            const FirInput fir_input(buffer);
             for (std::size_t o = 0; o < 2; o++) {
-                Fir(out[o], buffer, headphone_fir[table_of_output[channel][o]]);
+                Fir(out[o], fir_input, headphone_fir[table_of_output[channel][o]]);
             }
         } else {
             constexpr std::size_t size = surround_speaker_taps - 1;
             const auto buffer =
-                FirInput(std::span<s32, size>(history.data() + history.size() - size, size), x);
+                FirBuffer(std::span<s32, size>(history.data() + history.size() - size, size), x);
+            const FirInput fir_input(buffer);
             for (std::size_t o = 0; o < 2; o++) {
-                Fir(out[o], buffer, speaker_fir[table_of_output[channel][o]]);
+                Fir(out[o], fir_input, speaker_fir[table_of_output[channel][o]]);
             }
         }
     }
@@ -282,9 +358,8 @@ void Surround::Process(const QuadFrame32& input, const StereoFrame32& surround_f
     std::array<Channel, 2> direct{};
     std::array<Channel, 2> cross{};
     for (std::size_t o = 0; o < 2; o++) {
-        const auto buffer = FirInput(std::span(special_history[o]), out[o]);
-        Fir(direct[o], buffer, special_direct);
-        Fir(cross[o], buffer, special_cross);
+        const auto buffer = FirBuffer(std::span(special_history[o]), out[o]);
+        Fir(direct[o], special_direct, cross[o], special_cross, FirInput(buffer));
         for (s32& sample : cross[o]) {
             sample = Saturate32(MulQ15(sample, depth));
         }
