@@ -103,11 +103,10 @@ static_assert(sizeof(VSUniformData) < 16384,
 struct VSPicaUniformData {
     void SetFromRegs(const ShaderSetup& setup);
 
-    u32 b;
     alignas(16) std::array<Common::Vec4u, 4> i;
     alignas(16) std::array<Common::Vec4f, 96> f;
 };
-static_assert(sizeof(VSPicaUniformData) == 1616,
+static_assert(sizeof(VSPicaUniformData) == 1600,
               "The size of the VSPicaUniformData does not match the structure in the shader");
 static_assert(sizeof(VSPicaUniformData) < 16384,
               "VSPicaUniformData structure must be less than 16kb as per the OpenGL spec");

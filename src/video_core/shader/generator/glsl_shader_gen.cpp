@@ -20,7 +20,6 @@ layout (set = 0, binding = 0, std140) uniform vs_pica_data {
 #else
 layout (binding = 0, std140) uniform vs_pica_data {
 #endif
-    uint b;
     uvec4 i[4];
     vec4 f[96];
 } uniforms;
@@ -206,9 +205,9 @@ std::string GenerateVertexShader(const ShaderSetup& setup, const PicaVSConfig& c
         return "";
     };
 
-    auto program_source =
-        DecompileProgram(setup.GetProgramCode(), setup.GetSwizzleData(), config.state.main_offset,
-                         get_input_reg, get_output_reg, extra.sanitize_mul);
+    auto program_source = DecompileProgram(setup.GetProgramCode(), setup.GetSwizzleData(),
+                                           config.state.main_offset, config.state.bool_uniforms,
+                                           get_input_reg, get_output_reg, extra.sanitize_mul);
 
     if (program_source.empty()) {
         return "";
