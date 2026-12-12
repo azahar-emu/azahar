@@ -17,6 +17,33 @@ bool ValidChannels(u16 channels) {
     return channels <= 4;
 }
 
+// On hardware, the firmware multiplies 32-bit values from three 16-bit partial products and
+// leaves out the product of the two high halves. A negative coefficient times a sample outside
+// 0 to 65535 is off by 2^32.
+s64 Product(s32 value, s16 coefficient) {
+    // The high half of a negative coefficient is -1, which leaves out -(value >> 16) << 32.
+    const s64 product = static_cast<s64>(value) * coefficient;
+    return coefficient < 0 ? product + (static_cast<s64>(value >> 16) << 32) : product;
+}
+
+/// The low 32 bits of Multiply, which the partial product left out does not reach.
+s32 Product32(s32 value, s16 coefficient) {
+    return static_cast<s32>(static_cast<u32>(value) * static_cast<u32>(coefficient));
+}
+
+/// The low 32 bits of Round7.
+s32 Round7Low(s64 value) {
+    return static_cast<s32>(static_cast<u64>(value + 0x40) >> 7);
+}
+
+s32 Add32(s32 a, s32 b) {
+    return static_cast<s32>(static_cast<u32>(a) + static_cast<u32>(b));
+}
+
+s32 Sub32(s32 a, s32 b) {
+    return static_cast<s32>(static_cast<u32>(a) - static_cast<u32>(b));
+}
+
 } // Anonymous namespace
 
 void EffectLine::Reset(u16 frame_count) {
@@ -27,6 +54,27 @@ void EffectLine::Reset(u16 frame_count) {
         channel.assign(samples, 0);
     }
     pos = 0;
+}
+
+void EffectLine::Read(std::size_t channel, MonoFrame32& samples) const {
+    const std::vector<s32>& line = buffer[channel];
+    const std::size_t first = std::min(samples.size(), line.size() - pos);
+    std::copy_n(line.begin() + pos, first, samples.begin());
+    std::copy_n(line.begin(), samples.size() - first, samples.begin() + first);
+}
+
+void EffectLine::Write(std::size_t channel, const MonoFrame32& samples) {
+    std::vector<s32>& line = buffer[channel];
+    const std::size_t first = std::min(samples.size(), line.size() - pos);
+    std::copy_n(samples.begin(), first, line.begin() + pos);
+    std::copy_n(samples.begin() + first, samples.size() - first, line.begin());
+}
+
+void EffectLine::Advance() {
+    pos += samples_per_frame;
+    if (pos >= buffer[0].size()) {
+        pos -= buffer[0].size();
+    }
 }
 
 void DelayEffect::Configure(const DspConfiguration::DelayEffect& config) {
@@ -68,18 +116,23 @@ void DelayEffect::ProcessFrame(QuadFrame32& frame) {
         return;
     }
 
-    for (auto& sample : frame) {
-        for (std::size_t channel = 0; channel < channels; channel++) {
-            // Perform hardware accurate math
-            const s32 delayed = line.Read(channel);
-            const s64 v = Wrap40(sample[channel] - Round7(Multiply(delayed, g)));
-            const s64 w = Round7(Wrap40(Multiply(Low32(v), a) + feedback[channel]));
-            feedback[channel] = Low32(Multiply(Low32(w), b));
-            line.Write(channel, w);
-            sample[channel] = delayed;
+    // Perform hardware accurate math
+    for (std::size_t channel = 0; channel < channels; channel++) {
+        MonoFrame32 delayed;
+        MonoFrame32 written;
+        line.Read(channel, delayed);
+        s32 channel_feedback = feedback[channel];
+        for (std::size_t n = 0; n < samples_per_frame; n++) {
+            const s32 v = Sub32(frame[n][channel], Round7Low(Product(delayed[n], g)));
+            const s32 w = Round7Low(Product(v, a) + channel_feedback);
+            channel_feedback = Product32(w, b);
+            written[n] = w;
+            frame[n][channel] = delayed[n];
         }
-        line.Advance();
+        feedback[channel] = channel_feedback;
+        line.Write(channel, written);
     }
+    line.Advance();
 }
 
 void ReverbEffect::Configure(const DspConfiguration::ReverbEffect& config) {
@@ -134,45 +187,59 @@ void ReverbEffect::ProcessFrame(QuadFrame32& frame) {
         return;
     }
 
-    for (auto& sample : frame) {
-        for (std::size_t channel = 0; channel < channels; channel++) {
-            // Perform hardware accurate math
-            const s32 x = sample[channel];
+    // Perform hardware accurate math
+    for (std::size_t channel = 0; channel < channels; channel++) {
+        MonoFrame32 x;
+        for (std::size_t n = 0; n < samples_per_frame; n++) {
+            x[n] = frame[n][channel];
+        }
 
-            const s32 early = early_delay.Read(channel);
-            early_delay.Write(channel, x);
-            const s32 tail = pre_delay.Read(channel);
-            pre_delay.Write(channel, x);
+        MonoFrame32 early;
+        early_delay.Read(channel, early);
+        early_delay.Write(channel, x);
+        MonoFrame32 tail;
+        pre_delay.Read(channel, tail);
+        pre_delay.Write(channel, x);
 
-            std::array<s32, 2> comb_out;
-            for (std::size_t i = 0; i < 2; i++) {
-                comb_out[i] = comb[i].Read(channel);
-                comb[i].Write(channel, Wrap40(tail + Round7(Multiply(comb_out[i], comb_coef[i]))));
+        std::array<MonoFrame32, 2> comb_out;
+        for (std::size_t i = 0; i < 2; i++) {
+            MonoFrame32 written;
+            comb[i].Read(channel, comb_out[i]);
+            for (std::size_t n = 0; n < samples_per_frame; n++) {
+                written[n] = Add32(tail[n], Round7Low(Product(comb_out[i][n], comb_coef[i])));
             }
+            comb[i].Write(channel, written);
+        }
 
-            const s32 all_pass_delayed = all_pass.Read(channel);
-            const s64 v = Wrap40(static_cast<s64>(comb_out[0]) - comb_out[1] +
-                                 Round7(Multiply(all_pass_delayed, all_pass_coef)));
-            all_pass.Write(channel, v);
-            const s64 all_pass_out =
-                Wrap40(all_pass_delayed - Round7(Multiply(Low32(v), all_pass_coef)));
+        MonoFrame32 all_pass_delayed;
+        MonoFrame32 all_pass_written;
+        MonoFrame32 all_pass_out;
+        all_pass.Read(channel, all_pass_delayed);
+        for (std::size_t n = 0; n < samples_per_frame; n++) {
+            const s32 v = Add32(Sub32(comb_out[0][n], comb_out[1][n]),
+                                Round7Low(Product(all_pass_delayed[n], all_pass_coef)));
+            all_pass_written[n] = v;
+            all_pass_out[n] = Sub32(all_pass_delayed[n], Round7Low(Product(v, all_pass_coef)));
+        }
+        all_pass.Write(channel, all_pass_written);
 
-            const s32 low_pass_out = Low32(Wrap40(Multiply(Low32(all_pass_out), a) +
-                                                  low_pass_feedback[channel] + 0x40)) >>
-                                     7;
-            low_pass_feedback[channel] = Low32(Multiply(low_pass_out, b));
+        s32 feedback = low_pass_feedback[channel];
+        for (std::size_t n = 0; n < samples_per_frame; n++) {
+            const s32 low_pass_out =
+                Add32(Add32(Product32(all_pass_out[n], a), feedback), 0x40) >> 7;
+            feedback = Product32(low_pass_out, b);
 
             // The early product is kept as 32 bits until it is added.
-            const s64 sum =
-                Wrap40(Multiply(low_pass_out, fused_g) + Low32(Multiply(early, early_g)) + 0x40);
-            sample[channel] = Low32(sum >> 7);
+            frame[n][channel] =
+                Round7Low(Product(low_pass_out, fused_g) + Product32(early[n], early_g));
         }
-        early_delay.Advance();
-        pre_delay.Advance();
-        comb[0].Advance();
-        comb[1].Advance();
-        all_pass.Advance();
+        low_pass_feedback[channel] = feedback;
     }
+    early_delay.Advance();
+    pre_delay.Advance();
+    comb[0].Advance();
+    comb[1].Advance();
+    all_pass.Advance();
 }
 
 } // namespace AudioCore::HLE

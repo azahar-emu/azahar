@@ -23,6 +23,9 @@ using StereoFrame16 = std::array<std::array<s16, 2>, samples_per_frame>;
 /// The DSP is quadraphonic internally.
 using QuadFrame32 = std::array<std::array<s32, 4>, samples_per_frame>;
 
+/// A single channel in the DSP's internal precision.
+using MonoFrame32 = std::array<s32, samples_per_frame>;
+
 /// A pair of channels in the DSP's internal precision.
 using StereoFrame32 = std::array<std::array<s32, 2>, samples_per_frame>;
 

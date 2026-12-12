@@ -25,15 +25,11 @@ public:
     /// Sets the length and clears the line.
     void Reset(u16 frame_count);
 
-    s32 Read(std::size_t channel) const {
-        return buffer[channel][pos];
-    }
-    void Write(std::size_t channel, s64 value) {
-        buffer[channel][pos] = static_cast<s32>(value);
-    }
-    void Advance() {
-        pos = (pos + 1) % buffer[0].size();
-    }
+    void Read(std::size_t channel, MonoFrame32& samples) const;
+    void Write(std::size_t channel, const MonoFrame32& samples);
+
+    /// Moves the line by one frame.
+    void Advance();
 
 private:
     // Limits the memory a garbage frame count could allocate (not a real hardware limit).
