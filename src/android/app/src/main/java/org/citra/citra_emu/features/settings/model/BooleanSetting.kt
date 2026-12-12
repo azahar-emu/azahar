@@ -89,6 +89,11 @@ enum class BooleanSetting(
     NEW_3DS(SettingKeys.is_new_3ds(), CitraSettings.SECTION_SYSTEM, true),
     LINEAR_FILTERING(SettingKeys.filter_mode(), CitraSettings.SECTION_RENDERER, true),
     SHADERS_ACCURATE_MUL(SettingKeys.shaders_accurate_mul(), CitraSettings.SECTION_RENDERER, false),
+    SHADERS_FAST_PRECISION(
+        SettingKeys.shaders_fast_precision(),
+        CitraSettings.SECTION_RENDERER,
+        true
+    ),
     DISK_SHADER_CACHE(SettingKeys.use_disk_shader_cache(), CitraSettings.SECTION_RENDERER, true),
     DUMP_TEXTURES(SettingKeys.dump_textures(), CitraSettings.SECTION_UTILITY, false),
     CUSTOM_TEXTURES(SettingKeys.custom_textures(), CitraSettings.SECTION_UTILITY, false),
@@ -191,6 +196,7 @@ enum class BooleanSetting(
             USE_FASTINTERP,
             ASYNC_CUSTOM_LOADING,
             SHADERS_ACCURATE_MUL,
+            SHADERS_FAST_PRECISION,
             USE_ARTIC_BASE_CONTROLLER,
             COMPRESS_INSTALLED_CIA_CONTENT,
             ASYNC_FS_OPERATIONS,

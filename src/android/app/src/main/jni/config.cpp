@@ -198,6 +198,7 @@ void Config::ReadValues() {
     // Renderer
     ReadSetting("Renderer", Settings::values.use_gles);
     ReadSetting("Renderer", Settings::values.shaders_accurate_mul);
+    ReadSetting("Renderer", Settings::values.shaders_fast_precision);
     ReadSetting("Renderer", Settings::values.graphics_api);
     ReadSetting("Renderer", Settings::values.async_presentation);
     ReadSetting("Renderer", Settings::values.async_shader_compilation);

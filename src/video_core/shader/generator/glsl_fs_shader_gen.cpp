@@ -44,13 +44,11 @@ static std::string LutScale(u32 lut) {
 // High precision may or may not be supported in GLES3. If it isn't, use medium precision instead.
 static constexpr char fragment_shader_precision_OES[] = R"(
 #if GL_ES
-#ifdef GL_FRAGMENT_PRECISION_HIGH
-precision highp int;
+#if defined(GL_FRAGMENT_PRECISION_HIGH) && !USE_FLOAT16
 precision highp float;
 precision highp samplerBuffer;
 precision highp uimage2D;
 #else
-precision mediump int;
 precision mediump float;
 precision mediump samplerBuffer;
 precision mediump uimage2D;
@@ -1297,6 +1295,13 @@ void FragmentModule::DefineExtensions() {
     }
 
     if (!profile.is_vulkan) {
+
+        if (profile.has_float16) {
+            out += "#define USE_FLOAT16 1\n";
+        } else {
+            out += "#define USE_FLOAT16 0\n";
+        }
+
         out += fragment_shader_precision_OES;
     }
 }

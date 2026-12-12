@@ -157,6 +157,10 @@ static const char* android_config_default_file_content = (BOOST_HANA_STRING(R"(
 # 0: Off (Default. Faster, but causes issues in some games) 1: On (Slower, but correct)
 )") DECLARE_KEY(shaders_accurate_mul) BOOST_HANA_STRING(R"(
 
+# Whether to use reduced precision hardware shaders rather than full precision.
+# 0: Use full precision arithmetic throughout 1: (default) Use reduced, but faster, precision
+)") DECLARE_KEY(shaders_fast_precision) BOOST_HANA_STRING(R"(
+
 # Whether to use the Just-In-Time (JIT) compiler for shader emulation
 # 0: Interpreter (slow), 1 (default): JIT (fast)
 )") DECLARE_KEY(use_shader_jit) BOOST_HANA_STRING(R"(
