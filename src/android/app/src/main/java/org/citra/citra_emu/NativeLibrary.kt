@@ -32,6 +32,7 @@ import java.util.Date
 import org.citra.citra_emu.activities.EmulationActivity
 import org.citra.citra_emu.model.Game
 import org.citra.citra_emu.utils.BuildUtil
+import org.citra.citra_emu.utils.EmulationState
 import org.citra.citra_emu.utils.FileUtil
 import org.citra.citra_emu.utils.GraphicsUtil
 import org.citra.citra_emu.utils.Log
@@ -479,6 +480,9 @@ object NativeLibrary {
         }
     }
 
+    @Keep
+    @JvmStatic
+    fun onNativeStarted() = EmulationState.onNativeStarted()
     class EmulationErrorDialogFragment : DialogFragment() {
         private lateinit var emulationActivity: EmulationActivity
 
