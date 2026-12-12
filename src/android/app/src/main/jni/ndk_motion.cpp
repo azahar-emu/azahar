@@ -11,6 +11,7 @@
 #include "common/logging/log.h"
 #include "common/vector_math.h"
 #include "jni/ndk_motion.h"
+#include "common/android_utils.h"
 
 namespace InputManager {
 
@@ -75,7 +76,8 @@ class NDKMotion final : public Input::MotionDevice {
     }
 
     void Construct() {
-        sensor_manager = ASensorManager_getInstanceForPackage("org.citra.citra_emu");
+        const auto application_id = AndroidUtils::GetApplicationId();
+        sensor_manager = ASensorManager_getInstanceForPackage(application_id.c_str());
         looper = ALooper_prepare(ALOOPER_PREPARE_ALLOW_NON_CALLBACKS);
         if (!sensor_manager || !looper) {
             LOG_CRITICAL(Input, "Could not retrieve sensor manager");
