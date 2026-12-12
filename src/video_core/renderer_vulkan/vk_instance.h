@@ -141,7 +141,7 @@ public:
         return extended_dynamic_state;
     }
 
-    /// Returns true when the driver loses some dynamic states when a new pipeline is bound
+    /// Returns true when dynamic state must be configured again after a new pipeline is bound
     bool LosesDynamicStateOnPipelineChange() const {
         return loses_dynamic_state_on_pipeline_change;
     }
