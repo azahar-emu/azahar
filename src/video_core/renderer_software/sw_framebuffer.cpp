@@ -1,6 +1,6 @@
-// Copyright 2017 Citra Emulator Project
-// Licensed under GPLv2 or any later version
-// Refer to the misc/licenses/gplv2.txt file included.
+// Copyright 2017-2026 Citra Emulator Project / Azahar Emulator Project
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
 
 #include <algorithm>
 #include "common/color.h"
@@ -123,6 +123,10 @@ const Common::Vec4<u8> Framebuffer::GetPixel(u32 x, u32 y) const {
 }
 
 u32 Framebuffer::GetDepth(u32 x, u32 y) const {
+    if (depth_buffer == nullptr) {
+        return 0;
+    }
+
     const auto& framebuffer = regs.framebuffer;
     y = framebuffer.height - y;
 

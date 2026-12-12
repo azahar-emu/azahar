@@ -551,6 +551,10 @@ if (ENABLE_FFMPEG)
     target_include_directories(citra_core PRIVATE ${FFMPEG_INCLUDE_DIRS})
 endif()
 
+if (ENABLE_LIBRETRO AND WIN32)
+    target_link_libraries(citra_core PRIVATE atomic)
+endif()
+
 if ("x86_64" IN_LIST ARCHITECTURE OR "arm64" IN_LIST ARCHITECTURE)
     target_sources(citra_core PRIVATE
         arm/dynarmic/arm_dynarmic.cpp
