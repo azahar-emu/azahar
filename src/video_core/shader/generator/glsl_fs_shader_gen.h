@@ -1,6 +1,6 @@
 // Copyright 2023-2026 Citra Emulator Project / Azahar Emulator Project
-// Licensed under GPLv2 or any later version
-// Refer to the misc/licenses/gplv2.txt file included.
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
 
 #pragma once
 
@@ -40,6 +40,9 @@ private:
 
     /// Writes the code to emulate PICA min/max blending factors
     void WriteBlending();
+
+    /// Writes the code to truncate the color to the bit depth of the color buffer
+    void WriteColorTruncation();
 
     /// Returns the specified TEV stage source component(s)
     std::string GetSource(Pica::TexturingRegs::TevStageConfig::Source source, u32 tev_index);

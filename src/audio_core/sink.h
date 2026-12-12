@@ -1,6 +1,6 @@
 // Copyright 2016-2026 Citra Emulator Project / Azahar Emulator Project
-// Licensed under GPLv2 or any later version
-// Refer to the misc/licenses/gplv2.txt file included.
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
 
 #pragma once
 
@@ -47,6 +47,9 @@ public:
      * @param num_samples Number of stereo samples
      */
     virtual void PushSamples(const void* data, std::size_t num_samples) {}
+
+    /// Stops or restarts the host output stream, so that the host audio device can idle.
+    virtual void SetPaused(bool paused) {}
 };
 
 } // namespace AudioCore

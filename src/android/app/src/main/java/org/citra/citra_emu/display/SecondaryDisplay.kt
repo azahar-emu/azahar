@@ -1,6 +1,6 @@
 // Copyright 2025-2026 Citra Emulator Project / Azahar Emulator Project
-// Licensed under GPLv2 or any later version
-// Refer to the misc/licenses/gplv2.txt file included.
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
 
 package org.citra.citra_emu.display
 
@@ -10,6 +10,7 @@ import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
 import android.view.Display
 import android.view.MotionEvent
 import android.view.SurfaceHolder
@@ -17,31 +18,65 @@ import android.view.SurfaceView
 import android.view.WindowManager
 import org.citra.citra_emu.NativeLibrary
 import org.citra.citra_emu.features.settings.model.BooleanSetting
+import org.citra.citra_emu.features.settings.model.CitraSettings
 import org.citra.citra_emu.features.settings.model.IntSetting
 import org.citra.citra_emu.utils.Log
 
 class SecondaryDisplay(val context: Context) : DisplayManager.DisplayListener {
-    private var pres: SecondaryDisplayPresentation? = null
-    private val displayManager = context.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
-    private val vd: VirtualDisplay
-    var preferredDisplayId = -1
-    var currentDisplayId = -1
 
-    val availableDisplays: List<Display>
-        get() = getSecondaryDisplays()
+    companion object {
 
-    init {
-        vd = displayManager.createVirtualDisplay(
-            "HiddenDisplay",
-            1920,
-            1080,
-            320,
-            null,
-            DisplayManager.VIRTUAL_DISPLAY_FLAG_PRESENTATION
-        )
-        displayManager.registerDisplayListener(this, null)
+        private var sharedVd: VirtualDisplay? = null
+
+        // stores how many references we have to the sharedVD to avoid
+        // tearing it down if another copy of SecondaryDisplayManager is talking to it
+        private var refCount = 0
+
+        @Synchronized
+        fun getOrCreateVirtualDisplay(displayManager: DisplayManager): VirtualDisplay =
+            sharedVd ?: displayManager.createVirtualDisplay(
+                "HiddenDisplay",
+                64,
+                64,
+                160,
+                null,
+                DisplayManager.VIRTUAL_DISPLAY_FLAG_PRESENTATION
+            ).also {
+                sharedVd = it
+                refCount++
+            }
+
+        @Synchronized
+        fun releaseSharedVirtualDisplay() {
+            refCount = (refCount - 1).coerceAtLeast(0)
+            if (refCount == 0) {
+                sharedVd?.release()
+                sharedVd = null
+            }
+        }
     }
 
+    private var pres: SecondaryDisplayPresentation? = null
+    private val displayManager = context.applicationContext.getSystemService(
+        Context.DISPLAY_SERVICE
+    ) as DisplayManager
+    private val powerManager = context.applicationContext.getSystemService(
+        Context.POWER_SERVICE
+    ) as PowerManager
+    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+
+    private val pendingUpdateRunnable = Runnable { performUpdateDisplay() }
+
+    val availableDisplays get() = getSecondaryDisplays()
+    var preferredDisplayId = -1
+    var currentDisplayId = -1
+    internal val vd = getOrCreateVirtualDisplay(displayManager)
+
+    private val rejectedDisplays = mutableSetOf<Int>()
+
+    init {
+        displayManager.registerDisplayListener(this, handler)
+    }
     fun updateSurface() {
         val surface = pres?.getSurfaceHolder()?.surface
         if (surface != null && surface.isValid) {
@@ -65,50 +100,62 @@ class SecondaryDisplay(val context: Context) : DisplayManager.DisplayListener {
                 .defaultDisplay.displayId
         }
         val displays = dm.displays
-        val presDisplays = dm.getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION)
         return displays.filter {
-            val isPresentable = presDisplays.any { pd -> pd.displayId == it.displayId }
-            val isNotDefaultOrPresentable =
-                (it != null && it.displayId != Display.DEFAULT_DISPLAY) || isPresentable
+            // These flags SEEM to be the basis for what allows a presentation
+            // to work. Anything that has these flags should accept a presentation
+            // and anything that doesn't should NOT... I think.
+            val isPresentable = (it.flags and Display.FLAG_PRESENTATION) != 0 &&
+                (it.flags and Display.FLAG_PRIVATE == 0)
 
-            isNotDefaultOrPresentable &&
+            isPresentable &&
                 it.displayId != currentDisplayId &&
                 it.name != "HiddenDisplay" &&
-                it.state != Display.STATE_OFF &&
+                it.state == Display.STATE_ON &&
+                it.displayId !in rejectedDisplays &&
                 it.isValid
         }
     }
 
     fun updateDisplay() {
+        handler.removeCallbacks(pendingUpdateRunnable)
+        // Waith 200 ms in case a real display comes back online, often happens after sleep
+        handler.postDelayed(pendingUpdateRunnable, 200L)
+    }
+    fun performUpdateDisplay() {
         // return early if the parent context is dead or dying
         if (context is android.app.Activity && (context.isFinishing || context.isDestroyed)) {
             return
         }
 
-        val displayToUse = if (availableDisplays.isEmpty() ||
+        if (!powerManager.isInteractive) return
+
+        // intentional cache a local copy to avoid frequent calls to getSecondaryDisplays()
+        val secondaryDisplays = getSecondaryDisplays()
+        val displayToUse = if (secondaryDisplays.isEmpty() ||
             // Theoretically, the NONE option is no longer selectable, but
             // I am leaving this in for backwards compatibility
-            IntSetting.SECONDARY_DISPLAY_LAYOUT.int == SecondaryDisplayLayout.NONE.int ||
-            !BooleanSetting.ENABLE_SECONDARY_DISPLAY.boolean
+            CitraSettings.activeSettings.get(IntSetting.SECONDARY_DISPLAY_LAYOUT) ==
+            SecondaryDisplayLayout.NONE.int ||
+            !CitraSettings.activeSettings.get(BooleanSetting.ENABLE_SECONDARY_DISPLAY)
         ) {
             currentDisplayId = -1
             vd.display
         } else if (preferredDisplayId >= 0 &&
-            availableDisplays.any { it.displayId == preferredDisplayId }
+            secondaryDisplays.any { it.displayId == preferredDisplayId }
         ) {
             currentDisplayId = preferredDisplayId
-            availableDisplays.first { it.displayId == preferredDisplayId }
+            secondaryDisplays.first { it.displayId == preferredDisplayId }
         } else {
             val dm = context.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
             val default = dm.displays.first { it.displayId == Display.DEFAULT_DISPLAY }
             // prioritize displays that have a different name from the default display, as
             // some devices such as the Odin 2 create a permanent virtual display with the same
             // name as the default display that should be skipped in most cases
-            currentDisplayId = availableDisplays.firstOrNull {
+            currentDisplayId = secondaryDisplays.firstOrNull {
                 it.name != default.name && !it.name.contains("Built", true)
             }?.displayId
-                ?: availableDisplays[0].displayId
-            availableDisplays.first { it.displayId == currentDisplayId }
+                ?: secondaryDisplays[0].displayId
+            secondaryDisplays.first { it.displayId == currentDisplayId }
         }
 
         // if our presentation is already on the right display, ignore
@@ -124,14 +171,23 @@ class SecondaryDisplay(val context: Context) : DisplayManager.DisplayListener {
         // catch BadTokenException and InvalidDisplayException,
         // the display became invalid asynchronously, so we can assign to null
         // until onDisplayAdded/Removed/Changed is called and logic retriggered
-        catch (_: WindowManager.BadTokenException) {
+        catch (e: WindowManager.BadTokenException) {
+            Log.warning("Secondary display bad token: ${e.message}")
             pres = null
-        } catch (_: WindowManager.InvalidDisplayException) {
+        } catch (e: WindowManager.InvalidDisplayException) {
+            Log.warning("Secondary display rejected: ${e.message}")
             pres = null
+            // in case a rejected display is making it through the filter, add it to a list of bad
+            // displays and try again
+            if (displayToUse != vd.display) {
+                rejectedDisplays.add(displayToUse.displayId)
+                updateDisplay()
+            }
         }
     }
 
     fun releasePresentation() {
+        handler.removeCallbacks(pendingUpdateRunnable)
         try {
             pres?.dismiss()
         } catch (_: Exception) { }
@@ -139,8 +195,14 @@ class SecondaryDisplay(val context: Context) : DisplayManager.DisplayListener {
     }
 
     fun releaseVD() {
+        handler.removeCallbacks(pendingUpdateRunnable)
         displayManager.unregisterDisplayListener(this)
-        vd.release()
+        releasePresentation()
+
+        val isActivityFinishing = (context as? android.app.Activity)?.isFinishing == true
+        if (isActivityFinishing) {
+            releaseSharedVirtualDisplay()
+        }
     }
 
     override fun onDisplayAdded(displayId: Int) {
@@ -148,9 +210,11 @@ class SecondaryDisplay(val context: Context) : DisplayManager.DisplayListener {
     }
 
     override fun onDisplayRemoved(displayId: Int) {
+        rejectedDisplays.remove(displayId)
         updateDisplay()
     }
     override fun onDisplayChanged(displayId: Int) {
+        rejectedDisplays.remove(displayId)
         updateDisplay()
     }
 }
@@ -164,12 +228,13 @@ class SecondaryDisplayPresentation(
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window?.setFlags(
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
-        )
+        var flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+            WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+        if (display != parent.vd.display) {
+            flags = flags or
+                WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+        }
+        window?.setFlags(flags, flags)
 
         // Initialize SurfaceView
         surfaceView = SurfaceView(context)
@@ -194,7 +259,12 @@ class SecondaryDisplayPresentation(
             }
         })
 
-        this.surfaceView.setOnTouchListener { _, event ->
+        this.surfaceView.setOnTouchListener { view, event ->
+            // Deliver the touch events as they arrive instead of batching them to the next
+            // frame.
+            if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+                view.requestUnbufferedDispatch(event)
+            }
 
             val pointerIndex = event.actionIndex
             val pointerId = event.getPointerId(pointerIndex)

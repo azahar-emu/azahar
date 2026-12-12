@@ -1,6 +1,6 @@
 // Copyright 2023-2026 Citra Emulator Project / Azahar Emulator Project
-// Licensed under GPLv2 or any later version
-// Refer to the misc/licenses/gplv2.txt file included.
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
 
 #pragma once
 
@@ -42,7 +42,6 @@ namespace Vulkan {
 struct TextureInfo {
     u32 width;
     u32 height;
-    Pica::PixelFormat format;
     vk::Image image;
     vk::ImageView image_view;
     VmaAllocation allocation;
@@ -88,10 +87,10 @@ private:
     void CompileShaders();
     void BuildLayouts();
     void BuildPipelines();
-    void ConfigureFramebufferTexture(TextureInfo& texture,
-                                     const Pica::FramebufferConfig& framebuffer);
+    void CreateScreenTextures();
     void ConfigureRenderPipeline();
     void PrepareRendertarget();
+    void LimitFramesAheadOfGpu() override;
     void RenderScreenshot();
     void RenderScreenshotWithStagingCopy();
     bool TryRenderScreenshotWithHostMemory();
@@ -153,6 +152,7 @@ private:
     bool isSecondaryWindow;
     bool secondaryWindowEnabled;
     bool screenRendered;
+    u64 previous_game_frame_tick{};
 };
 
 } // namespace Vulkan

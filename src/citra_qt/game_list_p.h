@@ -1,6 +1,6 @@
 // Copyright 2015-2026 Citra Emulator Project / Azahar Emulator Project
-// Licensed under GPLv2 or any later version
-// Refer to the misc/licenses/gplv2.txt file included.
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
 #pragma once
 
 #include <algorithm>
@@ -16,6 +16,7 @@
 #include <QRunnable>
 #include <QStandardItem>
 #include <QString>
+#include <QTreeView>
 #include <QWidget>
 #include "citra_qt/uisettings.h"
 #include "citra_qt/util/util.h"
@@ -397,29 +398,46 @@ class GameListDir : public GameListItem {
 public:
     static constexpr int GameDirRole = Qt::UserRole + 2;
 
-    explicit GameListDir(UISettings::GameDir& directory,
+    struct Icons {
+        QPixmap sd_card;
+        QPixmap chip;
+        QPixmap folder;
+        QPixmap bad_folder;
+
+        /*
+         * Only allowed to be loaded in main (gui-) thread.
+         * Not be be executed in any async worker thread as
+         * QIcon::fromTheme is not thread safe.
+         */
+        void load() {
+            const auto icon_size = IconSizes.at(UISettings::values.game_list_icon_size.GetValue());
+            sd_card = QIcon::fromTheme(QStringLiteral("sd_card")).pixmap(icon_size),
+            chip = QIcon::fromTheme(QStringLiteral("chip")).pixmap(icon_size);
+            folder = QIcon::fromTheme(QStringLiteral("folder")).pixmap(icon_size);
+            bad_folder = QIcon::fromTheme(QStringLiteral("bad_folder")).pixmap(icon_size);
+        };
+    };
+
+    explicit GameListDir(UISettings::GameDir& directory, const Icons& icons_,
                          GameListItemType dir_type = GameListItemType::CustomDir)
-        : dir_type{dir_type} {
+        : dir_type{dir_type}, icons{icons_} {
         setData(type(), TypeRole);
 
         UISettings::GameDir* game_dir = &directory;
         setData(QVariant(UISettings::values.game_dirs.indexOf(directory)), GameDirRole);
 
-        const int icon_size = IconSizes.at(UISettings::values.game_list_icon_size.GetValue());
         switch (dir_type) {
         case GameListItemType::InstalledDir:
-            setData(QIcon::fromTheme(QStringLiteral("sd_card")).pixmap(icon_size),
-                    Qt::DecorationRole);
+            setData(icons.sd_card, Qt::DecorationRole);
             setData(QObject::tr("Installed Titles"), Qt::DisplayRole);
             break;
         case GameListItemType::SystemDir:
-            setData(QIcon::fromTheme(QStringLiteral("chip")).pixmap(icon_size), Qt::DecorationRole);
+            setData(icons.chip, Qt::DecorationRole);
             setData(QObject::tr("System Titles"), Qt::DisplayRole);
             break;
         case GameListItemType::CustomDir: {
-            QString icon_name = QFileInfo::exists(game_dir->path) ? QStringLiteral("folder")
-                                                                  : QStringLiteral("bad_folder");
-            setData(QIcon::fromTheme(icon_name).pixmap(icon_size), Qt::DecorationRole);
+            const auto& icon = QFileInfo::exists(game_dir->path) ? icons.folder : icons.bad_folder;
+            setData(icon, Qt::DecorationRole);
             setData(game_dir->path, Qt::DisplayRole);
             break;
         }
@@ -441,6 +459,7 @@ public:
 
 private:
     GameListItemType dir_type;
+    const Icons& icons;
 };
 
 class GameListAddDir : public GameListItem {
@@ -528,4 +547,12 @@ private:
     QLineEdit* edit_filter = nullptr;
     QLabel* label_filter_result = nullptr;
     QToolButton* button_filter_close = nullptr;
+};
+
+class GameListTreeView : public QTreeView {
+public:
+    void setFocusFromKeyboard();
+
+protected:
+    void keyPressEvent(QKeyEvent* event) override;
 };

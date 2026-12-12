@@ -161,9 +161,16 @@ void RasterizerVulkan::LoadDefaultDiskResources(
         callback(VideoCore::LoadCallbackStage::Prepare, 0, 0, "");
     }
 
-    pipeline_cache.SetProgramID(program_id);
     pipeline_cache.SetAccurateMul(accurate_mul);
-    pipeline_cache.LoadCache(stop_loading, callback);
+    pipeline_cache.SetAccurateColorTruncation(accurate_color_truncation);
+    if (pipeline_cache.LoadCacheCrashed(program_id)) {
+        LOG_WARNING(Render_Vulkan,
+                    "Last load of the shader cache of title_id={:016X} crashed, not loading it",
+                    program_id);
+    } else {
+        pipeline_cache.SetProgramID(program_id);
+        pipeline_cache.LoadCache(stop_loading, callback);
+    }
 
     if (callback) {
         callback(VideoCore::LoadCallbackStage::Complete, 0, 0, "");
@@ -411,6 +418,10 @@ void RasterizerVulkan::SetupFixedAttribs() {
     binding.fixed.Assign(1);
     binding.byte_count.Assign(offset);
 
+    // Clear the bindings left by previous draws, as they are hashed into the pipeline key
+    std::fill(layout.bindings.begin() + layout.binding_count, layout.bindings.end(),
+              VertexBinding{});
+
     stream_buffer.Commit(offset);
 }
 
@@ -582,6 +593,7 @@ bool RasterizerVulkan::Draw(bool accelerate, bool is_indexed) {
 
     pipeline_info.state.attachments.color = framebuffer->Format(SurfaceType::Color);
     pipeline_info.state.attachments.depth = framebuffer->Format(SurfaceType::Depth);
+    pipeline_info.state.attachments.sample_count = framebuffer->Samples();
 
     // Update scissor uniforms
     const auto [scissor_x1, scissor_y2, scissor_x2, scissor_y1] = fb_helper.Scissor();
@@ -610,21 +622,26 @@ bool RasterizerVulkan::Draw(bool accelerate, bool is_indexed) {
     // Begin rendering
     renderpass_cache.BeginRendering(framebuffer, draw_rect);
 
-    // Configure viewport and scissor
-    const auto viewport = fb_helper.Viewport();
-    pipeline_info.dynamic_info.viewport = Common::Rectangle<s32>{
-        viewport.x,
-        viewport.y,
-        viewport.x + viewport.width,
-        viewport.y + viewport.height,
-    };
-    pipeline_info.dynamic_info.scissor = draw_rect;
-
-    // Draw the vertex batch
+    // Draw the vertex batch once for every viewport wrap
     bool succeeded = true;
-    if (accelerate) {
-        succeeded = AccelerateDrawBatchInternal(is_indexed);
-    } else {
+    for (const auto& [viewport, rect] : fb_helper.Placements()) {
+        // Configure viewport and scissor
+        pipeline_info.dynamic_info.viewport = Common::Rectangle<s32>{
+            viewport.x,
+            viewport.y,
+            viewport.x + viewport.width,
+            viewport.y + viewport.height,
+        };
+        pipeline_info.dynamic_info.scissor = rect;
+
+        if (accelerate) {
+            succeeded = AccelerateDrawBatchInternal(is_indexed);
+            if (!succeeded) {
+                break;
+            }
+            continue;
+        }
+
         pipeline_cache.BindPipeline(pipeline_info, true);
 
         const u32 vertex_count = static_cast<u32>(vertex_batch.size());
@@ -661,7 +678,7 @@ void RasterizerVulkan::SyncTextureUnits(const Framebuffer* framebuffer) {
             switch (texture.config.type.Value()) {
             case TextureType::TextureCube:
             case TextureType::ShadowCube: {
-                const Sampler& null_sampler = res_cache.GetSampler(VideoCore::NULL_SURFACE_CUBE_ID);
+                const Sampler& null_sampler = res_cache.GetSampler(VideoCore::NULL_SAMPLER_ID);
                 if (instance.IsNullDescriptorSupported()) {
                     update_queue.AddImageSampler(texture_set, texture_index, 0, vk::ImageView{},
                                                  null_sampler.Handle());
@@ -673,7 +690,7 @@ void RasterizerVulkan::SyncTextureUnits(const Framebuffer* framebuffer) {
                 break;
             }
             default: {
-                const Sampler& null_sampler = res_cache.GetSampler(VideoCore::NULL_SURFACE_ID);
+                const Sampler& null_sampler = res_cache.GetSampler(VideoCore::NULL_SAMPLER_ID);
                 if (instance.IsNullDescriptorSupported()) {
                     update_queue.AddImageSampler(texture_set, texture_index, 0, vk::ImageView{},
                                                  null_sampler.Handle());
@@ -734,7 +751,18 @@ void RasterizerVulkan::SyncTextureUnits(const Framebuffer* framebuffer) {
 
 void RasterizerVulkan::SyncUtilityTextures(const Framebuffer* framebuffer) {
     const bool shadow_writing = regs.framebuffer.IsShadowRendering();
-    bool shadow_reading = regs.lighting.config0.enable_shadow;
+    bool shadow_reading = !regs.lighting.disable && regs.lighting.config0.enable_shadow;
+    // Ensure at least one light uses shadows
+    if (shadow_reading) {
+        bool shadowing_used = false;
+        for (u32 light_index = 0; light_index <= regs.lighting.max_light_index; ++light_index) {
+            const u32 light_num = regs.lighting.light_enable.GetNum(light_index);
+            const bool light_uses_shadow = !regs.lighting.IsShadowDisabled(light_num);
+            shadowing_used |= light_uses_shadow;
+        }
+
+        shadow_reading &= shadowing_used;
+    }
     // Ensure the shadow-texture slot is actually enabled
     if (shadow_reading) {
         const u32 shadow_texture_unit = regs.lighting.config0.shadow_selector.Value();
@@ -828,6 +856,36 @@ void RasterizerVulkan::ClearAll(bool flush) {
     res_cache.ClearAll(flush);
 }
 
+#ifdef ENABLE_SURFACE_VIEWER
+void RasterizerVulkan::SetSurfaceDebugTracking(bool enabled) {
+    res_cache.SetDebugTracking(enabled);
+}
+
+std::optional<VideoCore::SurfaceCacheDebugInfo> RasterizerVulkan::GetSurfaceDebugInfo() {
+    return res_cache.GetDebugInfo();
+}
+
+VideoCore::SurfaceDebugImage RasterizerVulkan::ReadSurfaceForDebug(
+    u32 index, const VideoCore::SurfaceParams& params, u32 level, bool upscaled) {
+    return res_cache.ReadSurfaceForDebug(index, params, level, upscaled);
+}
+
+VideoCore::SurfaceDebugResult RasterizerVulkan::ImportSurfaceForDebug(
+    u32 index, const VideoCore::SurfaceParams& params, const std::string& path, bool upscaled) {
+    return res_cache.ImportSurfaceForDebug(index, params, path, upscaled);
+}
+
+VideoCore::SurfaceDebugResult RasterizerVulkan::RevertSurfaceImportForDebug(
+    u32 index, const VideoCore::SurfaceParams& params) {
+    return res_cache.RevertSurfaceImportForDebug(index, params);
+}
+
+VideoCore::SurfaceDebugResult RasterizerVulkan::SaveSurfaceToPackForDebug(
+    u32 index, const VideoCore::SurfaceParams& params, u32 level) {
+    return res_cache.SaveSurfaceToPackForDebug(index, params, level);
+}
+#endif
+
 bool RasterizerVulkan::AccelerateDisplayTransfer(const Pica::DisplayTransferConfig& config) {
     return res_cache.AccelerateDisplayTransfer(config);
 }
@@ -862,6 +920,7 @@ bool RasterizerVulkan::AccelerateDisplay(const Pica::FramebufferConfig& config,
     if (!src_surface_id) {
         return false;
     }
+    res_cache.MarkDebugUsage(src_surface_id, VideoCore::SurfaceUsageBits::Display);
 
     Surface& src_surface = res_cache.GetSurface(src_surface_id);
     const u32 scaled_width = src_surface.GetScaledWidth();
@@ -1064,6 +1123,10 @@ void RasterizerVulkan::UploadUniforms(bool accelerate_draw) {
     uniform_buffer.Commit(used_bytes);
 }
 
+bool RasterizerVulkan::DiskResourcesLoadCrashed(u64 title_id) {
+    return pipeline_cache.LoadCacheCrashed(title_id);
+}
+
 void RasterizerVulkan::SwitchDiskResources(u64 title_id) {
     std::atomic_bool stop_loading = false;
 
@@ -1072,6 +1135,7 @@ void RasterizerVulkan::SwitchDiskResources(u64 title_id) {
     }
 
     pipeline_cache.SetAccurateMul(accurate_mul);
+    pipeline_cache.SetAccurateColorTruncation(accurate_color_truncation);
     pipeline_cache.SwitchCache(title_id, stop_loading, switch_disk_resources_callback);
 
     if (switch_disk_resources_callback) {

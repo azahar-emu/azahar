@@ -1,10 +1,14 @@
 // Copyright 2017-2026 Citra Emulator Project / Azahar Emulator Project
-// Licensed under GPLv2 or any later version
-// Refer to the misc/licenses/gplv2.txt file included.
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
 
 #pragma once
 
+#include <algorithm>
 #include <array>
+#include <cmath>
+#include <limits>
+#include <boost/container/static_vector.hpp>
 #include "common/assert.h"
 #include "common/bit_field.h"
 #include "common/common_funcs.h"
@@ -45,16 +49,74 @@ struct RasterizerRegs {
                 f24::FromRaw(clip_coef[3])};
     }
 
-    Common::Rectangle<s32> GetViewportRect() const {
-        return {
-            // These registers hold half-width and half-height, so must be multiplied by 2
-            viewport_corner.x,  // left
-            viewport_corner.y + // top
-                static_cast<s32>(f24::FromRaw(viewport_size_y).ToFloat32() * 2),
-            viewport_corner.x + // right
-                static_cast<s32>(f24::FromRaw(viewport_size_x).ToFloat32() * 2),
-            viewport_corner.y // bottom
+    /// Window positions have ten bits per axis. A fragment lands at the corner plus its position in
+    /// the viewport, modulo WindowFragmentWrap, so a window corner close to 1024 will cause
+    /// fragments to wrap around.
+    static constexpr s32 WindowFragmentWrap = 1024;
+
+    /// Vertex positions in the viewport saturate here (12.4 fixed point), so nothing past it is
+    /// drawn
+    static constexpr s32 MaxViewportPosition = 4096;
+
+    /// Holds a copy of the viewport, but starting at corner - n * WindowFragmentWrap (for the X and
+    /// Y axis), with n depending on the viewport size. This is needed to emulate the wrap behaviour
+    /// on the host GPU, by drawing the viewport multiple times at growing negative offsets.
+    struct ViewportWrapData {
+        /// The whole viewport, but transformed by corner - n * WindowFragmentWrap.
+        Common::Rectangle<s32> viewport;
+        /// The part of the viewport with positions below MaxViewportPosition, the only part the
+        /// rasterizer can draw.
+        Common::Rectangle<s32> reachable;
+    };
+
+    /// Calculates the list of ViewportWrapData from the registers for Host GPU usage.
+    /// On each axis the viewport is placed at corner - n * WindowFragmentWrap for every n that
+    /// leaves part of its reachable positions between 0 and WindowFragmentWrap - 1, and that part
+    /// is what lands in the window. That is at most four places for a viewport up to
+    /// WindowFragmentWrap on each side, plus the remainder, so 5*5=25 copies.
+    boost::container::static_vector<ViewportWrapData, 25> CalculateViewportWraps() const {
+        // These registers hold half-width and half-height, so must be multiplied by 2. The size is
+        // kept within what the rectangles below can hold.
+        const auto size = [](u32 half_size) {
+            constexpr f32 limit = static_cast<f32>(std::numeric_limits<s32>::max() / 2);
+            const f32 value = f24::FromRaw(half_size).ToFloat32() * 2;
+            return static_cast<s32>(std::isnan(value) ? 0.0f : std::clamp(value, -limit, limit));
         };
+        const s32 width = size(viewport_size_x);
+        const s32 height = size(viewport_size_y);
+
+        // Nearly every viewport ends inside the window on both axes, early exit.
+        const s32 left = viewport_corner.x;
+        const s32 bottom = viewport_corner.y;
+        const s32 right = left + width;
+        const s32 top = bottom + height;
+        boost::container::static_vector<ViewportWrapData, 25> wraps;
+        if (right > 0 && right <= WindowFragmentWrap && top > 0 && top <= WindowFragmentWrap) {
+            const Common::Rectangle<s32> rect{left, top, right, bottom};
+            wraps.push_back({rect, rect});
+            return wraps;
+        }
+
+        const s32 reachable_width = std::min(width, MaxViewportPosition);
+        const s32 reachable_height = std::min(height, MaxViewportPosition);
+
+        const auto offsets = [](s32 corner, s32 reachable) {
+            boost::container::static_vector<s32, 5> out;
+            for (s32 period = 0; period < corner + reachable; period += WindowFragmentWrap) {
+                out.push_back(corner - period);
+            }
+            return out;
+        };
+
+        const auto xs = offsets(left, reachable_width);
+        for (const s32 y : offsets(bottom, reachable_height)) {
+            for (const s32 x : xs) {
+                // left, top, right, bottom
+                wraps.push_back({{x, y + height, x + width, y},
+                                 {x, y + reachable_height, x + reachable_width, y}});
+            }
+        }
+        return wraps;
     }
 
     INSERT_PADDING_WORDS(0x1);
@@ -142,8 +204,8 @@ struct RasterizerRegs {
     } scissor_test;
 
     union {
-        BitField<0, 10, s32> x;
-        BitField<16, 10, s32> y;
+        BitField<0, 10, u32> x;
+        BitField<16, 10, u32> y;
     } viewport_corner;
 
     INSERT_PADDING_WORDS(0x1);

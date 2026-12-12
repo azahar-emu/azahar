@@ -1,6 +1,6 @@
-// Copyright 2022-2025 Citra Emulator Project / Azahar Emulator Project
-// Licensed under GPLv2 or any later version
-// Refer to the misc/licenses/gplv2.txt file included.
+// Copyright 2022-2026 Citra Emulator Project / Azahar Emulator Project
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
 
 #pragma once
 
@@ -35,7 +35,7 @@ enum UniformBindings {
 class ShaderProgramManager {
 public:
     ShaderProgramManager(Frontend::EmuWindow& emu_window, const Driver& driver, u64 title_id,
-                         bool separable);
+                         bool separable, bool accurate_color_truncation);
     ~ShaderProgramManager();
 
     void LoadDiskCache(const std::atomic_bool& stop_loading,

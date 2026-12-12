@@ -42,7 +42,7 @@
 	url = https://github.com/arun11299/cpp-jwt.git
 [submodule "teakra"]
 	path = externals/teakra
-	url = https://github.com/wwylele/teakra.git
+	url = https://github.com/azahar-emu/teakra.git
 [submodule "lodepng"]
 	path = externals/lodepng/lodepng
 	url = https://github.com/lvandeve/lodepng.git

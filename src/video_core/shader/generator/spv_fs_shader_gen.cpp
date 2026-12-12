@@ -1,6 +1,6 @@
 // Copyright 2023-2026 Citra Emulator Project / Azahar Emulator Project
-// Licensed under GPLv2 or any later version
-// Refer to the misc/licenses/gplv2.txt file included.
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
 
 #include <boost/container/small_vector.hpp>
 #include "video_core/shader/generator/pica_fs_config.h"
@@ -79,6 +79,10 @@ void FragmentModule::Generate() {
     }
 
     Id color{Byteround(combiner_output, 4)};
+    if (config.framebuffer.truncate_color) {
+        color = TruncateColor(color);
+    }
+
     switch (config.framebuffer.logic_op) {
     case FramebufferRegs::LogicOp::Clear:
         color = ConstF32(0.f, 0.f, 0.f, 0.f);
@@ -415,12 +419,23 @@ void FragmentModule::WriteLighting() {
         }
     };
 
+    // Scale of a lighting LUT (0 to 6 for d0, d1, sp, fr, rr, rg, rb), from the uniforms
+    const auto lut_scale = [this](s32 lut) -> Id {
+        return GetShaderDataMember(f32_id, ConstS32(30), ConstS32(lut / 4), ConstS32(lut % 4));
+    };
+
+    // Load the LUT texture outside the conditional attenuation blocks, so that every lookup can
+    // use the same load
+    if (!Sirit::ValidId(texture_buffer_lut_lf)) {
+        texture_buffer_lut_lf = OpLoad(image_buffer_id, texture_buffer_lut_lf_id);
+    }
+
     // Write the code to emulate each enabled light
     for (u32 light_index = 0; light_index < lighting.src_num; ++light_index) {
         const auto& light_config = lighting.lights[light_index];
 
         const auto GetLightMember = [&](s32 member) -> Id {
-            const Id member_type = member < 6 ? vec_ids.Get(3) : f32_id;
+            const Id member_type = member < 6 ? vec_ids.Get(3) : member < 8 ? f32_id : i32_id;
             const Id light_num{
                 ConstS32(static_cast<s32>(lighting.lights[light_index].num.Value()))};
             return GetShaderDataMember(member_type, ConstS32(24), light_num, ConstS32(member));
@@ -453,15 +468,32 @@ void FragmentModule::WriteLighting() {
             clamp_highlights = OpFSign(f32_id, dot_product);
         }
 
+        // Computes an attenuation only when the light enables it in its uniforms
+        const auto enabled_atten = [&](s32 enable_member, const auto& compute) -> Id {
+            const Id enabled{OpINotEqual(bool_id, GetLightMember(enable_member), ConstS32(0))};
+            const Id enabled_label{OpLabel()};
+            const Id disabled_label{OpLabel()};
+            const Id end_label{OpLabel()};
+            OpSelectionMerge(end_label, spv::SelectionControlMask::MaskNone);
+            OpBranchConditional(enabled, enabled_label, disabled_label);
+            AddLabel(enabled_label);
+            const Id value{compute()};
+            OpBranch(end_label);
+            AddLabel(disabled_label);
+            OpBranch(end_label);
+            AddLabel(end_label);
+            return OpPhi(f32_id, value, enabled_label, ConstF32(1.f), disabled_label);
+        };
+
         // If enabled, compute spot light attenuation value
         Id spot_atten{ConstF32(1.f)};
-        if (light_config.spot_atten_enable &&
-            LightingRegs::IsLightingSamplerSupported(
-                lighting.config, LightingRegs::LightingSampler::SpotlightAttenuation)) {
-            const Id value{
-                get_lut_value(LightingRegs::SpotlightAttenuationSampler(light_config.num),
-                              light_config.num, lighting.lut_sp.type, lighting.lut_sp.abs_input)};
-            spot_atten = OpFMul(f32_id, ConstF32(lighting.lut_sp.GetScale()), value);
+        if (lighting.spot_atten) {
+            spot_atten = enabled_atten(8, [&] {
+                const Id value{get_lut_value(
+                    LightingRegs::SpotlightAttenuationSampler(light_config.num), light_config.num,
+                    lighting.lut_sp.type, lighting.lut_sp.abs_input)};
+                return OpFMul(f32_id, lut_scale(2), value);
+            });
         }
 
         // If enabled, compute distance attenuation value
@@ -493,7 +525,7 @@ void FragmentModule::WriteLighting() {
             const Id value{get_lut_value(LightingRegs::LightingSampler::Distribution0,
                                          light_config.num, lighting.lut_d0.type,
                                          lighting.lut_d0.abs_input)};
-            d0_lut_value = OpFMul(f32_id, ConstF32(lighting.lut_d0.GetScale()), value);
+            d0_lut_value = OpFMul(f32_id, lut_scale(0), value);
         }
 
         Id specular_0{OpVectorTimesScalar(vec_ids.Get(3), GetLightMember(0), d0_lut_value)};
@@ -510,7 +542,7 @@ void FragmentModule::WriteLighting() {
                                          light_config.num, lighting.lut_rr.type,
                                          lighting.lut_rr.abs_input)};
 
-            refl_value_r = OpFMul(f32_id, ConstF32(lighting.lut_rr.GetScale()), value);
+            refl_value_r = OpFMul(f32_id, lut_scale(4), value);
         }
 
         // If enabled, lookup ReflectGreen value, otherwise, ReflectRed value is used
@@ -522,7 +554,7 @@ void FragmentModule::WriteLighting() {
                                          light_config.num, lighting.lut_rg.type,
                                          lighting.lut_rg.abs_input)};
 
-            refl_value_g = OpFMul(f32_id, ConstF32(lighting.lut_rg.GetScale()), value);
+            refl_value_g = OpFMul(f32_id, lut_scale(5), value);
         }
 
         // If enabled, lookup ReflectBlue value, otherwise, ReflectRed value is used
@@ -533,7 +565,7 @@ void FragmentModule::WriteLighting() {
             const Id value{get_lut_value(LightingRegs::LightingSampler::ReflectBlue,
                                          light_config.num, lighting.lut_rb.type,
                                          lighting.lut_rb.abs_input)};
-            refl_value_b = OpFMul(f32_id, ConstF32(lighting.lut_rb.GetScale()), value);
+            refl_value_b = OpFMul(f32_id, lut_scale(6), value);
         }
 
         // Specular 1 component
@@ -545,7 +577,7 @@ void FragmentModule::WriteLighting() {
             const Id value{get_lut_value(LightingRegs::LightingSampler::Distribution1,
                                          light_config.num, lighting.lut_d1.type,
                                          lighting.lut_d1.abs_input)};
-            d1_lut_value = OpFMul(f32_id, ConstF32(lighting.lut_d1.GetScale()), value);
+            d1_lut_value = OpFMul(f32_id, lut_scale(1), value);
         }
 
         const Id refl_value{
@@ -566,7 +598,7 @@ void FragmentModule::WriteLighting() {
             // Lookup fresnel LUT value
             Id value{get_lut_value(LightingRegs::LightingSampler::Fresnel, light_config.num,
                                    lighting.lut_fr.type, lighting.lut_fr.abs_input)};
-            value = OpFMul(f32_id, ConstF32(lighting.lut_fr.GetScale()), value);
+            value = OpFMul(f32_id, lut_scale(3), value);
 
             // Enabled for diffuse lighting alpha component
             if (lighting.enable_primary_alpha) {
@@ -675,12 +707,14 @@ void FragmentModule::WriteTevStage(s32 index) {
             alpha_output = Byteround(AppendAlphaCombiner(stage.alpha_op));
         }
 
-        color_output = OpVectorTimesScalar(
-            vec_ids.Get(3), color_output, ConstF32(static_cast<float>(stage.GetColorMultiplier())));
+        const Id color_scale{GetShaderDataMember(f32_id, ConstS32(31), ConstS32(index / 2),
+                                                 ConstS32((index % 2) * 2))};
+        const Id alpha_scale{GetShaderDataMember(f32_id, ConstS32(31), ConstS32(index / 2),
+                                                 ConstS32((index % 2) * 2 + 1))};
+        color_output = OpVectorTimesScalar(vec_ids.Get(3), color_output, color_scale);
         color_output = OpFClamp(vec_ids.Get(3), color_output, ConstF32(0.f, 0.f, 0.f),
                                 ConstF32(1.f, 1.f, 1.f));
-        alpha_output =
-            OpFMul(f32_id, alpha_output, ConstF32(static_cast<float>(stage.GetAlphaMultiplier())));
+        alpha_output = OpFMul(f32_id, alpha_output, alpha_scale);
         alpha_output = OpFClamp(f32_id, alpha_output, ConstF32(0.f), ConstF32(1.f));
         combiner_output = OpCompositeConstruct(vec_ids.Get(4), color_output, alpha_output);
     }
@@ -1149,6 +1183,25 @@ Id FragmentModule::ProcTexSampler() {
     return final_color;
 }
 
+Id FragmentModule::TruncateColor(Id color) {
+    const auto factors = config.framebuffer.GetColorTruncation();
+    const Id vec4_id{vec_ids.Get(4)};
+    const auto vec4 = [this](const std::array<u32, 4>& v) {
+        return ConstF32(static_cast<f32>(v[0]), static_cast<f32>(v[1]), static_cast<f32>(v[2]),
+                        static_cast<f32>(v[3]));
+    };
+    // Quirk: On hardware, the color is truncated to the bit depth of the color buffer, while host
+    // GPUs may round it. The truncated value is written with the high bits repeated to the new low
+    // bits (10111 -> 10111101, 1100 -> 11001100). We cannot turn off the rounding on host GPUs, so
+    // instead we do the truncation manually so that when the host does the rounding, it has no
+    // effect and we get the color we would have gotten on the PICA.
+    const Id color_8bit{OpRound(vec4_id, OpVectorTimesScalar(vec4_id, color, ConstF32(255.f)))};
+    const Id field{OpFloor(vec4_id, OpFDiv(vec4_id, color_8bit, vec4(factors.divisor)))};
+    const Id low_bits{OpFloor(vec4_id, OpFDiv(vec4_id, field, vec4(factors.low_divisor)))};
+    const Id repeated{OpFAdd(vec4_id, OpFMul(vec4_id, field, vec4(factors.multiplier)), low_bits)};
+    return OpVectorTimesScalar(vec4_id, repeated, ConstF32(1.f / 255.f));
+}
+
 Id FragmentModule::Byteround(Id variable_id, u32 size) {
     if (size > 1) {
         const Id scaled_vec_id{
@@ -1534,29 +1587,33 @@ void FragmentModule::DefineEntryPoint() {
 void FragmentModule::DefineUniformStructs() {
     const Id light_src_struct_id{TypeStruct(vec_ids.Get(3), vec_ids.Get(3), vec_ids.Get(3),
                                             vec_ids.Get(3), vec_ids.Get(3), vec_ids.Get(3), f32_id,
-                                            f32_id)};
+                                            f32_id, i32_id)};
 
     const Id light_src_array_id{TypeArray(light_src_struct_id, ConstU32(NUM_LIGHTS))};
     const Id lighting_lut_array_id{TypeArray(ivec_ids.Get(4), ConstU32(NUM_LIGHTING_SAMPLERS / 4))};
     const Id const_color_array_id{TypeArray(vec_ids.Get(4), ConstU32(NUM_TEV_STAGES))};
     const Id border_color_array_id{TypeArray(vec_ids.Get(4), ConstU32(NUM_NON_PROC_TEX_UNITS))};
+    const Id lut_scale_array_id{TypeArray(vec_ids.Get(4), ConstU32(2u))};
+    const Id tev_scale_array_id{TypeArray(vec_ids.Get(4), ConstU32(3u))};
 
-    const Id shader_data_struct_id{
-        TypeStruct(i32_id, i32_id, f32_id, f32_id, f32_id, f32_id, i32_id, i32_id, i32_id, i32_id,
-                   i32_id, i32_id, i32_id, i32_id, i32_id, i32_id, f32_id, i32_id,
-                   lighting_lut_array_id, vec_ids.Get(3), vec_ids.Get(2), vec_ids.Get(2),
-                   vec_ids.Get(2), vec_ids.Get(3), light_src_array_id, const_color_array_id,
-                   vec_ids.Get(4), vec_ids.Get(3), border_color_array_id, vec_ids.Get(4))};
+    const Id shader_data_struct_id{TypeStruct(
+        i32_id, i32_id, f32_id, f32_id, f32_id, f32_id, i32_id, i32_id, i32_id, i32_id, i32_id,
+        i32_id, i32_id, i32_id, i32_id, i32_id, f32_id, i32_id, lighting_lut_array_id,
+        vec_ids.Get(3), vec_ids.Get(2), vec_ids.Get(2), vec_ids.Get(2), vec_ids.Get(3),
+        light_src_array_id, const_color_array_id, vec_ids.Get(4), vec_ids.Get(3),
+        border_color_array_id, vec_ids.Get(4), lut_scale_array_id, tev_scale_array_id)};
 
-    constexpr std::array light_src_offsets{0u, 16u, 32u, 48u, 64u, 80u, 92u, 96u};
-    constexpr std::array shader_data_offsets{
-        0u,  4u,  8u,  12u, 16u,  20u,  24u,  28u,  32u,  36u,  40u,   44u,   48u,   52u,   56u,
-        60u, 64u, 68u, 80u, 176u, 192u, 200u, 208u, 224u, 240u, 1136u, 1232u, 1248u, 1264u, 1312u};
+    constexpr std::array light_src_offsets{0u, 16u, 32u, 48u, 64u, 80u, 92u, 96u, 100u};
+    constexpr std::array shader_data_offsets{0u,   4u,    8u,    12u,   16u,   20u,   24u,   28u,
+                                             32u,  36u,   40u,   44u,   48u,   52u,   56u,   60u,
+                                             64u,  68u,   80u,   176u,  192u,  200u,  208u,  224u,
+                                             240u, 1136u, 1232u, 1248u, 1264u, 1312u, 1328u, 1360u};
 
     Decorate(lighting_lut_array_id, spv::Decoration::ArrayStride, 16u);
     Decorate(light_src_array_id, spv::Decoration::ArrayStride, 112u);
     Decorate(const_color_array_id, spv::Decoration::ArrayStride, 16u);
     Decorate(border_color_array_id, spv::Decoration::ArrayStride, 16u);
+    Decorate(lut_scale_array_id, spv::Decoration::ArrayStride, 16u);
     for (u32 i = 0; i < static_cast<u32>(light_src_offsets.size()); i++) {
         MemberDecorate(light_src_struct_id, i, spv::Decoration::Offset, light_src_offsets[i]);
     }

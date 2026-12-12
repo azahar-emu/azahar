@@ -1,6 +1,6 @@
 // Copyright 2026 Citra Emulator Project / Azahar Emulator Project
-// Licensed under GPLv2 or any later version
-// Refer to the misc/licenses/gplv2.txt file included.
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
 
 #pragma once
 
@@ -28,10 +28,15 @@ class ShaderDiskCache {
 public:
     ShaderDiskCache(PipelineCache& _parent, u64 _title_id) : parent(_parent), title_id(_title_id) {}
 
+    struct VertexProgram {
+        Shader* shader{};
+        u64 program_id{};
+    };
+
     void Init(const std::atomic_bool& stop_loading,
               const VideoCore::DiskResourceLoadCallback& callback);
 
-    std::optional<std::pair<u64, Shader* const>> UseProgrammableVertexShader(
+    std::optional<std::pair<u64, VertexProgram>> UseProgrammableVertexShader(
         const Pica::RegsInternal& regs, Pica::ShaderSetup& setup, const VertexLayout& layout);
     std::optional<std::pair<u64, Shader* const>> UseFragmentShader(
         const Pica::RegsInternal& regs, const Pica::Shader::UserConfig& user);
@@ -39,6 +44,9 @@ public:
         const Pica::RegsInternal& regs);
 
     GraphicsPipeline* GetPipeline(const PipelineInfo& info);
+
+    /// Waits until the pipelines queued while loading the cache are built
+    void WaitLoadCachedPipelines();
 
     u64 GetProgramID() const {
         return title_id;
@@ -130,7 +138,7 @@ private:
 
         Pica::Shader::FSConfig fs_config;
     };
-    static_assert(sizeof(FSConfigEntry) == 280);
+    static_assert(sizeof(FSConfigEntry) == 256);
 
     struct GSConfigEntry {
         static constexpr u8 EXPECTED_VERSION = 0;
@@ -142,13 +150,13 @@ private:
     static_assert(sizeof(GSConfigEntry) == 48);
 
     struct PLConfigEntry {
-        static constexpr u8 EXPECTED_VERSION = 0;
+        static constexpr u8 EXPECTED_VERSION = 1;
 
         u64 version; // Surprise tool that can help us later
 
         StaticPipelineInfo pl_info;
     };
-    static_assert(sizeof(PLConfigEntry) == 152);
+    static_assert(sizeof(PLConfigEntry) == 160);
 
     class CacheFile;
     class CacheEntry {
@@ -346,10 +354,12 @@ private:
     u64 title_id;
 
     std::unordered_map<u64, Shader> programmable_vertex_cache;
-    std::unordered_map<u64, Shader*> programmable_vertex_map;
+    std::unordered_map<u64, VertexProgram> programmable_vertex_map;
     std::unordered_set<u64> known_vertex_programs;
 
     std::unordered_map<u64, Shader> fragment_shaders;
+    // Fragment shader of each register state, to prevent normalizing on every draw
+    std::unordered_map<u64, std::pair<u64, Shader*>> reg_hash_to_fs;
 
     std::unordered_map<size_t, Shader> fixed_geometry_shaders;
     std::unordered_set<u64> known_geometry_shaders;
@@ -357,6 +367,7 @@ private:
     tsl::robin_map<u64, std::unique_ptr<GraphicsPipeline>, Common::IdentityHash<u64>>
         graphics_pipelines;
     std::unordered_set<u64> known_graphic_pipelines;
+    std::vector<GraphicsPipeline*> loaded_cached_pipelines;
 };
 
 } // namespace Vulkan

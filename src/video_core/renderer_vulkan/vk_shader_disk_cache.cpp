@@ -1,6 +1,6 @@
 // Copyright 2026 Citra Emulator Project / Azahar Emulator Project
-// Licensed under GPLv2 or any later version
-// Refer to the misc/licenses/gplv2.txt file included.
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
 
 #include "common/common_paths.h"
 #include "common/file_util.h"
@@ -78,8 +78,9 @@ void ShaderDiskCache::Init(const std::atomic_bool& stop_loading,
     }
 }
 
-std::optional<std::pair<u64, Shader* const>> ShaderDiskCache::UseProgrammableVertexShader(
-    const Pica::RegsInternal& regs, Pica::ShaderSetup& setup, const VertexLayout& layout) {
+std::optional<std::pair<u64, ShaderDiskCache::VertexProgram>>
+ShaderDiskCache::UseProgrammableVertexShader(const Pica::RegsInternal& regs,
+                                             Pica::ShaderSetup& setup, const VertexLayout& layout) {
 
     PicaVSConfig config{regs, setup};
 
@@ -134,25 +135,32 @@ std::optional<std::pair<u64, Shader* const>> ShaderDiskCache::UseProgrammableVer
 
         AppendVSConfigProgram(vs_cache, config, setup, config_hash, spirv_id);
 
-        iter_config->second = &shader;
+        iter_config->second = {.shader = &shader, .program_id = spirv_id};
     }
 
-    Shader* const shader{iter_config->second};
-    if (!shader) {
+    const VertexProgram program{iter_config->second};
+    if (!program.shader) {
         LOG_ERROR(Render_Vulkan, "Failed to retrieve programmable vertex shader");
         return {};
     }
 
-    return std::make_pair(config_hash, shader);
+    return std::make_pair(config_hash, program);
 }
 
 std::optional<std::pair<u64, Shader* const>> ShaderDiskCache::UseFragmentShader(
     const Pica::RegsInternal& regs, const Pica::Shader::UserConfig& user) {
 
-    const FSConfig fs_config{regs};
+    FSConfig fs_config{regs, false, parent.accurate_color_truncation};
+    const auto [it_regs, new_regs] = reg_hash_to_fs.try_emplace(fs_config.Hash());
+    if (!new_regs) {
+        return it_regs->second;
+    }
+
+    fs_config.Normalize();
     const auto fs_config_hash = fs_config.Hash();
     const auto [it, new_shader] = fragment_shaders.try_emplace(fs_config_hash, parent.instance);
     auto& shader = it->second;
+    it_regs->second = {fs_config_hash, &shader};
 
     if (new_shader) {
         LOG_NEW_OBJECT(Render_Vulkan, "New FS config {:016X}", fs_config_hash);
@@ -238,7 +246,7 @@ std::optional<std::pair<u64, Shader* const>> ShaderDiskCache::UseFixedGeometrySh
 GraphicsPipeline* ShaderDiskCache::GetPipeline(const PipelineInfo& info) {
 
     u64 hash = info.Hash();
-    u64 optimized_hash = info.state.OptimizedHash(parent.instance);
+    u64 optimized_hash = info.state.OptimizedHash(parent.instance, parent.vertex_program_id);
 
     auto [it, new_pipeline] = graphics_pipelines.try_emplace(optimized_hash);
     if (new_pipeline) {
@@ -267,6 +275,13 @@ GraphicsPipeline* ShaderDiskCache::GetPipeline(const PipelineInfo& info) {
     }
 
     return it.value().get();
+}
+
+void ShaderDiskCache::WaitLoadCachedPipelines() {
+    for (GraphicsPipeline* const pipeline : loaded_cached_pipelines) {
+        pipeline->WaitDone();
+    }
+    loaded_cached_pipelines.clear();
 }
 
 ShaderDiskCache::SourceFileCacheVersionHash ShaderDiskCache::GetSourceFileCacheVersionHash() {
@@ -760,7 +775,8 @@ bool ShaderDiskCache::InitVSCache(const std::atomic_bool& stop_loading,
                 LOG_DEBUG(Render_Vulkan, "    linked with existing SPIRV {:016X}.",
                           entry->spirv_entry_id);
 
-                iter_config->second = &shader_it->second;
+                iter_config->second = {.shader = &shader_it->second,
+                                       .program_id = entry->spirv_entry_id};
                 known_vertex_programs.emplace(entry->program_entry_id).second;
             } else {
                 // Cached SPIRV not found, need to recompile.
@@ -863,7 +879,7 @@ bool ShaderDiskCache::InitVSCache(const std::atomic_bool& stop_loading,
                 }
 
                 // Asign the SPIRV shader to the config
-                iter_config->second = &iter_prog->second;
+                iter_config->second = {.shader = &iter_prog->second, .program_id = spirv_id};
 
                 LOG_DEBUG(Render_Vulkan, "    linked with SPIRV {:016X}.", entry->spirv_entry_id);
             }
@@ -888,6 +904,7 @@ bool ShaderDiskCache::InitFSCache(const std::atomic_bool& stop_loading,
 
     auto cleanup_on_error = [&]() {
         fragment_shaders.clear();
+        reg_hash_to_fs.clear();
         if (regenerate_file) {
             regenerate_file->SwitchMode(CacheFile::CacheOpMode::DELETE);
         }
@@ -1327,7 +1344,10 @@ bool ShaderDiskCache::InitGSCache(const std::atomic_bool& stop_loading,
 bool ShaderDiskCache::InitPLCache(const std::atomic_bool& stop_loading,
                                   const VideoCore::DiskResourceLoadCallback& callback) {
 
-    auto cleanup_on_error = [&]() { graphics_pipelines.clear(); };
+    auto cleanup_on_error = [&]() {
+        graphics_pipelines.clear();
+        loaded_cached_pipelines.clear();
+    };
 
     LOG_INFO(Render_Vulkan, "Loading PL disk shader cache for title {:016X}", title_id);
 
@@ -1393,17 +1413,11 @@ bool ShaderDiskCache::InitPLCache(const std::atomic_bool& stop_loading,
             }
 
             known_graphic_pipelines.emplace(curr.Id());
-            auto pl_hash_opt = entry->pl_info.OptimizedHash(parent.instance);
-
-            if (graphics_pipelines.find(pl_hash_opt) != graphics_pipelines.end()) {
-                // Multiple entries can have the same optimized hash. Skip if that's the case.
-                LOG_DEBUG(Render_Vulkan, "    skipping.", curr.Id());
-                continue;
-            }
 
             // Fetch all the shaders used in the pipeline,
             // if any is missing we cannot build it.
             std::array<Shader*, MAX_SHADER_STAGES> shaders;
+            u64 vertex_program_id = 0;
 
             LOG_DEBUG(Render_Vulkan, "    uses VS: {:016X}, FS: {:016X}, GS: {:016X}",
                       entry->pl_info.shader_ids[ProgramType::VS],
@@ -1418,9 +1432,18 @@ bool ShaderDiskCache::InitPLCache(const std::atomic_bool& stop_loading,
                               entry->pl_info.shader_ids[ProgramType::VS], curr.Id());
                     continue;
                 }
-                shaders[ProgramType::VS] = it_vs->second;
+                shaders[ProgramType::VS] = it_vs->second.shader;
+                vertex_program_id = it_vs->second.program_id;
             } else {
                 shaders[ProgramType::VS] = &parent.trivial_vertex_shader;
+            }
+
+            auto pl_hash_opt = entry->pl_info.OptimizedHash(parent.instance, vertex_program_id);
+
+            if (graphics_pipelines.find(pl_hash_opt) != graphics_pipelines.end()) {
+                // Multiple entries can have the same optimized hash, skip if that's the case.
+                LOG_DEBUG(Render_Vulkan, "    skipping.", curr.Id());
+                continue;
             }
 
             auto it_fs = fragment_shaders.find(entry->pl_info.shader_ids[ProgramType::FS]);
@@ -1456,7 +1479,10 @@ bool ShaderDiskCache::InitPLCache(const std::atomic_bool& stop_loading,
                 parent.instance, parent.renderpass_cache, info, *parent.driver_pipeline_cache,
                 *parent.pipeline_layout, shaders, &parent.pipeline_workers);
 
-            it_pl.value()->TryBuild(false);
+            // The cached shaders are compiled above, so a pipeline that is not built yet was queued
+            if (!it_pl.value()->TryBuild(false)) {
+                loaded_cached_pipelines.push_back(it_pl.value().get());
+            }
 
             LOG_DEBUG(Render_Vulkan, "    built.");
 

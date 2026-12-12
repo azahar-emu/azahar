@@ -1,6 +1,6 @@
-// Copyright 2017-2025 Citra Emulator Project / Azahar Emulator Project
-// Licensed under GPLv2 or any later version
-// Refer to the misc/licenses/gplv2.txt file included.
+// Copyright 2017-2026 Citra Emulator Project / Azahar Emulator Project
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
 
 #include <algorithm>
 #include <boost/serialization/shared_ptr.hpp>
@@ -21,6 +21,23 @@
 SERIALIZE_EXPORT_IMPL(Kernel::MappedBufferContext)
 
 namespace Kernel {
+
+namespace {
+
+/// Unmaps a mapped buffer and its guard pages from the process it was mapped into.
+void UnmapBuffer(Process& process, const MappedBufferContext& context) {
+    const VAddr start = Common::AlignDown(context.target_address, Memory::CITRA_PAGE_SIZE) -
+                        Memory::CITRA_PAGE_SIZE;
+    const u32 size = static_cast<u32>(context.buffer->GetSize());
+    const VAddr end = start + size - Memory::CITRA_PAGE_SIZE;
+
+    ASSERT(process.vm_manager.FindVMA(start)->second.meminfo_state == MemoryState::Reserved &&
+           process.vm_manager.FindVMA(end)->second.meminfo_state == MemoryState::Reserved);
+    const Result result = process.vm_manager.UnmapRange(start, size);
+    ASSERT(result == ResultSuccess);
+}
+
+} // namespace
 
 Result TranslateCommandBuffer(Kernel::KernelSystem& kernel, Memory::MemorySystem& memory,
                               std::shared_ptr<Thread> src_thread,
@@ -51,6 +68,13 @@ Result TranslateCommandBuffer(Kernel::KernelSystem& kernel, Memory::MemorySystem
         untranslated_cmdbuf = std::vector<u32>{cmd_buf.begin(), cmd_buf.begin() + command_size};
     }
 
+    // The contexts belong to the request being handled. On hardware the Nth mapped buffer of the
+    // reply is paired with the Nth mapped buffer of the request.
+    if (!reply) {
+        mapped_buffer_context.clear();
+    }
+    std::size_t next_buffer = 0;
+
     std::size_t i = untranslated_size;
     while (i < command_size) {
         u32 descriptor = cmd_buf[i];
@@ -79,20 +103,23 @@ Result TranslateCommandBuffer(Kernel::KernelSystem& kernel, Memory::MemorySystem
                     object = src_process;
                 } else if (handle != 0) {
                     object = src_process->handle_table.GetGeneric(handle);
-                    if (descriptor == IPC::DescriptorType::MoveHandle) {
-                        src_process->handle_table.Close(handle);
-                    }
                 }
 
-                if (object == nullptr) {
-                    // Note: The real kernel sets invalid translated handles to 0 in the target
-                    // command buffer.
+                // The real kernel sets invalid translated handles to 0 in the target command
+                // buffer, and handles it cannot add to the handle table (when it's full).
+                if (object == nullptr ||
+                    dst_process->handle_table.Create(std::addressof(cmd_buf[i]), std::move(object))
+                        .IsError()) {
                     cmd_buf[i++] = 0;
                     continue;
                 }
+                i++;
 
-                R_ASSERT(dst_process->handle_table.Create(std::addressof(cmd_buf[i++]),
-                                                          std::move(object)));
+                // A moved handle is only closed once it is in the target's table.
+                if (descriptor == IPC::DescriptorType::MoveHandle && handle != CurrentThread &&
+                    handle != CurrentProcess) {
+                    src_process->handle_table.Close(handle);
+                }
             }
             break;
         }
@@ -146,53 +173,38 @@ Result TranslateCommandBuffer(Kernel::KernelSystem& kernel, Memory::MemorySystem
             u32 num_pages = Common::AlignUp(page_offset + size, Memory::CITRA_PAGE_SIZE) >>
                             Memory::CITRA_PAGE_BITS;
 
-            // Skip when the size is zero and num_pages == 0
-            if (size == 0) {
-                cmd_buf[i++] = 0;
-                break;
-            }
-            ASSERT(num_pages >= 1);
-
             if (reply) {
-                // Scan the target's command buffer for the matching mapped buffer.
-                // The real kernel panics if you try to reply with an unsolicited MappedBuffer.
-                auto found = std::find_if(
-                    mapped_buffer_context.begin(), mapped_buffer_context.end(),
-                    [permissions, size, source_address](const MappedBufferContext& context) {
-                        // Note: reply's source_address is request's target_address
-                        return context.permissions == permissions && context.size == size &&
-                               context.target_address == source_address;
-                    });
-
-                ASSERT(found != mapped_buffer_context.end());
-
-                if (permissions != IPC::MappedBufferPermissions::R) {
-                    // Copy the modified buffer back into the target process
-                    // NOTE: As this is a reply the "source" is the destination and the
-                    //       "target" is the source.
-                    memory.CopyBlock(*dst_process, *src_process, found->source_address,
-                                     found->target_address, size);
+                // The hardware kernel panics when the request has fewer mapped buffers.
+                if (next_buffer >= mapped_buffer_context.size()) {
+                    LOG_ERROR(Kernel, "Reply has more mapped buffers than the request");
+                    i += 1;
+                    break;
                 }
+                const MappedBufferContext& context = mapped_buffer_context[next_buffer++];
 
-                VAddr prev_reserve = page_start - Memory::CITRA_PAGE_SIZE;
-                VAddr next_reserve = page_start + num_pages * Memory::CITRA_PAGE_SIZE;
-
-                auto& prev_vma = src_process->vm_manager.FindVMA(prev_reserve)->second;
-                auto& next_vma = src_process->vm_manager.FindVMA(next_reserve)->second;
-                ASSERT(prev_vma.meminfo_state == MemoryState::Reserved &&
-                       next_vma.meminfo_state == MemoryState::Reserved);
-
-                // Unmap the buffer and guard pages from the source process
-                Result result =
-                    src_process->vm_manager.UnmapRange(page_start - Memory::CITRA_PAGE_SIZE,
-                                                       (num_pages + 2) * Memory::CITRA_PAGE_SIZE);
-                ASSERT(result == ResultSuccess);
-
-                mapped_buffer_context.erase(found);
+                // A buffer with size 0 in the reply gives stays mapped, as on hardware.
+                if (size != 0 && context.size != 0) {
+                    if (permissions != IPC::MappedBufferPermissions::R) {
+                        // Copy the modified buffer back into the target process
+                        // NOTE: As this is a reply the "source" is the destination and the
+                        //       "target" is the source.
+                        memory.CopyBlock(*dst_process, *src_process, context.source_address,
+                                         context.target_address, context.size);
+                    }
+                    UnmapBuffer(*src_process, context);
+                }
 
                 i += 1;
                 break;
             }
+
+            // Skip when the size is zero and num_pages == 0
+            if (size == 0) {
+                mapped_buffer_context.push_back({permissions, 0, source_address, 0, nullptr});
+                cmd_buf[i++] = 0;
+                break;
+            }
+            ASSERT(num_pages >= 1);
 
             VAddr target_address = 0;
 
@@ -234,9 +246,19 @@ Result TranslateCommandBuffer(Kernel::KernelSystem& kernel, Memory::MemorySystem
 
             break;
         }
+        case IPC::DescriptorType::PXIBuffer:
+            // The kernel gives Process9 a list of physical pages for these, which is not emulated.
+            LOG_ERROR(Kernel, "PXI buffer descriptor {:#010X} is not translated", descriptor);
+            cmd_buf[i++] = 0;
+            break;
         default:
             UNIMPLEMENTED_MSG("Unsupported handle translation: {:#010X}", descriptor);
         }
+    }
+
+    if (reply) {
+        // Buffers that the reply leaves out stay mapped in the server, as on hardware.
+        mapped_buffer_context.clear();
     }
 
     if (should_record) {
@@ -253,6 +275,46 @@ Result TranslateCommandBuffer(Kernel::KernelSystem& kernel, Memory::MemorySystem
     memory.WriteBlock(*dst_process, dst_address, cmd_buf.data(), command_size * sizeof(u32));
 
     return ResultSuccess;
+}
+
+void UnmapReplyBuffers(Memory::MemorySystem& memory, Thread& thread,
+                       std::vector<MappedBufferContext>& mapped_buffer_context) {
+    auto process = thread.owner_process.lock();
+    ASSERT(process);
+
+    std::array<u32, IPC::COMMAND_BUFFER_LENGTH> cmd_buf;
+    memory.ReadBlock(*process, thread.GetCommandBufferAddress(), cmd_buf.data(), sizeof(cmd_buf));
+    const IPC::Header header{cmd_buf[0]};
+    const std::size_t command_size = std::min<std::size_t>(
+        1 + header.normal_params_size + header.translate_params_size, cmd_buf.size());
+
+    std::size_t next_buffer = 0;
+    std::size_t i = 1 + header.normal_params_size;
+    while (i < command_size) {
+        const u32 descriptor = cmd_buf[i];
+        switch (IPC::GetDescriptorType(descriptor)) {
+        case IPC::DescriptorType::CopyHandle:
+        case IPC::DescriptorType::MoveHandle:
+            i += 1 + IPC::HandleNumberFromDesc(descriptor);
+            break;
+        case IPC::DescriptorType::MappedBuffer: {
+            const IPC::MappedBufferDescInfo desc{descriptor};
+            if (next_buffer < mapped_buffer_context.size()) {
+                const MappedBufferContext& context = mapped_buffer_context[next_buffer++];
+                if (desc.size != 0 && context.size != 0) {
+                    UnmapBuffer(*process, context);
+                }
+            }
+            i += 2;
+            break;
+        }
+        default:
+            i += 2;
+            break;
+        }
+    }
+
+    mapped_buffer_context.clear();
 }
 
 template <class Archive>

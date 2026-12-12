@@ -1,3 +1,7 @@
+// Copyright 2020-2026 Citra Emulator Project / Azahar Emulator Project
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
+
 // Copyright 2020 yuzu Emulator Project
 // Licensed under GPLv2 or any later version
 // Refer to the misc/licenses/gplv2.txt file included.
@@ -43,6 +47,11 @@ public:
         delete[] values;
     }
 
+    [[nodiscard]] bool contains(SlotId id) const noexcept {
+        return id && id.index / 64 < stored_bitset.size() &&
+               ((stored_bitset[id.index / 64] >> (id.index % 64)) & 1) != 0;
+    }
+
     [[nodiscard]] T& operator[](SlotId id) noexcept {
         ValidateIndex(id);
         return values[id.index].object;
@@ -83,6 +92,27 @@ public:
 
     std::size_t size() const noexcept {
         return values_capacity - free_list.size();
+    }
+
+    /// Calls func(SlotId, const T&) for every stored value
+    template <typename Func>
+    void ForEach(Func&& func) const {
+        std::size_t index = 0;
+        for (u64 bits : stored_bitset) {
+            for (std::size_t bit = 0; bits; ++bit, bits >>= 1) {
+                if ((bits & 1) != 0) {
+                    const u32 i = static_cast<u32>(index + bit);
+                    func(SlotId{i}, values[i].object);
+                }
+            }
+            index += 64;
+        }
+    }
+
+    [[nodiscard]] SlotId IdOf(const T& object) const noexcept {
+        const auto* const entry = reinterpret_cast<const Entry*>(&object);
+        DEBUG_ASSERT(entry >= values && entry < values + values_capacity);
+        return SlotId{static_cast<u32>(entry - values)};
     }
 
 private:

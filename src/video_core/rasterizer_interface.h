@@ -1,12 +1,15 @@
 // Copyright 2015-2026 Citra Emulator Project / Azahar Emulator Project
-// Licensed under GPLv2 or any later version
-// Refer to the misc/licenses/gplv2.txt file included.
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
 
 #pragma once
 
+#include <array>
 #include <atomic>
 #include <functional>
+#include <optional>
 #include "common/common_types.h"
+#include "video_core/rasterizer_cache/surface_debug.h"
 
 namespace Pica {
 struct OutputVertex;
@@ -82,6 +85,55 @@ public:
 
     virtual void SwitchDiskResources([[maybe_unused]] u64 title_id) {}
 
+#ifdef ENABLE_FREECAM
+    virtual void SetFreeCam([[maybe_unused]] const std::array<f32, 16>& matrix,
+                            [[maybe_unused]] bool skip_2d) {}
+#endif
+
+    /// Returns true when the emulator crashed the last time it loaded the disk resources of the
+    /// title, so loading them again may crash it again.
+    virtual bool DiskResourcesLoadCrashed([[maybe_unused]] u64 title_id) {
+        return false;
+    }
+
+#ifdef ENABLE_SURFACE_VIEWER
+    virtual void SetSurfaceDebugTracking([[maybe_unused]] bool enabled) {}
+
+    /// Returns a copy of the state of the surface cache, if the rasterizer has one
+    virtual std::optional<SurfaceCacheDebugInfo> GetSurfaceDebugInfo() {
+        return std::nullopt;
+    }
+
+    /// Reads back a level of a cached surface for debugging, at its resolution scale if upscaled
+    virtual SurfaceDebugImage ReadSurfaceForDebug([[maybe_unused]] u32 index,
+                                                  [[maybe_unused]] const SurfaceParams& params,
+                                                  [[maybe_unused]] u32 level,
+                                                  [[maybe_unused]] bool upscaled) {
+        return {.error = "The renderer has no surface cache"};
+    }
+
+    /// Replaces the texture of a cached surface with a PNG, for debugging
+    virtual SurfaceDebugResult ImportSurfaceForDebug([[maybe_unused]] u32 index,
+                                                     [[maybe_unused]] const SurfaceParams& params,
+                                                     [[maybe_unused]] const std::string& path,
+                                                     [[maybe_unused]] bool upscaled) {
+        return {.error = "The renderer has no surface cache"};
+    }
+
+    /// Stops replacing a cached surface with an imported PNG
+    virtual SurfaceDebugResult RevertSurfaceImportForDebug(
+        [[maybe_unused]] u32 index, [[maybe_unused]] const SurfaceParams& params) {
+        return {.error = "The renderer has no surface cache"};
+    }
+
+    /// Saves a level of a cached surface to the custom texture pack of the running title
+    virtual SurfaceDebugResult SaveSurfaceToPackForDebug(
+        [[maybe_unused]] u32 index, [[maybe_unused]] const SurfaceParams& params,
+        [[maybe_unused]] u32 level) {
+        return {.error = "The renderer has no surface cache"};
+    }
+#endif
+
     static void SetSwitchDiskResourcesCallback(const DiskResourceLoadCallback& callback) {
         switch_disk_resources_callback = callback;
     }
@@ -90,8 +142,13 @@ public:
         accurate_mul = accurate_mul_;
     }
 
+    void SetAccurateColorTruncation(bool color_truncation) {
+        accurate_color_truncation = color_truncation;
+    }
+
 protected:
     bool accurate_mul = false;
+    bool accurate_color_truncation = false;
 
     // Rasterizer gets destroyed on reboot, so make the callback
     // static until a better solution is found.

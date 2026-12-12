@@ -1,14 +1,16 @@
 // Copyright 2016-2026 Citra Emulator Project / Azahar Emulator Project
-// Licensed under GPLv2 or any later version
-// Refer to the misc/licenses/gplv2.txt file included.
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
 
 #pragma once
 
 #include <array>
 #include <boost/serialization/array.hpp>
 #include "audio_core/audio_types.h"
+#include "audio_core/hle/common.h"
 #include "audio_core/hle/effects.h"
 #include "audio_core/hle/shared_memory.h"
+#include "audio_core/hle/surround.h"
 
 namespace AudioCore::HLE {
 
@@ -20,11 +22,19 @@ public:
 
     void Reset();
 
-    void Sleep();
-    void Wakeup();
+    void SetSurroundFilters(const Surround::Filters& filters) {
+        surround_filters = filters;
+    }
 
-    DspStatus Tick(DspConfiguration& config, const IntermediateMixSamples& read_samples,
-                   IntermediateMixSamples& write_samples, const std::array<QuadFrame32, 3>& input);
+    /// Writes the state the firmware keeps across a sleep.
+    void SaveSleepState(DspSleepState& sleep_state) const;
+    /// Resets the mixer and rebuilds it from the state the application restored for the wakeup.
+    void RestoreSleepState(const DspSleepState& sleep_state);
+
+    /// The aux returns are read from aux_samples and then replaced by the aux sends. The
+    /// configuration is read from region, which the surround settings may also write to.
+    DspStatus Tick(SharedMemory& region, IntermediateMixSamples& aux_samples,
+                   const IntermediateMixes& input);
 
     StereoFrame16 GetOutput() const {
         return current_frame;
@@ -32,14 +42,16 @@ public:
 
 private:
     StereoFrame16 current_frame = {};
-    StereoFrame16 backup_frame = {}; // TODO(PabloMK7): Check if we actually need this
 
     using OutputFormat = DspConfiguration::OutputFormat;
 
     struct MixerState {
-        std::array<float, 3> intermediate_mixer_volume = {};
+        /// Unsigned Q15
+        u16 master_volume = 0;
+        std::array<u16, 2> aux_return_volume = {};
 
         std::array<bool, 2> aux_bus_enable = {};
+        std::array<bool, 2> aux_front_bypass = {};
         std::array<QuadFrame32, 3> intermediate_mix_buffer = {};
 
         // Effect index i applies to intermediate_mix_buffer[i + 1].
@@ -47,43 +59,53 @@ private:
         std::array<ReverbEffect, 2> reverb_effect = {};
 
         OutputFormat output_format = OutputFormat::Stereo;
+        /// Signed Q15, 0x8000 is +1.0
+        s32 rear_ratio = 0;
+        bool soft_clip = false;
+
+        /// The last headphones_connected value, which the surround compares against.
+        u16 headphones_connected = 0;
+        Surround surround;
 
         template <class Archive>
         void serialize(Archive& ar, const unsigned int) {
-            ar & intermediate_mixer_volume;
+            ar & master_volume;
+            ar & aux_return_volume;
             ar & aux_bus_enable;
+            ar & aux_front_bypass;
             ar & intermediate_mix_buffer;
             ar & delay_effect;
             ar & reverb_effect;
             ar & output_format;
+            ar & rear_ratio;
+            ar & soft_clip;
+            ar & headphones_connected;
+            ar & surround;
         }
     };
 
     MixerState state;
-    MixerState backup_state;
+    Surround::Filters surround_filters{};
 
     /// INTERNAL: Update our internal state based on the current config.
-    void ParseConfig(DspConfiguration& config);
-    /// INTERNAL: Read samples from shared memory that have been modified by the ARM11.
-    void AuxReturn(const IntermediateMixSamples& read_samples);
-    /// INTERNAL: Write samples to shared memory for the ARM11 to modify.
-    void AuxSend(IntermediateMixSamples& write_samples, const std::array<QuadFrame32, 3>& input);
-    /// INTERNAL: Apply the delay and reverb effects.
-    void ApplyEffects();
+    void ParseConfig(SharedMemory& region);
+    /// INTERNAL: Update the surruond settings.
+    void ParseSurroundConfig(SharedMemory& region);
+    /// INTERNAL: Fill the buffer of an aux bus and exchange its samples with the ARM11.
+    void ProcessAuxBus(std::size_t bus, IntermediateMixSamples::Samples& aux_samples,
+                       const QuadFrame32& input);
+    /// INTERNAL: Whether an aux bus is on or has an effect enabled.
+    bool IsBusActive(std::size_t bus) const;
     /// INTERNAL: Mix current_frame.
-    void MixCurrentFrame();
-    /// INTERNAL: Downmix from quadraphonic to stereo based on status.output_format and accumulate
-    /// into current_frame.
-    void DownmixAndMixIntoCurrentFrame(float gain, const QuadFrame32& samples);
+    void MixCurrentFrame(const IntermediateMixes& input);
     /// INTERNAL: Generate DspStatus based on internal state.
     DspStatus GetCurrentStatus() const;
 
     template <class Archive>
     void serialize(Archive& ar, const unsigned int) {
         ar & current_frame;
-        ar & backup_frame;
         ar & state;
-        ar & backup_state;
+        ar & surround_filters;
     }
     friend class boost::serialization::access;
 };

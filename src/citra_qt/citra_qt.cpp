@@ -54,7 +54,10 @@
 #include "citra_qt/debugger/graphics/graphics.h"
 #include "citra_qt/debugger/graphics/graphics_breakpoints.h"
 #include "citra_qt/debugger/graphics/graphics_cmdlists.h"
+#ifdef ENABLE_SURFACE_VIEWER
+#include "citra_qt/debugger/debug_work_queue.h"
 #include "citra_qt/debugger/graphics/graphics_surface.h"
+#endif
 #include "citra_qt/debugger/graphics/graphics_tracing.h"
 #include "citra_qt/debugger/graphics/graphics_vertex_shader.h"
 #include "citra_qt/debugger/ipc/recorder.h"
@@ -101,6 +104,7 @@
 #endif
 #include "common/settings.h"
 #include "common/string_util.h"
+#include "common/tar_file.h"
 #include "common/zstd_compression.h"
 #include "core/arm/exception_handler.h"
 #include "core/core.h"
@@ -227,9 +231,19 @@ static QString PrettyProductName() {
 
 void GMainWindow::ShowCommandOutput(std::string title, std::string message) {
 #ifdef _WIN32
-    boost::replace_all(message, " ", "\u00a0"); // Non-breaking space
-    boost::replace_all(message, "-", "\u2011"); // Non-breaking hyphen
-    QMessageBox::information(this, QString::fromStdString(title), QString::fromStdString(message));
+    HANDLE h = GetStdHandle(STD_OUTPUT_HANDLE);
+
+    BOOL isSTDOutputHandled = h != nullptr && h != INVALID_HANDLE_VALUE;
+
+    if (isSTDOutputHandled) {
+        std::cout << message << std::endl;
+    } else {
+        boost::replace_all(message, " ", "\u00a0"); // Non-breaking space
+        boost::replace_all(message, "-", "\u2011"); // Non-breaking hyphen
+        QMessageBox::information(this, QString::fromStdString(title),
+                                 QString::fromStdString(message));
+    }
+
 #else
     std::cout << message << std::endl;
 #endif
@@ -554,6 +568,7 @@ GMainWindow::~GMainWindow() {
     if (!render_window->parent()) {
         delete render_window;
     }
+    filter->hotkey_registry = nullptr;
 
     Pica::g_debug_context.reset();
     Network::Shutdown();
@@ -717,12 +732,13 @@ void GMainWindow::InitializeWidgets() {
 }
 
 void GMainWindow::InitializeDebugWidgets() {
-    if (Pica::g_debug_context) {
-        connect(ui->action_Create_Pica_Surface_Viewer, &QAction::triggered, this,
-                &GMainWindow::OnCreateGraphicsSurfaceViewer);
-    } else {
-        ui->action_Create_Pica_Surface_Viewer->setEnabled(false);
-    }
+#ifdef ENABLE_SURFACE_VIEWER
+    debug_work_queue = std::make_unique<DebugWorkQueue>(system);
+    connect(ui->action_Create_Pica_Surface_Viewer, &QAction::triggered, this,
+            &GMainWindow::OnCreateGraphicsSurfaceViewer);
+#else
+    ui->action_Create_Pica_Surface_Viewer->setVisible(false);
+#endif
 
     QMenu* debug_menu = ui->menu_View_Debugging;
 
@@ -961,6 +977,10 @@ void GMainWindow::InitializeHotkeys() {
     connect_shortcut(QStringLiteral("Toggle Turbo Mode"),
                      [&] { GMainWindow::SetTurboEnabled(!GMainWindow::IsTurboEnabled()); });
 
+    connect_shortcut(QStringLiteral("Enable Turbo"), [&] { GMainWindow::SetTurboEnabled(true); });
+
+    connect_shortcut(QStringLiteral("Disable Turbo"), [&] { GMainWindow::SetTurboEnabled(false); });
+
     connect_shortcut(QStringLiteral("Increase Speed Limit"), [&] { AdjustSpeedLimit(true); });
     connect_shortcut(QStringLiteral("Decrease Speed Limit"), [&] { AdjustSpeedLimit(false); });
 
@@ -994,6 +1014,17 @@ void GMainWindow::InitializeHotkeys() {
             UpdateStatusBar();
         }
     });
+
+    // handle the Turbo Hold hotkey (use the same pattern for others!)
+    const QString turbo_hold = QStringLiteral("Turbo Mode (Hold)");
+    const QKeySequence turbo_seq = hotkey_registry.GetKeySequence(main_window, turbo_hold);
+    auto turbo_callback = [this](bool held) {
+        if (held && !emulation_running) {
+            return;
+        }
+        SetTurboEnabled(held);
+    };
+    hotkey_registry.SetHoldCallback(main_window, turbo_hold, turbo_callback);
 }
 
 void GMainWindow::SetDefaultUIGeometry() {
@@ -1068,16 +1099,83 @@ void GMainWindow::OnAppFocusStateChanged(Qt::ApplicationState state) {
     }
 }
 
+// helper method to check if a keyevent matches a key sequence.
+bool matchesKeyEvent(const QKeyEvent* event, const QKeySequence& seq) {
+    if (seq.isEmpty())
+        return false;
+
+    int seqKey = seq[0];
+    int eventKey = (event->key() | event->modifiers());
+    return eventKey == seqKey;
+}
+
+// Returns true if releasing the key in `event` should count as releasing `seq`,
+// i.e. the event is the sequence's main key or one of the sequence's modifiers.
+static bool releaseBreaksSequence(const QKeyEvent* event, const QKeySequence& seq) {
+    if (seq.isEmpty())
+        return false;
+
+    const int main_key = seq[0].key();
+    const Qt::KeyboardModifiers mods = seq[0].keyboardModifiers();
+
+    switch (event->key()) {
+    case Qt::Key_Control:
+        return mods.testFlag(Qt::ControlModifier);
+    case Qt::Key_Shift:
+        return mods.testFlag(Qt::ShiftModifier);
+    case Qt::Key_Alt:
+        return mods.testFlag(Qt::AltModifier);
+    case Qt::Key_Meta:
+        return mods.testFlag(Qt::MetaModifier);
+    default:
+        return event->key() == main_key;
+    }
+}
+
 bool GApplicationEventFilter::eventFilter(QObject* object, QEvent* event) {
     if (event->type() == QEvent::FileOpen) {
         emit FileOpen(static_cast<QFileOpenEvent*>(event));
         return true;
     }
+
+    if (hotkey_registry != nullptr &&
+        (event->type() == QEvent::ShortcutOverride || event->type() == QEvent::KeyPress)) {
+
+        QKeyEvent* key = static_cast<QKeyEvent*>(event);
+        for (auto const hk : hotkey_registry->hold_hotkeys) {
+            auto& seq = hk->keyseq;
+            if (seq.isEmpty() || !hk->hold_callback)
+                continue;
+            if (matchesKeyEvent(key, seq)) {
+                if (hotkeys_currently_held.insert(hk).second) {
+                    hk->hold_callback(true);
+                }
+                return true;
+            }
+        }
+    } else if (event->type() == QEvent::KeyRelease) {
+        QKeyEvent* key = static_cast<QKeyEvent*>(event);
+        if (key->isAutoRepeat()) {
+            return false;
+        }
+        const auto pressed = hotkeys_currently_held;
+        bool handled = false;
+        for (auto hk : pressed) {
+            auto& seq = hk->keyseq;
+            if (releaseBreaksSequence(key, seq)) {
+                hotkeys_currently_held.erase(hk);
+                if (hk->hold_callback)
+                    hk->hold_callback(false);
+                handled = true;
+            }
+        }
+        return handled;
+    }
     return false;
 }
 
 void GMainWindow::ConnectAppEvents() {
-    const auto filter = new GApplicationEventFilter();
+    filter->hotkey_registry = &hotkey_registry;
     QGuiApplication::instance()->installEventFilter(filter);
 
     connect(filter, &GApplicationEventFilter::FileOpen, this, &GMainWindow::OnFileOpen);
@@ -1282,6 +1380,10 @@ void GMainWindow::UpdateMenuState() {
     } else {
         ui->action_Pause->setText(tr("Pause"));
     }
+
+#ifdef ENABLE_SURFACE_VIEWER
+    emit EmulationPauseStateChanged(emulation_running, is_paused);
+#endif
 }
 
 void GMainWindow::OnDisplayTitleBars(bool show) {
@@ -1490,23 +1592,6 @@ void GMainWindow::BootGame(const QString& filename) {
         ShutdownGame();
     }
 
-    // NOTE: We could make this not hardcoded, but it's a temp thing anyway so probs not worth. -OS
-    if (Settings::values.graphics_api.GetValue() == Settings::GraphicsAPI::Vulkan &&
-        Settings::values.texture_filter.GetValue() == Settings::TextureFilter::Anime4K) {
-        const auto answer = QMessageBox::warning(
-            this, tr("Incompatible texture filter"),
-            tr("The selected texture filter (Anime4K) is not compatible with the Vulkan "
-               "renderer.\nThe texture filter will be set to None.\nProceed?"),
-            QMessageBox::Yes | QMessageBox::No);
-
-        if (answer == QMessageBox::No) {
-            return;
-        }
-        if (answer == QMessageBox::Yes) {
-            Settings::values.texture_filter = Settings::TextureFilter::NoFilter;
-        }
-    }
-
     const bool is_artic = filename.startsWith(QString::fromStdString("articbase:/")) ||
                           filename.startsWith(QString::fromStdString("articinio:/")) ||
                           filename.startsWith(QString::fromStdString("articinin:/"));
@@ -1709,6 +1794,10 @@ void GMainWindow::ShutdownGame() {
     // Wait for emulation thread to complete and delete it
     emu_thread->wait();
     emu_thread = nullptr;
+
+#ifdef ENABLE_SURFACE_VIEWER
+    debug_work_queue->Clear();
+#endif
 
     system.EjectCartridge();
 
@@ -1988,7 +2077,7 @@ bool GMainWindow::CreateShortcutLink(const std::filesystem::path& shortcut_path,
                                      const std::string& categories, const std::string& keywords,
                                      const std::string& name, const bool& skip_tryexec) try {
 #if defined(__linux__) || defined(__FreeBSD__) // Linux and FreeBSD
-    std::filesystem::path shortcut_path_full = shortcut_path / (name + ".desktop");
+    std::filesystem::path shortcut_path_full = shortcut_path / PathFromUTF8(name + ".desktop");
     std::ofstream shortcut_stream(shortcut_path_full, std::ios::binary | std::ios::trunc);
     if (!shortcut_stream.is_open()) {
         LOG_ERROR(Frontend, "Failed to create shortcut");
@@ -2003,7 +2092,7 @@ bool GMainWindow::CreateShortcutLink(const std::filesystem::path& shortcut_path,
         fmt::print(shortcut_stream, "Comment={}\n", comment);
     }
     if (std::filesystem::is_regular_file(icon_path)) {
-        fmt::print(shortcut_stream, "Icon={}\n", icon_path.string());
+        fmt::print(shortcut_stream, "Icon={}\n", PathToUTF8(icon_path));
     }
     if (!skip_tryexec) {
         fmt::print(shortcut_stream, "TryExec={}\n", command);
@@ -2123,25 +2212,27 @@ bool GMainWindow::MakeShortcutIcoPath(const u64 program_id, const std::string_vi
     // Get path to Citra icons directory & icon extension
     std::string ico_extension = "png";
 #if defined(_WIN32)
-    out_icon_path = FileUtil::GetUserPath(FileUtil::UserPath::IconsDir);
+    out_icon_path = PathFromUTF8(FileUtil::GetUserPath(FileUtil::UserPath::IconsDir));
     ico_extension = "ico";
 #elif defined(__linux__) || defined(__FreeBSD__)
-    out_icon_path = FileUtil::GetUserDirectory("XDG_DATA_HOME") + "/icons/hicolor/256x256/";
+    out_icon_path =
+        PathFromUTF8(FileUtil::GetUserDirectory("XDG_DATA_HOME") + "/icons/hicolor/256x256/");
 #endif
     // Create icons directory if it doesn't exist
-    if (!FileUtil::CreateFullPath(out_icon_path.string())) {
+    if (!FileUtil::CreateFullPath(PathToUTF8(out_icon_path))) {
         QMessageBox::critical(
             this, tr("Create Icon"),
             tr("Cannot create icon file. Path \"%1\" does not exist and cannot be created.")
-                .arg(QString::fromStdString(out_icon_path.string())),
+                .arg(QString::fromStdString(PathToUTF8(out_icon_path))),
             QMessageBox::StandardButton::Ok);
         out_icon_path.clear();
         return false;
     }
 
     // Create icon file path
-    out_icon_path /= (program_id == 0 ? fmt::format("citra-{}.{}", game_file_name, ico_extension)
-                                      : fmt::format("citra-{:016X}.{}", program_id, ico_extension));
+    out_icon_path /=
+        PathFromUTF8(program_id == 0 ? fmt::format("citra-{}.{}", game_file_name, ico_extension)
+                                     : fmt::format("citra-{:016X}.{}", program_id, ico_extension));
     return true;
 }
 
@@ -2166,10 +2257,10 @@ void GMainWindow::OnGameListCreateShortcut(u64 program_id, const std::string& ga
     // Shortcut path
     std::filesystem::path shortcut_path{};
     if (target == GameListShortcutTarget::Desktop) {
-        shortcut_path =
-            QStandardPaths::writableLocation(QStandardPaths::DesktopLocation).toStdString();
+        shortcut_path = PathFromUTF8(
+            QStandardPaths::writableLocation(QStandardPaths::DesktopLocation).toStdString());
     } else if (target == GameListShortcutTarget::Applications) {
-        shortcut_path = GetApplicationsDirectory();
+        shortcut_path = PathFromUTF8(GetApplicationsDirectory());
     }
 
     // Icon path and title
@@ -2451,7 +2542,7 @@ void GMainWindow::OnMenuSetUpSystemFiles() {
 void GMainWindow::OnMenuInstallCIA() {
     QStringList filepaths = QFileDialog::getOpenFileNames(
         this, tr("Load Files"), UISettings::values.roms_path,
-        tr("3DS Installation File") + QStringLiteral(" (*.cia *.zcia *.bcia);;") + tr("All Files") +
+        tr("3DS Installation File") + QStringLiteral(" (*.cia *.bcia *.zcia);;") + tr("All Files") +
             QStringLiteral(" (*.*)"));
 
     if (filepaths.isEmpty()) {
@@ -3185,13 +3276,34 @@ void GMainWindow::OnToggleFilterBar() {
     }
 }
 
+#ifdef ENABLE_SURFACE_VIEWER
 void GMainWindow::OnCreateGraphicsSurfaceViewer() {
     auto graphicsSurfaceViewerWidget =
-        new GraphicsSurfaceWidget(system, Pica::g_debug_context, this);
+        new GraphicsSurfaceWidget(system, *debug_work_queue, Pica::g_debug_context, this);
+    connect(this, &GMainWindow::EmulationPauseStateChanged, graphicsSurfaceViewerWidget,
+            &GraphicsSurfaceWidget::OnEmulationStateChanged);
+    connect(graphicsSurfaceViewerWidget, &GraphicsSurfaceWidget::PauseRequested, this, [this] {
+        if (emulation_running && emu_thread->IsRunning() &&
+            !system.frame_limiter.IsFrameAdvancing()) {
+            OnPauseGame();
+        }
+    });
+    connect(graphicsSurfaceViewerWidget, &GraphicsSurfaceWidget::ContinueRequested, this, [this] {
+        if (emulation_running &&
+            (!emu_thread->IsRunning() || system.frame_limiter.IsFrameAdvancing())) {
+            OnResumeGame(false);
+        }
+    });
+    connect(graphicsSurfaceViewerWidget, &GraphicsSurfaceWidget::StepRequested, this, [this] {
+        if (emulation_running && system.frame_limiter.IsFrameAdvancing()) {
+            system.frame_limiter.AdvanceFrame();
+        }
+    });
     addDockWidget(Qt::RightDockWidgetArea, graphicsSurfaceViewerWidget);
-    // TODO: Maybe graphicsSurfaceViewerWidget->setFloating(true);
     graphicsSurfaceViewerWidget->show();
+    UpdateMenuState();
 }
+#endif
 
 void GMainWindow::OnRecordMovie() {
     MovieRecordDialog dialog(this, system);
@@ -3333,7 +3445,7 @@ void GMainWindow::OnCompressFile() {
 
     QStringList filepaths = QFileDialog::getOpenFileNames(
         this, tr("Load 3DS ROM Files"), UISettings::values.roms_path,
-        tr("3DS ROM Files") + QStringLiteral(" (*.cia *.cci *.3dsx *.cxi *.3ds);;") +
+        tr("3DS ROM Files") + QStringLiteral(" (*.cci *.cia *.cxi *.3dsx *.3ds);;") +
             tr("All Files") + QStringLiteral(" (*.*)"));
 
     QString out_path;
@@ -3448,7 +3560,7 @@ void GMainWindow::OnDecompressFile() {
 
     QStringList filepaths = QFileDialog::getOpenFileNames(
         this, tr("Load 3DS Compressed ROM Files"), UISettings::values.roms_path,
-        tr("3DS Compressed ROM Files") + QStringLiteral(" (*.zcia *zcci *z3dsx *zcxi)") +
+        tr("3DS Compressed ROM Files") + QStringLiteral(" (*.z3dsx *.zcci *.zcia *.zcxi)") +
             QStringLiteral(";;") + tr("All Files") + QStringLiteral(" (*.*)"));
 
     QString out_path;
@@ -3560,7 +3672,7 @@ void GMainWindow::OnDecompressFile() {
 void GMainWindow::OnCreateBundle() {
     QString filepath = QFileDialog::getOpenFileName(
         this, tr("Load Main 3DS ROM File"), UISettings::values.roms_path,
-        tr("3DS ROM Files") + QStringLiteral(" (*.cci *.zcci *.cia *.zcia *.cxi *.3ds);;") +
+        tr("3DS ROM Files") + QStringLiteral(" (*.cci *.cia *.cxi *.zcci *.zcia *.zcxi *.3ds);;") +
             tr("All Files") + QStringLiteral(" (*.*)"));
 
     if (filepath.isEmpty()) {
@@ -3600,10 +3712,10 @@ void GMainWindow::OnCreateBundle() {
         return;
     }
 
-    QStringList depends = QFileDialog::getOpenFileNames(
-        this, tr("Load CIA File Dependencies"), UISettings::values.roms_path,
-        tr("3DS ROM Files") + QStringLiteral(" (*.cia *.zcia);;") + tr("All Files") +
-            QStringLiteral(" (*.*)"));
+    QStringList depends =
+        QFileDialog::getOpenFileNames(this, tr("Load CIA File Dependencies"), QString(),
+                                      tr("3DS CIA Files") + QStringLiteral(" (*.cia *.zcia);;") +
+                                          tr("All Files") + QStringLiteral(" (*.*)"));
 
     if (depends.isEmpty()) {
         return;
@@ -3645,14 +3757,72 @@ void GMainWindow::OnCreateBundle() {
 }
 
 void GMainWindow::OnExtractBundle() {
-    // TODO(PabloMK7): Implement before 2127 release, do not translate temporary strings.
-    QMessageBox::warning(
-        this, tr("Bundle File"),
-        QStringLiteral("Bundle extraction is not implemented yet, please use a TAR file browser."));
+    QString filepath = QFileDialog::getOpenFileName(
+        this, tr("Select 3DS Bundle File"), UISettings::values.roms_path,
+        tr("3DS Bundle Files") + QStringLiteral(" (*.bcci *.bcia *.bcxi);;") + tr("All Files") +
+            QStringLiteral(" (*.*)"));
+
+    if (filepath.isEmpty()) {
+        return;
+    }
+
+    auto file_info = Loader::GetLoaderFileInfo(filepath.toStdString());
+    if (!file_info.is_valid || !file_info.is_bundle_supported) {
+        LOG_ERROR(Frontend,
+                  "Error extracting file {}, the selected file is not a compatible 3DS ROM "
+                  "format.",
+                  filepath.toStdString());
+        emit BundleFinished(false, false);
+        return;
+    }
+    if (!file_info.is_bundled) {
+        LOG_ERROR(Frontend, "Error extracting file {}, the selected file is not bundled.",
+                  filepath.toStdString());
+        emit BundleFinished(false, false);
+        return;
+    }
+
+    QString outputFolder = QFileDialog::getExistingDirectory(this, tr("Select output folder"));
+    if (outputFolder.isEmpty()) {
+        return;
+    }
+
+    emit UpdateProgress(0, 0);
+
+    (void)QtConcurrent::run([this, outputFolder, filepath] {
+        const auto progress = [&](std::size_t written, std::size_t total) {
+            emit UpdateProgress(written, total);
+        };
+
+        emit BundleFinished(false,
+                            FileUtil::TarArchive::ExtractTarFile(outputFolder.toStdString(),
+                                                                 filepath.toStdString(), progress));
+    });
 }
 
 #ifdef ENABLE_FFMPEG
 void GMainWindow::OnStartVideoDumping() {
+    if (Settings::values.graphics_api.GetValue() == Settings::GraphicsAPI::Vulkan) {
+        QMessageBox::critical(
+            this, QStringLiteral("Azahar"),
+            tr("Video dumping is not yet supported when using the Vulkan renderer.")
+#ifdef __APPLE__
+                + QStringLiteral("\n") +
+                tr("Because of this, using video dumping on macOS is not currently possible.")
+#endif
+        );
+        ui->action_Dump_Video->setChecked(false);
+        return;
+    }
+
+    if (Settings::values.graphics_api.GetValue() == Settings::GraphicsAPI::Software) {
+        QMessageBox::critical(
+            this, QStringLiteral("Azahar"),
+            tr("Video dumping is not yet supported when using the Software renderer."));
+        ui->action_Dump_Video->setChecked(false);
+        return;
+    }
+
     DumpingDialog dialog(this, system);
     if (dialog.exec() != QDialog::DialogCode::Accepted) {
         ui->action_Dump_Video->setChecked(false);
@@ -4067,7 +4237,8 @@ void GMainWindow::OnCoreError(Core::System::ResultStatus result, std::string det
         error_severity_icon = QMessageBox::Icon::Critical;
     } else if (result == Core::System::ResultStatus::ErrorSavestate) {
         title = tr("Save/load Error");
-        message = QString::fromStdString(details);
+        message = tr("The savestate could not be created or restored.<br/><br/>%1")
+                      .arg(QString::fromStdString(details).toHtmlEscaped());
         error_severity_icon = QMessageBox::Icon::Warning;
     } else if (result == Core::System::ResultStatus::ErrorArticDisconnected) {
         title = tr("Artic Server");
@@ -4076,6 +4247,16 @@ void GMainWindow::OnCoreError(Core::System::ResultStatus result, std::string det
                    .c_str());
         error_severity_icon = QMessageBox::Icon::Critical;
         can_continue = false;
+    } else if (result == Core::System::ResultStatus::ErrorShaderCacheCrash) {
+        title = tr("Shader Cache Crash");
+        message =
+            tr("Azahar closed unexpectedly the last time it built the Vulkan shader cache of the "
+               "current title. The graphics driver may have crashed on one of the cached shaders, "
+               "and continuing may crash it again.<br/><br/>To reset the shader cache, "
+               "right-click the application in the game list and select "
+               "<b>Disk Shader Cache &gt; Delete Vulkan Shader Cache</b>.");
+        status_message = tr("Shader cache crash");
+        error_severity_icon = QMessageBox::Icon::Critical;
     } else if (result == Core::System::ResultStatus::ErrorSavestateBuildMismatch) {
         title = tr("Savestate version mismatch");
         message = tr("Could not load savestate because it was created on a different Azahar "
@@ -4177,8 +4358,8 @@ static bool IsSingleFileDropEvent(const QMimeData* mime) {
 }
 
 static const std::array<std::string, 13> AcceptedExtensions = {
-    "cci",  "cxi",  "bin",   "3dsx", "app",  "elf", "axf",
-    "zcci", "zcxi", "z3dsx", "3ds",  "bcci", "bcxi"};
+    "3ds", "3dsx", "app", "axf",  "bcci", "bcxi", "bin",
+    "cci", "cxi",  "elf", "zcci", "zcxi", "z3dsx"};
 
 static bool IsCorrectFileExtension(const QMimeData* mime) {
     const QString& filename = mime->urls().at(0).toLocalFile();

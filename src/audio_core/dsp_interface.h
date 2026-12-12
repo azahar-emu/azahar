@@ -4,6 +4,7 @@
 
 #pragma once
 
+#include <limits>
 #include <memory>
 #include <mutex>
 #include <span>
@@ -53,6 +54,21 @@ public:
     virtual bool RecvDataIsReady(u32 register_number) const = 0;
 
     /**
+     * Writes data to one of three DSP command registers
+     * @note this function blocks until the register is empty
+     * @param register_number the index of the register to write
+     * @param value the value to write
+     */
+    virtual void SendData(u32 register_number, u16 value) = 0;
+
+    /**
+     * Checks whether one of three DSP command registers is empty
+     * @param register_number the index of the register to check
+     * @returns true if the DSP has read the last value written to it
+     */
+    virtual bool SendDataIsEmpty(u32 register_number) const = 0;
+
+    /**
      * Sets the DSP semaphore register
      * @param semaphore_value the value set to the semaphore register
      */
@@ -91,8 +107,12 @@ public:
     virtual void SetInterruptHandler(
         std::function<void(Service::DSP::InterruptType type, DspPipe pipe)> handler) = 0;
 
-    /// Loads the DSP program
-    virtual void LoadComponent(std::span<const u8> buffer) = 0;
+    /**
+     * Loads the DSP program.
+     * @param buffer The DSP program.
+     * @param filters The 3D filters (surround calibration).
+     */
+    virtual void LoadComponent(std::span<const u8> buffer, std::span<const u8, 0x214> filters) = 0;
 
     /// Unloads the DSP program
     virtual void UnloadComponent() = 0;
@@ -103,6 +123,8 @@ public:
     Sink& GetSink();
     /// Enable/Disable audio stretching.
     void EnableStretching(bool enable);
+    /// Pauses the sink's output stream.
+    void SetOutputPaused(bool paused);
 
     /**
      * Adds one frame of CSND output. On hardware CSND and the DSP reach the codec chip on separate
@@ -118,6 +140,7 @@ protected:
 private:
     void FlushResidualStretcherAudio();
     void OutputCallback(s16* buffer, std::size_t num_frames);
+    void DrainFifoBacklog(std::size_t num_frames);
     void MixCsnd(std::span<std::array<s16, 2>> samples);
     void PushSamples(std::span<const std::array<s16, 2>> samples);
 
@@ -128,8 +151,12 @@ private:
     std::atomic<bool> flushing_time_stretcher = false;
     Common::RingBuffer<s16, 0x2000, 2> fifo;
     std::array<s16, 2> last_frame{};
+    std::size_t fifo_low_fill = std::numeric_limits<std::size_t>::max();
+    std::size_t backlog_window_frames = 0;
     TimeStretcher time_stretcher;
+    std::mutex sink_mutex;
     std::unique_ptr<Sink> sink;
+    bool output_paused = false;
 
     std::mutex csnd_mutex;
     StereoBuffer16 csnd_pending;

@@ -36,6 +36,11 @@ static bool IsPassThroughTevStage(const Pica::TexturingRegs::TevStageConfig& sta
             stage.GetColorMultiplier() == 1 && stage.GetAlphaMultiplier() == 1);
 }
 
+/// Scale of a lighting LUT (0 to 6 for d0, d1, sp, fr, rr, rg, rb), from the uniforms
+static std::string LutScale(u32 lut) {
+    return fmt::format("lighting_lut_scale[{}].{}", lut / 4, "xyzw"[lut % 4]);
+}
+
 // High precision may or may not be supported in GLES3. If it isn't, use medium precision instead.
 static constexpr char fragment_shader_precision_OES[] = R"(
 #if GL_ES
@@ -66,6 +71,7 @@ struct LightSrc {
     vec3 spot_direction;
     float dist_atten_bias;
     float dist_atten_scale;
+    int spot_atten_enable;
 };
 layout (binding = 2, std140) uniform fs_data {
     int framebuffer_scale;
@@ -98,6 +104,8 @@ layout (binding = 2, std140) uniform fs_data {
     vec3 tex_lod_bias;
     vec4 tex_border_color[3];
     vec4 blend_color;
+    vec4 lighting_lut_scale[2];
+    vec4 tev_scale[3];
 };
 )";
 
@@ -187,6 +195,7 @@ vec4 secondary_fragment_color = vec4(0.0);
         // Round the final fragment color to maintain the PICA's 8 bits of precision
         out += "combiner_output = byteround(combiner_output);\n";
         WriteBlending();
+        WriteColorTruncation();
         out += "color = combiner_output;\n";
     }
 
@@ -467,10 +476,12 @@ void FragmentModule::WriteTevStage(u32 index) {
             out += ");\n";
         }
 
+        const char* const scale_components = index % 2 == 0 ? "xy" : "zw";
         out += fmt::format("combiner_output = vec4("
-                           "clamp(color_output_{} * {}.0, vec3(0.0), vec3(1.0)), "
-                           "clamp(alpha_output_{} * {}.0, 0.0, 1.0));\n",
-                           index, stage.GetColorMultiplier(), index, stage.GetAlphaMultiplier());
+                           "clamp(color_output_{} * tev_scale[{}].{}, vec3(0.0), vec3(1.0)), "
+                           "clamp(alpha_output_{} * tev_scale[{}].{}, 0.0, 1.0));\n",
+                           index, index / 2, scale_components[0], index, index / 2,
+                           scale_components[1]);
     }
 
     out += "combiner_buffer = next_combiner_buffer;\n";
@@ -499,7 +510,9 @@ void FragmentModule::WriteLighting() {
            "vec3 half_vector = vec3(0.0);\n"
            "float dot_product = 0.0;\n"
            "float clamp_highlights = 1.0;\n"
-           "float geo_factor = 1.0;\n";
+           "float geo_factor = 1.0;\n"
+           "float spot_atten = 1.0;\n"
+           "float dist_atten = 1.0;\n";
 
     // Compute fragment normals and tangents
     const auto perturbation = [&] {
@@ -659,15 +672,19 @@ void FragmentModule::WriteLighting() {
             out += "clamp_highlights = sign(dot_product);\n";
         }
 
-        // If enabled, compute spot light attenuation value
+        // If enabled, compute spot light attenuation value.
+        // Use an if block instead of ?: so disabled lights skip the LUT lookup.
         std::string spot_atten = "1.0";
-        if (light_config.spot_atten_enable &&
-            LightingRegs::IsLightingSamplerSupported(
-                lighting.config, LightingRegs::LightingSampler::SpotlightAttenuation)) {
+        if (lighting.spot_atten) {
             const std::string value =
                 get_lut_value(LightingRegs::SpotlightAttenuationSampler(light_config.num),
                               light_config.num, lighting.lut_sp.type, lighting.lut_sp.abs_input);
-            spot_atten = fmt::format("({:#} * {})", lighting.lut_sp.GetScale(), value);
+            out += fmt::format("spot_atten = 1.0;\n"
+                               "if ({}.spot_atten_enable != 0) {{\n"
+                               "spot_atten = {} * {};\n"
+                               "}}\n",
+                               light_src, LutScale(2), value);
+            spot_atten = "spot_atten";
         }
 
         // If enabled, compute distance attenuation value
@@ -675,9 +692,10 @@ void FragmentModule::WriteLighting() {
         if (light_config.dist_atten_enable) {
             const std::string index = fmt::format("clamp({}.dist_atten_scale * light_distance "
                                                   "+ {}.dist_atten_bias, 0.0, 1.0)",
-                                                  light_src, light_src, light_src);
+                                                  light_src, light_src);
             const auto sampler = LightingRegs::DistanceAttenuationSampler(light_config.num);
-            dist_atten = fmt::format("LookupLightingLUTUnsigned({}, {})", sampler, index);
+            out += fmt::format("dist_atten = LookupLightingLUTUnsigned({}, {});\n", sampler, index);
+            dist_atten = "dist_atten";
         }
 
         if (light_config.geometric_factor_0 || light_config.geometric_factor_1) {
@@ -695,7 +713,7 @@ void FragmentModule::WriteLighting() {
             const std::string value =
                 get_lut_value(LightingRegs::LightingSampler::Distribution0, light_config.num,
                               lighting.lut_d0.type, lighting.lut_d0.abs_input);
-            d0_lut_value = fmt::format("({:#} * {})", lighting.lut_d0.GetScale(), value);
+            d0_lut_value = fmt::format("({} * {})", LutScale(0), value);
         }
         std::string specular_0 = fmt::format("({} * {}.specular_0)", d0_lut_value, light_src);
         if (light_config.geometric_factor_0) {
@@ -709,7 +727,7 @@ void FragmentModule::WriteLighting() {
             std::string value =
                 get_lut_value(LightingRegs::LightingSampler::ReflectRed, light_config.num,
                               lighting.lut_rr.type, lighting.lut_rr.abs_input);
-            value = fmt::format("({:#} * {})", lighting.lut_rr.GetScale(), value);
+            value = fmt::format("({} * {})", LutScale(4), value);
             out += fmt::format("refl_value.r = {};\n", value);
         } else {
             out += "refl_value.r = 1.0;\n";
@@ -722,7 +740,7 @@ void FragmentModule::WriteLighting() {
             std::string value =
                 get_lut_value(LightingRegs::LightingSampler::ReflectGreen, light_config.num,
                               lighting.lut_rg.type, lighting.lut_rg.abs_input);
-            value = fmt::format("({:#} * {})", lighting.lut_rg.GetScale(), value);
+            value = fmt::format("({} * {})", LutScale(5), value);
             out += fmt::format("refl_value.g = {};\n", value);
         } else {
             out += "refl_value.g = refl_value.r;\n";
@@ -735,7 +753,7 @@ void FragmentModule::WriteLighting() {
             std::string value =
                 get_lut_value(LightingRegs::LightingSampler::ReflectBlue, light_config.num,
                               lighting.lut_rb.type, lighting.lut_rb.abs_input);
-            value = fmt::format("({:#} * {})", lighting.lut_rb.GetScale(), value);
+            value = fmt::format("({} * {})", LutScale(6), value);
             out += fmt::format("refl_value.b = {};\n", value);
         } else {
             out += "refl_value.b = refl_value.r;\n";
@@ -750,7 +768,7 @@ void FragmentModule::WriteLighting() {
             const std::string value =
                 get_lut_value(LightingRegs::LightingSampler::Distribution1, light_config.num,
                               lighting.lut_d1.type, lighting.lut_d1.abs_input);
-            d1_lut_value = fmt::format("({:#} * {})", lighting.lut_d1.GetScale(), value);
+            d1_lut_value = fmt::format("({} * {})", LutScale(1), value);
         }
         std::string specular_1 =
             fmt::format("({} * refl_value * {}.specular_1)", d1_lut_value, light_src);
@@ -767,7 +785,7 @@ void FragmentModule::WriteLighting() {
             std::string value =
                 get_lut_value(LightingRegs::LightingSampler::Fresnel, light_config.num,
                               lighting.lut_fr.type, lighting.lut_fr.abs_input);
-            value = fmt::format("({:#} * {})", lighting.lut_fr.GetScale(), value);
+            value = fmt::format("({} * {})", LutScale(3), value);
 
             // Enabled for diffuse lighting alpha component
             if (lighting.enable_primary_alpha) {
@@ -892,6 +910,25 @@ void FragmentModule::WriteLogicOp() {
         LOG_CRITICAL(HW_GPU, "Unhandled logic_op {:x}", logic_op);
         UNIMPLEMENTED();
     }
+}
+
+void FragmentModule::WriteColorTruncation() {
+    if (!config.framebuffer.truncate_color) {
+        return;
+    }
+    const auto factors = config.framebuffer.GetColorTruncation();
+    const auto vec4 = [](const std::array<u32, 4>& v) {
+        return fmt::format("vec4({}.0, {}.0, {}.0, {}.0)", v[0], v[1], v[2], v[3]);
+    };
+    // Quirk: On hardware, the color is truncated to the bit depth of the color buffer, while host
+    // GPUs may round it. The truncated value is written with the high bits repeated to the new low
+    // bits (10111 -> 10111101, 1100 -> 11001100). We cannot turn off the rounding on host GPUs, so
+    // instead we do the truncation manually so that when the host does the rounding, it has no
+    // effect and we get the color we would have gotten on the PICA.
+    out += fmt::format("vec4 color_field = floor(round(combiner_output * 255.0) / {});\n",
+                       vec4(factors.divisor));
+    out += fmt::format("combiner_output = (color_field * {} + floor(color_field / {})) / 255.0;\n",
+                       vec4(factors.multiplier), vec4(factors.low_divisor));
 }
 
 void FragmentModule::WriteBlending() {

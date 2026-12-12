@@ -1,6 +1,10 @@
 // Copyright 2023-2026 Citra Emulator Project / Azahar Emulator Project
-// Licensed under GPLv2 or any later version
-// Refer to the misc/licenses/gplv2.txt file included.
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
+
+#include <algorithm>
+#include <optional>
+#include <fmt/format.h>
 
 #include "common/scope_exit.h"
 #include "common/settings.h"
@@ -10,8 +14,9 @@
 #include "video_core/renderer_opengl/gl_state.h"
 #include "video_core/renderer_opengl/gl_texture_runtime.h"
 
+#include "video_core/host_shaders/format_reinterpreter/color16_reinterpret_frag.h"
 #include "video_core/host_shaders/format_reinterpreter/d24s8_to_rgba8_frag.h"
-#include "video_core/host_shaders/format_reinterpreter/rgba4_to_rgb5a1_frag.h"
+#include "video_core/host_shaders/format_reinterpreter/d24s8_to_rgba8_ms_frag.h"
 #include "video_core/host_shaders/full_screen_triangle_vert.h"
 #include "video_core/host_shaders/texture_filtering/bicubic_frag.h"
 #include "video_core/host_shaders/texture_filtering/mmpx_frag.h"
@@ -52,6 +57,17 @@ OGLProgram CreateProgram(std::string_view frag, std::string_view debug_name) {
     return program;
 }
 
+constexpr std::array COLOR16_FORMATS = {
+    VideoCore::PixelFormat::RGB565, VideoCore::PixelFormat::RGB5A1, VideoCore::PixelFormat::RGBA4};
+
+std::optional<std::size_t> Color16Index(VideoCore::PixelFormat format) {
+    const auto it = std::find(COLOR16_FORMATS.begin(), COLOR16_FORMATS.end(), format);
+    if (it == COLOR16_FORMATS.end()) {
+        return std::nullopt;
+    }
+    return static_cast<std::size_t>(it - COLOR16_FORMATS.begin());
+}
+
 } // Anonymous namespace
 
 BlitHelper::BlitHelper(const Driver& driver_)
@@ -65,8 +81,24 @@ BlitHelper::BlitHelper(const Driver& driver_)
       gradient_y_program{CreateProgram(HostShaders::Y_GRADIENT_FRAG, "Y_GRADIENT_FRAG")},
       refine_program{CreateProgram(HostShaders::REFINE_FRAG, "REFINE_FRAG")},
       d24s8_to_rgba8{CreateProgram(HostShaders::D24S8_TO_RGBA8_FRAG, "D24S8_TO_RGBA8_FRAG")},
-      rgba4_to_rgb5a1{CreateProgram(HostShaders::RGBA4_TO_RGB5A1_FRAG, "RGBA4_TO_RGB5A1_FRAG")} {
+      d24s8_to_rgba8_ms{
+          CreateProgram(HostShaders::D24S8_TO_RGBA8_MS_FRAG, "D24S8_TO_RGBA8_MS_FRAG")} {
+    for (std::size_t src = 0; src < COLOR16_FORMATS.size(); src++) {
+        for (std::size_t dst = 0; dst < COLOR16_FORMATS.size(); dst++) {
+            if (src == dst) {
+                continue;
+            }
+            const auto src_name = VideoCore::PixelFormatAsString(COLOR16_FORMATS[src]);
+            const auto dst_name = VideoCore::PixelFormatAsString(COLOR16_FORMATS[dst]);
+            const std::string source =
+                fmt::format("#define SRC_FORMAT {}\n#define DST_FORMAT {}\n{}", src_name, dst_name,
+                            HostShaders::COLOR16_REINTERPRET_FRAG);
+            color16_reinterpret[src][dst] = CreateProgram(
+                source, fmt::format("COLOR16_REINTERPRET_FRAG_{}_TO_{}", src_name, dst_name));
+        }
+    }
     vao.Create();
+    read_fbo.Create();
     draw_fbo.Create();
     state.draw.vertex_array = vao.handle;
     for (u32 i = 0; i < 3; i++) {
@@ -87,49 +119,63 @@ bool BlitHelper::ConvertDS24S8ToRGBA8(Surface& source, Surface& dest,
     OpenGLState prev_state = OpenGLState::GetCurState();
     SCOPE_EXIT({ prev_state.Apply(); });
 
-    state.texture_units[0].texture_2d = source.Handle();
-    state.texture_units[0].target = GL_TEXTURE_2D;
+    const bool multisample = (source.sample_count > 1) && (dest.sample_count > 1);
+    const GLuint textarget = multisample ? GL_TEXTURE_2D_MULTISAMPLE : GL_TEXTURE_2D;
+
+    state.texture_units[0].texture_2d = source.Handle(multisample ? 3 : 1);
+    state.texture_units[0].target = textarget;
     state.texture_units[0].sampler = 0;
     state.texture_units[1].sampler = 0;
 
     if (use_texture_view) {
         temp_tex.Create();
         glActiveTexture(GL_TEXTURE1);
-        glTextureView(temp_tex.handle, GL_TEXTURE_2D, source.Handle(), GL_DEPTH24_STENCIL8, 0, 1, 0,
-                      1);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTextureView(temp_tex.handle, textarget, source.Handle(multisample ? 3 : 1),
+                      GL_DEPTH24_STENCIL8, 0, 1, 0, 1);
+        if (!multisample) {
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        }
     } else if (copy.extent.width > temp_extent.width || copy.extent.height > temp_extent.height) {
         temp_extent = copy.extent;
         temp_tex.Release();
         temp_tex.Create();
         state.texture_units[1].texture_2d = temp_tex.handle;
-        state.texture_units[1].target = GL_TEXTURE_2D;
+        state.texture_units[1].target = textarget;
         state.Apply();
         glActiveTexture(GL_TEXTURE1);
-        glTexStorage2D(GL_TEXTURE_2D, 1, GL_DEPTH24_STENCIL8, temp_extent.width,
-                       temp_extent.height);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+
+        if (multisample) {
+            glTexStorage2DMultisample(textarget, source.sample_count, GL_DEPTH24_STENCIL8,
+                                      temp_extent.width, temp_extent.height, true);
+
+        } else {
+            glTexStorage2D(textarget, 1, GL_DEPTH24_STENCIL8, temp_extent.width,
+                           temp_extent.height);
+            glTexParameteri(textarget, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+            glTexParameteri(textarget, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        }
     }
     state.texture_units[1].texture_2d = temp_tex.handle;
-    state.texture_units[1].target = GL_TEXTURE_2D;
+    state.texture_units[1].target = textarget;
     state.Apply();
 
     glActiveTexture(GL_TEXTURE1);
     if (!use_texture_view) {
-        glCopyImageSubData(source.Handle(), GL_TEXTURE_2D, 0, copy.src_offset.x, copy.src_offset.y,
-                           0, temp_tex.handle, GL_TEXTURE_2D, 0, copy.src_offset.x,
+        glCopyImageSubData(source.Handle(multisample ? 3 : 1), textarget, 0, copy.src_offset.x,
+                           copy.src_offset.y, 0, temp_tex.handle, textarget, 0, copy.src_offset.x,
                            copy.src_offset.y, 0, copy.extent.width, copy.extent.height, 1);
     }
-    glTexParameteri(GL_TEXTURE_2D, GL_DEPTH_STENCIL_TEXTURE_MODE, GL_STENCIL_INDEX);
+    glTexParameteri(textarget, GL_DEPTH_STENCIL_TEXTURE_MODE, GL_STENCIL_INDEX);
 
     const Common::Rectangle src_rect{copy.src_offset.x, copy.src_offset.y + copy.extent.height,
                                      copy.src_offset.x + copy.extent.width, copy.src_offset.x};
     const Common::Rectangle dst_rect{copy.dst_offset.x, copy.dst_offset.y + copy.extent.height,
                                      copy.dst_offset.x + copy.extent.width, copy.dst_offset.x};
-    SetParams(d24s8_to_rgba8, source.RealExtent(), src_rect);
-    Draw(d24s8_to_rgba8, dest.Handle(), draw_fbo.handle, 0, dst_rect);
+
+    OGLProgram& blit_program = multisample ? d24s8_to_rgba8_ms : d24s8_to_rgba8;
+    SetParams(blit_program, source.RealExtent(), src_rect);
+    Draw(blit_program, dest.Handle(multisample ? 3 : 1), draw_fbo.handle, 0, dst_rect, multisample);
 
     if (use_texture_view) {
         temp_tex.Release();
@@ -139,25 +185,65 @@ bool BlitHelper::ConvertDS24S8ToRGBA8(Surface& source, Surface& dest,
     state.texture_units[0].sampler = linear_sampler.handle;
     state.texture_units[1].sampler = linear_sampler.handle;
 
+    if (multisample) {
+        // Resolve the destination image if needed
+        ResolveTexture(dest, copy.dst_level, copy.dst_layer);
+    }
+
     return true;
 }
 
-bool BlitHelper::ConvertRGBA4ToRGB5A1(Surface& source, Surface& dest,
-                                      const VideoCore::TextureCopy& copy) {
+bool BlitHelper::ReinterpretColor16(Surface& source, Surface& dest,
+                                    const VideoCore::TextureCopy& copy) {
+    const auto src_index = Color16Index(source.pixel_format);
+    const auto dst_index = Color16Index(dest.pixel_format);
+    if (!src_index || !dst_index || copy.src_level != 0 || copy.dst_level != 0) {
+        return false;
+    }
+    OGLProgram& program = color16_reinterpret[*src_index][*dst_index];
+
     OpenGLState prev_state = OpenGLState::GetCurState();
     SCOPE_EXIT({ prev_state.Apply(); });
 
-    state.texture_units[0].texture_2d = source.Handle();
-    state.texture_units[0].target = GL_TEXTURE_2D;
+    const bool multisample = (source.sample_count > 1) && (dest.sample_count > 1);
+
+    state.texture_units[0].texture_2d = source.Handle(multisample ? 3 : 1);
 
     const Common::Rectangle src_rect{copy.src_offset.x, copy.src_offset.y + copy.extent.height,
-                                     copy.src_offset.x + copy.extent.width, copy.src_offset.x};
+                                     copy.src_offset.x + copy.extent.width, copy.src_offset.y};
     const Common::Rectangle dst_rect{copy.dst_offset.x, copy.dst_offset.y + copy.extent.height,
-                                     copy.dst_offset.x + copy.extent.width, copy.dst_offset.x};
-    SetParams(rgba4_to_rgb5a1, source.RealExtent(), src_rect);
-    Draw(rgba4_to_rgb5a1, dest.Handle(), draw_fbo.handle, 0, dst_rect);
+                                     copy.dst_offset.x + copy.extent.width, copy.dst_offset.y};
+
+    SetParams(program, source.RealExtent(), src_rect);
+    Draw(program, dest.Handle(multisample ? 3 : 1), draw_fbo.handle, 0, dst_rect, multisample);
+
+    if (multisample) {
+        // Resolve the destination image if needed
+        ResolveTexture(dest, copy.dst_level, copy.dst_layer);
+    }
 
     return true;
+}
+
+void BlitHelper::ResolveTexture(Surface& surface, u32 level, u32 layer) {
+    OpenGLState prev_state = OpenGLState::GetCurState();
+    SCOPE_EXIT({ prev_state.Apply(); });
+
+    state.draw.read_framebuffer = read_fbo.handle;
+    state.draw.draw_framebuffer = draw_fbo.handle;
+    state.texture_units[0].texture_2d = 0;
+    state.texture_units[1].texture_2d = 0;
+    state.texture_units[2].texture_2d = 0;
+    state.Apply();
+
+    surface.Attach(GL_READ_FRAMEBUFFER, level, layer, 3);
+    surface.Attach(GL_DRAW_FRAMEBUFFER, level, layer, 1);
+    const GLbitfield buffer_mask = surface.type == SurfaceType::Depth ? GL_DEPTH_BUFFER_BIT
+                                   : surface.type == SurfaceType::DepthStencil
+                                       ? (GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT)
+                                       : GL_COLOR_BUFFER_BIT;
+    glBlitFramebuffer(0, 0, surface.GetScaledWidth(), surface.GetScaledHeight(), 0, 0,
+                      surface.GetScaledWidth(), surface.GetScaledHeight(), buffer_mask, GL_NEAREST);
 }
 
 bool BlitHelper::Filter(Surface& surface, const VideoCore::TextureBlit& blit) {
@@ -203,7 +289,8 @@ void BlitHelper::FilterAnime4K(Surface& surface, const VideoCore::TextureBlit& b
     const auto& tuple = surface.Tuple();
     const u32 src_width = blit.src_rect.GetWidth();
     const u32 src_height = blit.src_rect.GetHeight();
-    const auto temp_rect{blit.src_rect * internal_scale_factor};
+    const Common::Rectangle<u32> temp_rect{0, src_height * internal_scale_factor,
+                                           src_width * internal_scale_factor, 0};
 
     const auto setup_temp_tex = [&](GLint internal_format, GLint format, u32 width, u32 height) {
         TempTexture texture;
@@ -303,7 +390,7 @@ void BlitHelper::SetParams(OGLProgram& program, const VideoCore::Extent& src_ext
 }
 
 void BlitHelper::Draw(OGLProgram& program, GLuint dst_tex, GLuint dst_fbo, u32 dst_level,
-                      Common::Rectangle<u32> dst_rect) {
+                      Common::Rectangle<u32> dst_rect, bool multisample) {
     state.draw.draw_framebuffer = dst_fbo;
     state.draw.shader_program = program.handle;
     state.viewport.x = dst_rect.left;
@@ -312,9 +399,11 @@ void BlitHelper::Draw(OGLProgram& program, GLuint dst_tex, GLuint dst_fbo, u32 d
     state.viewport.height = dst_rect.GetHeight();
     state.Apply();
 
-    glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, dst_tex,
+    const GLuint textarget = multisample ? GL_TEXTURE_2D_MULTISAMPLE : GL_TEXTURE_2D;
+
+    glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, textarget, dst_tex,
                            dst_level);
-    glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_TEXTURE_2D, 0, 0);
+    glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, textarget, 0, 0);
 
     glDrawArrays(GL_TRIANGLES, 0, 3);
 }

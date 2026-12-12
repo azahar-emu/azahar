@@ -9,6 +9,7 @@
 #include "audio_core/sink.h"
 #include "audio_core/sink_details.h"
 #include "common/assert.h"
+#include "common/logging/log.h"
 #include "common/settings.h"
 #include "core/core.h"
 #include "core/dumping/backend.h"
@@ -28,6 +29,8 @@ DspInterface::DspInterface(Core::System& system_) : system(system_) {}
 DspInterface::~DspInterface() = default;
 
 void DspInterface::SetSink(AudioCore::SinkType sink_type, std::string_view audio_device) {
+    std::scoped_lock lock{sink_mutex};
+
     // Dispose of the current sink first to avoid contention.
     sink.reset();
 
@@ -35,6 +38,9 @@ void DspInterface::SetSink(AudioCore::SinkType sink_type, std::string_view audio
     sink->SetCallback(
         [this](s16* buffer, std::size_t num_frames) { OutputCallback(buffer, num_frames); });
     time_stretcher.SetOutputSampleRate(sink->GetNativeSampleRate());
+    if (output_paused) {
+        sink->SetPaused(true);
+    }
 }
 
 Sink& DspInterface::GetSink() {
@@ -44,6 +50,17 @@ Sink& DspInterface::GetSink() {
 
 void DspInterface::EnableStretching(bool enable) {
     enable_time_stretching = enable;
+}
+
+void DspInterface::SetOutputPaused(bool paused) {
+    std::scoped_lock lock{sink_mutex};
+    if (output_paused == paused) {
+        return;
+    }
+    output_paused = paused;
+    if (sink) {
+        sink->SetPaused(paused);
+    }
 }
 
 void DspInterface::OutputFrame(StereoFrame16 frame) {
@@ -118,6 +135,28 @@ void DspInterface::PushSamples(std::span<const std::array<s16, 2>> samples) {
     }
 }
 
+void DspInterface::DrainFifoBacklog(std::size_t num_frames) {
+    // The emulation thread produces a video frame of audio at a time, so the FIFO only needs enough
+    // headroom to smooth those bursts. Audio that stays in the FIFO for a whole window without
+    // being needed remains queued during a stall or at stream start. That extra data delays all
+    // later audio by its length, for the entire session.
+    constexpr std::size_t window_frames = native_sample_rate;
+    constexpr std::size_t kept_frames = native_sample_rate / 100;
+
+    fifo_low_fill = std::min(fifo_low_fill, fifo.Size());
+    backlog_window_frames += num_frames;
+    if (backlog_window_frames < window_frames) {
+        return;
+    }
+    if (fifo_low_fill > 2 * kept_frames) {
+        const std::size_t excess = fifo_low_fill - kept_frames;
+        fifo.Pop(excess);
+        LOG_DEBUG(Audio, "Dropped {} frames of audio backlog", excess);
+    }
+    fifo_low_fill = std::numeric_limits<std::size_t>::max();
+    backlog_window_frames = 0;
+}
+
 void DspInterface::OutputCallback(s16* buffer, std::size_t num_frames) {
     // Determine if we should stretch based on the current emulation speed.
     // TODO: Only activate audio stretching when emulation speed goes below 95% threshold
@@ -144,6 +183,7 @@ void DspInterface::OutputCallback(s16* buffer, std::size_t num_frames) {
             time_stretcher.Clear();
         }
         frames_written += fifo.Pop(buffer, num_frames - frames_written);
+        DrainFifoBacklog(num_frames);
     }
 
     if (frames_written > 0) {

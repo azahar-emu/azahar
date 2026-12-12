@@ -1,6 +1,6 @@
 // Copyright 2018-2026 Citra Emulator Project / Azahar Emulator Project
-// Licensed under GPLv2 or any later version
-// Refer to the misc/licenses/gplv2.txt file included.
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
 
 #pragma once
 
@@ -428,6 +428,9 @@ public:
 
     ApplicationJumpParameters GetApplicationJumpParameters() const {
         return app_jump_parameters;
+    }
+    void SetApplicationJumpParameters(const ApplicationJumpParameters& parameters) {
+        app_jump_parameters = parameters;
     }
 
     ResultVal<Service::FS::MediaType> Unknown54(u32 in_param);

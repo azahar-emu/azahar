@@ -1,6 +1,6 @@
 // Copyright 2017-2026 Citra Emulator Project / Azahar Emulator Project
-// Licensed under GPLv2 or any later version
-// Refer to the misc/licenses/gplv2.txt file included.
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
 
 #include <algorithm>
 
@@ -64,10 +64,15 @@ public:
     void SetInterruptHandler(
         std::function<void(Service::DSP::InterruptType type, DspPipe pipe)> handler);
 
+    void SetSurroundFilters(const HLE::Surround::Filters& filters) {
+        mixers.SetSurroundFilters(filters);
+    }
+
 private:
     void Initialize();
     void Sleep();
     void Wakeup();
+    void FinishPendingStop();
 
     void ResetPipes();
     void WriteU16(DspPipe pipe_number, u16 value);
@@ -84,6 +89,19 @@ private:
     DspState dsp_state = DspState::Off;
     std::array<std::vector<u8>, num_dsp_pipe> pipe_data{};
 
+    enum class PendingStop : u8 {
+        None,
+        Shutdown,
+        Sleep,
+    };
+
+    // On hardware, the DSP firmware shuts down or enters sleep at its next audio frame and sets
+    // reply register 0 after two (shutdown) or three (sleep) frames. We need to emulate this
+    // timing due to races in some games such as NSMB2, where replying immediately causes a fatal
+    // error when opening the home menu.
+    PendingStop pending_stop = PendingStop::None;
+    u32 reply_frames = 0;
+
 public:
     HLE::DspMemory* dsp_memory;
 
@@ -97,8 +115,6 @@ private:
     }};
     HLE::Mixers mixers{};
 
-    HLE::DspMemory backup_dsp_memory;
-
     DspHle& parent;
     Core::Timing& core_timing;
     Core::TimingEventType* tick_event{};
@@ -109,10 +125,10 @@ private:
 
     template <class Archive>
     void serialize(Archive& ar, const unsigned int) {
-        ar& boost::serialization::make_binary_object(backup_dsp_memory.raw_memory.data(),
-                                                     backup_dsp_memory.raw_memory.size());
         ar & dsp_state;
         ar & pipe_data;
+        ar & pending_stop;
+        ar & reply_frames;
         ar & sources;
         ar & mixers;
         // interrupt_handler is reregistered when loading state from DSP_DSP
@@ -149,7 +165,10 @@ u16 DspHle::Impl::RecvData(u32 register_number) {
     ASSERT_MSG(register_number == 0, "Unknown register_number {}", register_number);
 
     // Application reads this after requesting DSP shutdown, to verify the DSP has indeed shutdown
-    // or slept.
+    // or slept. While a shutdown or sleep is in progress it returns the value the reply will have.
+    if (pending_stop != PendingStop::None || reply_frames > 0) {
+        return 1;
+    }
 
     switch (GetDspState()) {
     case AudioCore::DspState::On:
@@ -165,7 +184,7 @@ u16 DspHle::Impl::RecvData(u32 register_number) {
 
 bool DspHle::Impl::RecvDataIsReady(u32 register_number) const {
     ASSERT_MSG(register_number == 0, "Unknown register_number {}", register_number);
-    return true;
+    return pending_stop == PendingStop::None && reply_frames == 0;
 }
 
 std::vector<u8> DspHle::Impl::PipeRead(DspPipe pipe_number, std::size_t length) {
@@ -226,9 +245,8 @@ void DspHle::Impl::PipeWrite(DspPipe pipe_number, std::span<const u8> buffer) {
             Sleep = 3,
         };
 
-        // Waking up from sleep garbles some of the structs in the memory region. (TODO:
-        // Implement this.) Applications store away the state of these structs before
-        // sleeping and reset it back after wakeup on behalf of the DSP.
+        FinishPendingStop();
+        reply_frames = 0;
 
         switch (static_cast<StateChange>(buffer[0])) {
         case StateChange::Initialize:
@@ -239,7 +257,7 @@ void DspHle::Impl::PipeWrite(DspPipe pipe_number, std::span<const u8> buffer) {
             break;
         case StateChange::Shutdown:
             LOG_INFO(Audio_DSP, "Application has requested shutdown of DSP hardware");
-            dsp_state = DspState::Off;
+            pending_stop = PendingStop::Shutdown;
             break;
         case StateChange::Wakeup:
             LOG_INFO(Audio_DSP, "Application has requested wakeup of DSP hardware");
@@ -249,9 +267,7 @@ void DspHle::Impl::PipeWrite(DspPipe pipe_number, std::span<const u8> buffer) {
             break;
         case StateChange::Sleep:
             LOG_INFO(Audio_DSP, "Application has requested sleep of DSP hardware");
-            Sleep();
-            AudioPipeWriteStructAddresses();
-            dsp_state = DspState::Sleeping;
+            pending_stop = PendingStop::Sleep;
             break;
         default:
             LOG_ERROR(Audio_DSP,
@@ -312,27 +328,51 @@ void DspHle::Impl::Initialize() {
 }
 
 void DspHle::Impl::Sleep() {
-    // TODO(PabloMK7): This is NOT the right way to do this,
-    // but it is close enough. What state is saved on
-    // real hardware still not figured out.
-    backup_dsp_memory.raw_memory = dsp_memory->raw_memory;
-    mixers.Sleep();
-    for (auto& s : sources) {
-        s.Sleep();
+    // On hardware, the firmware copies its state over region 0 from dsp_status on. Applications
+    // keep a copy of it while the DSP sleeps and put it back before the wakeup.
+    HLE::DspSleepState sleep_state{};
+    const HLE::SharedMemory& last_frame = WriteRegion();
+    for (std::size_t i = 0; i < HLE::num_sources; i++) {
+        sources[i].SaveSleepState(sleep_state.sources[i]);
+        sleep_state.statuses[i] = last_frame.source_statuses.status[i];
     }
-    // TODO(PabloMK7): Figure out if we need to save the state
-    // of the AAC decoder, probably not.
+    mixers.SaveSleepState(sleep_state);
+    std::memcpy(&dsp_memory->region_0.dsp_status, &sleep_state, sizeof(sleep_state));
+}
+
+void DspHle::Impl::FinishPendingStop() {
+    switch (pending_stop) {
+    case PendingStop::None:
+        return;
+    case PendingStop::Shutdown:
+        dsp_state = DspState::Off;
+        break;
+    case PendingStop::Sleep:
+        Sleep();
+        dsp_state = DspState::Sleeping;
+        break;
+    }
+    pending_stop = PendingStop::None;
 }
 
 void DspHle::Impl::Wakeup() {
-    // TODO(PabloMK7): This is NOT the right way to do this,
-    // but it is close enough. What state is restored on
-    // real hardware still not figured out.
-    dsp_memory->raw_memory = backup_dsp_memory.raw_memory;
-    backup_dsp_memory.raw_memory.fill(0);
-    mixers.Wakeup();
-    for (auto& s : sources) {
-        s.Wakeup();
+    HLE::DspSleepState sleep_state;
+    std::memcpy(&sleep_state, &dsp_memory->region_0.dsp_status, sizeof(sleep_state));
+    // The firmware clears these structures of both regions, as on initialize.
+    const auto clear = [](auto& object) { std::memset(&object, 0, sizeof(object)); };
+    for (HLE::SharedMemory* region : {&dsp_memory->region_0, &dsp_memory->region_1}) {
+        clear(region->dsp_configuration);
+        clear(region->dsp_status);
+        clear(region->source_configurations);
+        clear(region->source_statuses);
+        clear(region->adpcm_coefficients);
+        clear(region->final_samples);
+        clear(region->intermediate_mix_samples);
+        clear(region->dsp_debug);
+    }
+    mixers.RestoreSleepState(sleep_state);
+    for (std::size_t i = 0; i < HLE::num_sources; i++) {
+        sources[i].RestoreSleepState(sleep_state.sources[i], sleep_state.statuses[i]);
     }
     aac_decoder->Reset();
     ResetPipes();
@@ -367,11 +407,11 @@ void DspHle::Impl::AudioPipeWriteStructAddresses() {
         0x8000 + offsetof(HLE::SharedMemory, intermediate_mix_samples) / 2,
         0x8000 + offsetof(HLE::SharedMemory, compressor) / 2,
         0x8000 + offsetof(HLE::SharedMemory, dsp_debug) / 2,
-        0x8000 + offsetof(HLE::SharedMemory, unknown10) / 2,
-        0x8000 + offsetof(HLE::SharedMemory, unknown11) / 2,
-        0x8000 + offsetof(HLE::SharedMemory, unknown12) / 2,
-        0x8000 + offsetof(HLE::SharedMemory, unknown13) / 2,
-        0x8000 + offsetof(HLE::SharedMemory, unknown14) / 2,
+        0x8000 + offsetof(HLE::SharedMemory, surround_special_filter) / 2,
+        0x8000 + offsetof(HLE::SharedMemory, surround_speaker_fir) / 2,
+        0x8000 + offsetof(HLE::SharedMemory, surround_headphone_fir) / 2,
+        0x8000 + offsetof(HLE::SharedMemory, surround_speaker_iir) / 2,
+        0x8000 + offsetof(HLE::SharedMemory, surround_headphone_iir) / 2,
     };
 
     // Begin with a u16 denoting the number of structs.
@@ -415,20 +455,17 @@ StereoFrame16 DspHle::Impl::GenerateCurrentFrame() {
     HLE::SharedMemory& read = ReadRegion();
     HLE::SharedMemory& write = WriteRegion();
 
-    std::array<QuadFrame32, 3> intermediate_mixes = {};
+    HLE::IntermediateMixes intermediate_mixes;
 
     // Generate intermediate mixes
     for (std::size_t i = 0; i < HLE::num_sources; i++) {
         write.source_statuses.status[i] =
-            sources[i].Tick(read.source_configurations.config[i], read.adpcm_coefficients.coeff[i]);
-        for (std::size_t mix = 0; mix < 3; mix++) {
-            sources[i].MixInto(intermediate_mixes[mix], mix);
-        }
+            sources[i].Tick(read.source_configurations.config[i], read.adpcm_coefficients.coeff[i],
+                            intermediate_mixes);
     }
 
     // Generate final mix
-    write.dsp_status = mixers.Tick(read.dsp_configuration, read.intermediate_mix_samples,
-                                   write.intermediate_mix_samples, intermediate_mixes);
+    write.dsp_status = mixers.Tick(read, write.intermediate_mix_samples, intermediate_mixes);
 
     StereoFrame16 output_frame = mixers.GetOutput();
 
@@ -459,9 +496,18 @@ bool DspHle::Impl::Tick() {
 }
 
 void DspHle::Impl::AudioTickCallback(s64 cycles_late) {
+    if (reply_frames > 0 && --reply_frames == 0) {
+        interrupt_handler(InterruptType::Zero, DspPipe::Debug);
+    }
+
     if (Tick()) {
         // TODO(merry): Signal all the other interrupts as appropriate.
         interrupt_handler(InterruptType::Pipe, DspPipe::Audio);
+    }
+
+    if (pending_stop != PendingStop::None) {
+        reply_frames = pending_stop == PendingStop::Shutdown ? 2 : 3;
+        FinishPendingStop();
     }
 
     // Reschedule recurrent event
@@ -486,6 +532,14 @@ bool DspHle::RecvDataIsReady(u32 register_number) const {
     return impl->RecvDataIsReady(register_number);
 }
 
+void DspHle::SendData(u32 register_number, u16 value) {
+    // Do nothing in HLE
+}
+
+bool DspHle::SendDataIsEmpty(u32 register_number) const {
+    return true;
+}
+
 void DspHle::SetSemaphore(u16 semaphore_value) {
     // Do nothing in HLE
 }
@@ -507,7 +561,11 @@ void DspHle::SetInterruptHandler(
     impl->SetInterruptHandler(handler);
 };
 
-void DspHle::LoadComponent(std::span<const u8> component_data) {
+void DspHle::LoadComponent(std::span<const u8> component_data, std::span<const u8, 0x214> filters) {
+    HLE::Surround::Filters surround_filters;
+    std::ranges::copy(filters, surround_filters.begin());
+    impl->SetSurroundFilters(surround_filters);
+
     // HLE doesn't need DSP program. Only log some info here
     LOG_INFO(Service_DSP, "Firmware hash: {:#018x}",
              Common::ComputeHash64<Common::HashAlgo64::CityHash>(component_data.data(),

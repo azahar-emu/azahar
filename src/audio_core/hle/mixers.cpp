@@ -1,50 +1,113 @@
 // Copyright 2016-2026 Citra Emulator Project / Azahar Emulator Project
-// Licensed under GPLv2 or any later version
-// Refer to the misc/licenses/gplv2.txt file included.
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
 
 #include <algorithm>
 #include <cstddef>
+#include "audio_core/hle/common.h"
 #include "audio_core/hle/mixers.h"
-#include "common/assert.h"
 #include "common/logging/log.h"
 
 namespace AudioCore::HLE {
 
+namespace {
+
+u16 VolumeToFixed(float volume) {
+    return static_cast<u16>(std::min<u32>(FloatToFixed(volume, 15), 0x7FFF));
+}
+
+void ScaleFrame(QuadFrame32& frame, u16 volume) {
+    for (auto& sample : frame) {
+        for (auto& value : sample) {
+            value = MulQ15Low32(value, volume);
+        }
+    }
+}
+
+// The soft clip is the cubic y = 1.5u - 0.5u^3 of u = 2x/3 in Q15, so a mix up to 1.5
+// times full scale is compressed rather than clipped.
+s16 SoftClip(s64 sample) {
+    const s64 u = Saturate16(MulQ15(sample, 0x5555));
+    const s64 a = MulQ15(u, 0x6000);
+    const s64 square = MulQ15(a, a);
+    const s64 b = MulQ15(square, -9708);
+    return Saturate16(((b + 0x4000) * a) >> 13);
+}
+
+} // Anonymous namespace
+
 void Mixers::Reset() {
     current_frame.fill({});
     state = {};
+    state.surround.Reset(surround_filters);
 }
 
-void Mixers::Sleep() {
-    backup_state = state;
-    backup_frame = current_frame;
+void Mixers::SaveSleepState(DspSleepState& sleep_state) const {
+    auto& config = sleep_state.config;
+    config = {};
+    config.master_volume.value = state.master_volume;
+    for (std::size_t i = 0; i < 2; i++) {
+        config.aux_return_volume[i].value = state.aux_return_volume[i];
+        config.aux_front_bypass[i] = state.aux_front_bypass[i];
+        config.aux_bus_enable[i] = state.aux_bus_enable[i];
+    }
+    config.output_format = state.output_format;
+    config.clipping_mode = state.soft_clip;
+    config.headphones_connected = state.headphones_connected;
+    config.surround_depth = state.surround.GetDepth();
+    config.surround_iir_enable = state.surround.GetIirEnable();
+    config.rear_ratio = static_cast<u16>(state.rear_ratio);
 }
 
-void Mixers::Wakeup() {
-    state = backup_state;
-    current_frame = backup_frame;
-    backup_state = {};
-    backup_frame.fill({});
+void Mixers::RestoreSleepState(const DspSleepState& sleep_state) {
+    // On hardware, the effects, the frames being output and the surround settings other than the
+    // headphones keep running across a sleep. A wakeup sets the output format to stereo and
+    // switches the surround to speakers, which clears its filter history.
+    state.output_format = OutputFormat::Stereo;
+    state.headphones_connected = 0;
+    state.surround.SetHeadphones(false);
+    const auto& config = sleep_state.config;
+    state.master_volume = config.master_volume.value;
+    for (std::size_t i = 0; i < 2; i++) {
+        state.aux_return_volume[i] = config.aux_return_volume[i].value;
+        state.aux_front_bypass[i] = config.aux_front_bypass[i] != 0;
+        state.aux_bus_enable[i] = config.aux_bus_enable[i] != 0;
+    }
+    state.soft_clip = config.clipping_mode != 0;
+    const u16 rear_ratio = config.rear_ratio;
+    state.rear_ratio = rear_ratio == 0x8000 ? 0x8000 : static_cast<s16>(rear_ratio);
 }
 
-DspStatus Mixers::Tick(DspConfiguration& config, const IntermediateMixSamples& read_samples,
-                       IntermediateMixSamples& write_samples,
-                       const std::array<QuadFrame32, 3>& input) {
-    ParseConfig(config);
+DspStatus Mixers::Tick(SharedMemory& region, IntermediateMixSamples& aux_samples,
+                       const IntermediateMixes& input) {
+    state.intermediate_mix_buffer[0] = input.mix[0];
+    ProcessAuxBus(0, aux_samples.mix1, input.mix[1]);
+    ProcessAuxBus(1, aux_samples.mix2, input.mix[2]);
 
-    AuxReturn(read_samples);
-    AuxSend(write_samples, input);
+    MixCurrentFrame(input);
 
-    ApplyEffects();
-
-    MixCurrentFrame();
+    // The new configuration applies from the next frame, as the DSP firmware does
+    ParseConfig(region);
 
     return GetCurrentStatus();
 }
 
-void Mixers::ParseConfig(DspConfiguration& config) {
+void Mixers::ParseConfig(SharedMemory& region) {
+    DspConfiguration& config = region.dsp_configuration;
     if (!config.dirty_raw) {
         return;
+    }
+
+    if (config.aux_front_bypass_0_dirty) {
+        config.aux_front_bypass_0_dirty.Assign(0);
+        state.aux_front_bypass[0] = config.aux_front_bypass[0] != 0;
+        LOG_TRACE(Audio_DSP, "mixers aux_front_bypass[0] = {}", config.aux_front_bypass[0]);
+    }
+
+    if (config.aux_front_bypass_1_dirty) {
+        config.aux_front_bypass_1_dirty.Assign(0);
+        state.aux_front_bypass[1] = config.aux_front_bypass[1] != 0;
+        LOG_TRACE(Audio_DSP, "mixers aux_front_bypass[1] = {}", config.aux_front_bypass[1]);
     }
 
     if (config.aux_bus_enable_0_dirty) {
@@ -61,19 +124,19 @@ void Mixers::ParseConfig(DspConfiguration& config) {
 
     if (config.master_volume_dirty) {
         config.master_volume_dirty.Assign(0);
-        state.intermediate_mixer_volume[0] = config.master_volume;
+        state.master_volume = VolumeToFixed(config.master_volume);
         LOG_TRACE(Audio_DSP, "mixers master_volume = {}", config.master_volume);
     }
 
     if (config.aux_return_volume_0_dirty) {
         config.aux_return_volume_0_dirty.Assign(0);
-        state.intermediate_mixer_volume[1] = config.aux_return_volume[0];
+        state.aux_return_volume[0] = VolumeToFixed(config.aux_return_volume[0]);
         LOG_TRACE(Audio_DSP, "mixers aux_return_volume[0] = {}", config.aux_return_volume[0]);
     }
 
     if (config.aux_return_volume_1_dirty) {
         config.aux_return_volume_1_dirty.Assign(0);
-        state.intermediate_mixer_volume[2] = config.aux_return_volume[1];
+        state.aux_return_volume[1] = VolumeToFixed(config.aux_return_volume[1]);
         LOG_TRACE(Audio_DSP, "mixers aux_return_volume[1] = {}", config.aux_return_volume[1]);
     }
 
@@ -104,12 +167,21 @@ void Mixers::ParseConfig(DspConfiguration& config) {
         state.reverb_effect[1].ParseConfig(config.reverb_effect[1], 1);
     }
 
-    if (config.headphones_connected_dirty) {
-        config.headphones_connected_dirty.Assign(0);
-        // Do nothing. (Note: Whether headphones are connected does affect coefficients used for
-        // surround sound.)
-        LOG_TRACE(Audio_DSP, "mixers headphones_connected={}", config.headphones_connected);
+    if (config.rear_ratio_dirty) {
+        config.rear_ratio_dirty.Assign(0);
+        const u16 rear_ratio = config.rear_ratio;
+        // On hardware, a rear ratio of 0x8000 adds the rear channels at +1.0, not -1.0.
+        state.rear_ratio = rear_ratio == 0x8000 ? 0x8000 : static_cast<s16>(rear_ratio);
+        LOG_TRACE(Audio_DSP, "mixers rear_ratio = {}", rear_ratio);
     }
+
+    if (config.clipping_mode_dirty) {
+        config.clipping_mode_dirty.Assign(0);
+        state.soft_clip = config.clipping_mode != 0;
+        LOG_TRACE(Audio_DSP, "mixers clipping_mode = {}", config.clipping_mode);
+    }
+
+    ParseSurroundConfig(region);
 
     if (config.dirty_raw) {
         LOG_DEBUG(Audio_DSP, "mixers remaining_dirty={:x}", config.dirty_raw);
@@ -118,124 +190,185 @@ void Mixers::ParseConfig(DspConfiguration& config) {
     config.dirty_raw = 0;
 }
 
-static s16 ClampToS16(s32 value) {
-    return static_cast<s16>(std::clamp(value, -32768, 32767));
-}
+void Mixers::ParseSurroundConfig(SharedMemory& region) {
+    DspConfiguration& config = region.dsp_configuration;
+    Surround& surround = state.surround;
 
-static std::array<s16, 2> AddAndClampToS16(const std::array<s16, 2>& a,
-                                           const std::array<s16, 2>& b) {
-    return {ClampToS16(static_cast<s32>(a[0]) + static_cast<s32>(b[0])),
-            ClampToS16(static_cast<s32>(a[1]) + static_cast<s32>(b[1]))};
-}
-
-void Mixers::DownmixAndMixIntoCurrentFrame(float gain, const QuadFrame32& samples) {
-    // TODO(merry): Limiter. (Currently we're performing final mixing assuming a disabled limiter.)
-
-    switch (state.output_format) {
-    case OutputFormat::Mono:
-        std::transform(
-            current_frame.begin(), current_frame.end(), samples.begin(), current_frame.begin(),
-            [gain](const std::array<s16, 2>& accumulator,
-                   const std::array<s32, 4>& sample) -> std::array<s16, 2> {
-                // Downmix to mono
-                s16 mono = ClampToS16(static_cast<s32>(
-                    (gain * sample[0] + gain * sample[1] + gain * sample[2] + gain * sample[3]) /
-                    2));
-                // Mix into current frame
-                return AddAndClampToS16(accumulator, {mono, mono});
-            });
-        return;
-
-    case OutputFormat::Surround:
-        // TODO(merry): Implement surround sound.
-        // fallthrough
-
-    case OutputFormat::Stereo:
-        std::transform(
-            current_frame.begin(), current_frame.end(), samples.begin(), current_frame.begin(),
-            [gain](const std::array<s16, 2>& accumulator,
-                   const std::array<s32, 4>& sample) -> std::array<s16, 2> {
-                // Downmix to stereo
-                s16 left = ClampToS16(static_cast<s32>(gain * sample[0] + gain * sample[2]));
-                s16 right = ClampToS16(static_cast<s32>(gain * sample[1] + gain * sample[3]));
-                // Mix into current frame
-                return AddAndClampToS16(accumulator, {left, right});
-            });
-        return;
+    if (config.headphones_connected_dirty) {
+        config.headphones_connected_dirty.Assign(0);
+        if (config.headphones_connected != state.headphones_connected) {
+            state.headphones_connected = config.headphones_connected;
+            surround.SetHeadphones(config.headphones_connected == 1);
+        }
+        LOG_TRACE(Audio_DSP, "mixers headphones_connected={}", config.headphones_connected);
     }
 
-    UNREACHABLE_MSG("Invalid output_format {}", static_cast<std::size_t>(state.output_format));
-}
-
-void Mixers::AuxReturn(const IntermediateMixSamples& read_samples) {
-    // NOTE: read_samples.mix{1,2}.pcm32 annoyingly have their dimensions in reverse order to
-    // QuadFrame32.
-
-    if (state.aux_bus_enable[0]) {
-        for (std::size_t sample = 0; sample < samples_per_frame; sample++) {
-            for (std::size_t channel = 0; channel < 4; channel++) {
-                state.intermediate_mix_buffer[1][sample][channel] =
-                    read_samples.mix1.pcm32[channel][sample];
-            }
-        }
+    if (config.surround_depth_dirty) {
+        config.surround_depth_dirty.Assign(0);
+        surround.SetDepth(config.surround_depth);
+        LOG_TRACE(Audio_DSP, "mixers surround_depth={}", config.surround_depth);
     }
 
-    if (state.aux_bus_enable[1]) {
-        for (std::size_t sample = 0; sample < samples_per_frame; sample++) {
-            for (std::size_t channel = 0; channel < 4; channel++) {
-                state.intermediate_mix_buffer[2][sample][channel] =
-                    read_samples.mix2.pcm32[channel][sample];
-            }
-        }
+    if (config.surround_special_filter_dirty) {
+        config.surround_special_filter_dirty.Assign(0);
+        surround.SetSpecialFilter(region.surround_special_filter);
+    }
+
+    if (config.surround_speaker_fir_dirty) {
+        config.surround_speaker_fir_dirty.Assign(0);
+        surround.SetSpeakerFir(region.surround_speaker_fir);
+    }
+
+    if (config.surround_headphone_fir_dirty) {
+        config.surround_headphone_fir_dirty.Assign(0);
+        surround.SetHeadphoneFir(region.surround_headphone_fir);
+    }
+
+    if (config.surround_speaker_iir_dirty) {
+        config.surround_speaker_iir_dirty.Assign(0);
+        surround.SetSpeakerIir(region.surround_speaker_iir);
+    }
+
+    if (config.surround_headphone_iir_dirty) {
+        config.surround_headphone_iir_dirty.Assign(0);
+        surround.SetHeadphoneIir(region.surround_headphone_iir);
+    }
+
+    if (config.surround_iir_enable_dirty) {
+        config.surround_iir_enable_dirty.Assign(0);
+        surround.SetIirEnable(config.surround_iir_enable != 0);
+        LOG_TRACE(Audio_DSP, "mixers surround_iir_enable={}", config.surround_iir_enable);
+    }
+
+    if (config.surround_speaker_position_dirty) {
+        config.surround_speaker_position_dirty.Assign(0);
+        // The firmware writes back its tables for the position to the application structures.
+        surround.LoadSpeakerPosition(config.surround_speaker_position, region.surround_speaker_fir,
+                                     region.surround_headphone_fir);
+        LOG_TRACE(Audio_DSP, "mixers surround_speaker_position={}",
+                  config.surround_speaker_position);
     }
 }
 
-void Mixers::AuxSend(IntermediateMixSamples& write_samples,
-                     const std::array<QuadFrame32, 3>& input) {
-    // NOTE: read_samples.mix{1,2}.pcm32 annoyingly have their dimensions in reverse order to
-    // QuadFrame32.
+void Mixers::ProcessAuxBus(std::size_t bus, IntermediateMixSamples::Samples& aux_samples,
+                           const QuadFrame32& input) {
+    // NOTE: aux_samples.pcm32 annoyingly has its dimensions in reverse order to QuadFrame32.
+    QuadFrame32& buffer = state.intermediate_mix_buffer[bus + 1];
 
-    state.intermediate_mix_buffer[0] = input[0];
-
-    if (state.aux_bus_enable[0]) {
+    // The firmware reads the aux return from the bank it writes the aux send, before writing
+    // the send, so the ARM11 returns the send of two frames before. A bus that is off but has an
+    // effect enabled works the same with its own mix in place of the return.
+    if (state.aux_bus_enable[bus]) {
         for (std::size_t sample = 0; sample < samples_per_frame; sample++) {
             for (std::size_t channel = 0; channel < 4; channel++) {
-                write_samples.mix1.pcm32[channel][sample] = input[1][sample][channel];
+                buffer[sample][channel] = aux_samples.pcm32[channel][sample];
+                aux_samples.pcm32[channel][sample] = input[sample][channel];
             }
         }
+    } else if (IsBusActive(bus)) {
+        buffer = input;
     } else {
-        state.intermediate_mix_buffer[1] = input[1];
-    }
-
-    if (state.aux_bus_enable[1]) {
         for (std::size_t sample = 0; sample < samples_per_frame; sample++) {
             for (std::size_t channel = 0; channel < 4; channel++) {
-                write_samples.mix2.pcm32[channel][sample] = input[2][sample][channel];
+                aux_samples.pcm32[channel][sample] = input[sample][channel];
             }
         }
-    } else {
-        state.intermediate_mix_buffer[2] = input[2];
+        return;
+    }
+
+    // A return volume of 0 mutes the bus without scaling it.
+    state.delay_effect[bus].ProcessFrame(buffer);
+    state.reverb_effect[bus].ProcessFrame(buffer);
+    if (state.aux_return_volume[bus] != 0) {
+        ScaleFrame(buffer, state.aux_return_volume[bus]);
+    }
+
+    // On hardware, a bus that is off sends its mix after its effects and return volume.
+    if (!state.aux_bus_enable[bus]) {
+        for (std::size_t sample = 0; sample < samples_per_frame; sample++) {
+            for (std::size_t channel = 0; channel < 4; channel++) {
+                aux_samples.pcm32[channel][sample] = buffer[sample][channel];
+            }
+        }
     }
 }
 
-void Mixers::ApplyEffects() {
-    for (u32 i = 0; i < 2; i++) {
-        state.delay_effect[i].ProcessFrame(state.intermediate_mix_buffer[i + 1]);
-        state.reverb_effect[i].ProcessFrame(state.intermediate_mix_buffer[i + 1]);
-    }
+bool Mixers::IsBusActive(std::size_t bus) const {
+    return state.aux_bus_enable[bus] || state.delay_effect[bus].IsEnabled() ||
+           state.reverb_effect[bus].IsEnabled();
 }
 
-void Mixers::MixCurrentFrame() {
-    current_frame.fill({});
-
-    // TODO(SachinV): This is probably not accurate, based on symbols from FE:Fates,
-    // state.intermediate_mixer_volume[0] represents the master volume
-    for (std::size_t mix = 0; mix < 3; mix++) {
-        DownmixAndMixIntoCurrentFrame(state.intermediate_mixer_volume[mix],
-                                      state.intermediate_mix_buffer[mix]);
-    }
-
+void Mixers::MixCurrentFrame(const IntermediateMixes& input) {
+    // The firmware sums the mixes in 32 bits. When an aux bus has aux_front_bypass set, its front
+    // channels go to a separate pair that skips the surround processing and is added to the output
+    // afterwards. In stereo and mono the bypass is added to the front channels, the rear channels
+    // are added to the front ones scaled by the rear ratio, and the master volume scales every mix.
+    // An aux bus reaches the output only when it is on or has an effect enabled.
     // TODO(merry): Compressor. (We currently assume a disabled compressor.)
+    const auto& buffers = state.intermediate_mix_buffer;
+    QuadFrame32 quad = buffers[0];
+    StereoFrame32 bypass = input.front_bypass;
+    const auto add = [](s32& sum, s32 value) {
+        sum = static_cast<s32>(static_cast<u32>(sum) + static_cast<u32>(value));
+    };
+    for (std::size_t bus = 0; bus < 2; bus++) {
+        if (!IsBusActive(bus) || state.aux_return_volume[bus] == 0) {
+            continue;
+        }
+        const QuadFrame32& buffer = buffers[bus + 1];
+        for (std::size_t sample = 0; sample < samples_per_frame; sample++) {
+            for (std::size_t channel = 0; channel < 2; channel++) {
+                add(state.aux_front_bypass[bus] ? bypass[sample][channel] : quad[sample][channel],
+                    buffer[sample][channel]);
+            }
+            for (std::size_t channel = 2; channel < 4; channel++) {
+                add(quad[sample][channel], buffer[sample][channel]);
+            }
+        }
+    }
+
+    StereoFrame32 mix;
+    if (state.output_format != OutputFormat::Mono && state.output_format != OutputFormat::Stereo) {
+        state.surround.Process(quad, input.surround_front, mix);
+        for (std::size_t sample = 0; sample < samples_per_frame; sample++) {
+            for (std::size_t channel = 0; channel < 2; channel++) {
+                add(mix[sample][channel], bypass[sample][channel]);
+            }
+        }
+    } else {
+        for (std::size_t sample = 0; sample < samples_per_frame; sample++) {
+            for (std::size_t channel = 0; channel < 2; channel++) {
+                const s32 rear = MulQ15Low32(quad[sample][channel + 2], state.rear_ratio);
+                mix[sample][channel] = quad[sample][channel];
+                add(mix[sample][channel], bypass[sample][channel]);
+                add(mix[sample][channel], rear);
+            }
+        }
+        if (state.output_format == OutputFormat::Mono) {
+            for (auto& sample : mix) {
+                add(sample[0], sample[1]);
+                sample[0] >>= 1;
+                sample[1] = sample[0];
+            }
+        }
+    }
+
+    if (state.soft_clip) {
+        for (std::size_t sample = 0; sample < samples_per_frame; sample++) {
+            for (std::size_t channel = 0; channel < 2; channel++) {
+                current_frame[sample][channel] =
+                    SoftClip(MulQ15(mix[sample][channel], state.master_volume));
+            }
+        }
+        return;
+    }
+    // On hardware, the scaled sample wraps to 24 bits before it is saturated.
+    const s32* in = mix[0].data();
+    s16* out = current_frame[0].data();
+    const s32 volume = state.master_volume;
+    for (std::size_t i = 0; i < 2 * samples_per_frame; i++) {
+        out[i] = static_cast<s16>(std::clamp(Wrap24(MulQ15Low32(in[i], volume)), -32768, 32767));
+    }
 }
 
 DspStatus Mixers::GetCurrentStatus() const {

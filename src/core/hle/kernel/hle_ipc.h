@@ -1,6 +1,6 @@
 // Copyright 2017-2026 Citra Emulator Project / Azahar Emulator Project
-// Licensed under GPLv2 or any later version
-// Refer to the misc/licenses/gplv2.txt file included.
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
 
 #pragma once
 
@@ -9,6 +9,7 @@
 #include <chrono>
 #include <future>
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <vector>
 #include <boost/container/small_vector.hpp>
@@ -37,6 +38,18 @@ class Process;
 class Thread;
 class Event;
 class HLERequestContext;
+
+/**
+ * Thrown when a HLE handler reads a request that does not have the layout it expects, as a
+ * descriptor of another type. The service framework answers such a request with an error.
+ */
+class MalformedRequest : public std::runtime_error {
+public:
+    using std::runtime_error::runtime_error;
+};
+
+/// Throws MalformedRequest for a word that is not the descriptor the handler expects.
+[[noreturn]] void ThrowUnexpectedDescriptor(const char* expected, u32 descriptor);
 class KernelSystem;
 
 /**
@@ -423,6 +436,14 @@ public:
     /// Reports an unimplemented function.
     void ReportUnimplemented() const;
 
+    /// Reports a request that its handler could not read.
+    void ReportMalformed() const;
+
+    /// Why the request could not be translated.
+    const std::string& GetTranslationError() const {
+        return translation_error;
+    }
+
     class ThreadCallback;
     friend class ThreadCallback;
 
@@ -437,6 +458,8 @@ private:
     std::array<std::vector<u8>, IPC::MAX_STATIC_BUFFERS> static_buffers;
     // The mapped buffers will be created when the IPC request is translated
     boost::container::small_vector<MappedBuffer, 8> request_mapped_buffers;
+    // Only used between the translation of the request and the call of its handler.
+    std::string translation_error;
 
     HLERequestContext();
     template <class Archive>

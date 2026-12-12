@@ -1,6 +1,6 @@
-// Copyright 2019 Citra Emulator Project
-// Licensed under GPLv2 or any later version
-// Refer to the misc/licenses/gplv2.txt file included.
+// Copyright 2019-2026 Citra Emulator Project / Azahar Emulator Project
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
 
 #pragma once
 
@@ -39,6 +39,7 @@ enum class RequestStatus {
     Handling,         ///< The request is being handled
     Handled,          ///< The request is handled with reply sent
     HLEUnimplemented, ///< The request is unimplemented by HLE, and unhandled
+    HLEMalformed,     ///< The request does not have the layout the HLE handler reads
 };
 
 /**
@@ -102,6 +103,11 @@ public:
      * Set the status of a record to HLEUnimplemented.
      */
     void SetHLEUnimplemented(const std::shared_ptr<Kernel::Thread>& client_thread);
+
+    /**
+     * Set the status of a record to HLEMalformed.
+     */
+    void SetHLEMalformed(const std::shared_ptr<Kernel::Thread>& client_thread);
 
     /**
      * Set the status of the debugger (enabled/disabled).

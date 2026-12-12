@@ -1,6 +1,6 @@
 // Copyright 2026 Citra Emulator Project / Azahar Emulator Project
-// Licensed under GPLv2 or any later version
-// Refer to the misc/licenses/gplv2.txt file included.
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
 
 #include <SDL.h>
 #include "sdl_joystick.h"
@@ -101,7 +101,13 @@ bool SDLJoystick::GetHatDirection(int hat, Uint8 direction) const {
     // no need to worry about gamecontroller here - that api treats hats as buttons
     if (!sdl_joystick)
         return false;
-    return SDL_JoystickGetHat(sdl_joystick.get(), hat) == direction;
+    const auto current_dir = SDL_JoystickGetHat(sdl_joystick.get(), hat);
+
+    if (direction == SDL_HAT_CENTERED)
+        return current_dir == SDL_HAT_CENTERED;
+
+    // bitmask means that if direction is RIGHT and current_dir = UPRIGHT, this works
+    return (direction & current_dir) == direction;
 }
 
 void SDLJoystick::SetTouchpad(float x, float y, int touchpad, bool down) {
@@ -159,6 +165,12 @@ SDL_GameController* SDLJoystick::GetSDLGameController() const {
 void SDLJoystick::SetSDLJoystick(SDL_Joystick* joystick, SDL_GameController* controller) {
     sdl_joystick.reset(joystick);
     sdl_controller.reset(controller);
+    has_accel = false;
+    has_gyro = false;
+    // A reconnected device needs the same setup as the constructor does.
+    CreateControllerButtonMap();
+    CalibrateJoystickAxes();
+    EnableMotion();
 }
 
 void SDLJoystick::CreateControllerButtonMap() {

@@ -1,6 +1,6 @@
 // Copyright 2014-2026 Citra Emulator Project / Azahar Emulator Project
-// Licensed under GPLv2 or any later version
-// Refer to the misc/licenses/gplv2.txt file included.
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
 
 #include "common/logging/log.h"
 #include "common/microprofile.h"
@@ -86,59 +86,62 @@ RendererOpenGL::RendererOpenGL(Core::System& system, Pica::PicaCore& pica_,
     InitOpenGLObjects();
 }
 
-RendererOpenGL::~RendererOpenGL() = default;
+RendererOpenGL::~RendererOpenGL() {
+    if (previous_game_frame_fence) {
+        glDeleteSync(previous_game_frame_fence);
+    }
+}
 
 void RendererOpenGL::SwapBuffers() {
     system.perf_stats->StartSwap();
     // Maintain the rasterizer's state as a priority
     OpenGLState prev_state = OpenGLState::GetCurState();
     state.Apply();
-#ifdef ANDROID
-    if (secondary_window) {
-        secondaryWindowEnabled = true;
-    } else {
-        secondaryWindowEnabled = false;
-    }
-#else
-    if (Settings::values.layout_option.GetValue() == Settings::LayoutOption::SeparateWindows) {
-        ASSERT(secondary_window);
-        secondaryWindowEnabled = true;
-    } else {
-        secondaryWindowEnabled = false;
-    }
-#endif
 
     render_window.SetupFramebuffer();
 
     PrepareRendertarget();
     RenderScreenshot();
-    isSecondaryWindow = false;
 #ifdef HAVE_LIBRETRO
     DrawScreens(render_window.GetFramebufferLayout(), false);
     render_window.SwapBuffers();
 #else
-    const auto& main_layout = render_window.GetFramebufferLayout();
-    RenderToMailbox(main_layout, render_window.mailbox, false);
+
+    const bool present_to_screen = !Settings::values.use_skip_duplicate_frames.GetValue() ||
+                                   Core::PerfStats::game_frames_updated;
+
+    if (present_to_screen) {
+        const auto& main_layout = render_window.GetFramebufferLayout();
+        RenderToMailbox(main_layout, render_window.mailbox, false);
+    }
 
 #ifdef ANDROID
     // On Android, if secondary_window is defined at all,
     // it means we have a second display
     if (secondary_window) {
-        const auto& secondary_layout = secondary_window->GetFramebufferLayout();
-        isSecondaryWindow = true;
-        RenderToMailbox(secondary_layout, secondary_window->mailbox, false);
+        if (present_to_screen) {
+            const auto& secondary_layout = secondary_window->GetFramebufferLayout();
+            RenderToMailbox(secondary_layout, secondary_window->mailbox, false);
+        }
         secondary_window->PollEvents();
     }
 #else
     if (Settings::values.layout_option.GetValue() == Settings::LayoutOption::SeparateWindows) {
         ASSERT(secondary_window);
-        const auto& secondary_layout = secondary_window->GetFramebufferLayout();
-        isSecondaryWindow = true;
-        RenderToMailbox(secondary_layout, secondary_window->mailbox, false);
+        if (present_to_screen) {
+            const auto& secondary_layout = secondary_window->GetFramebufferLayout();
+            RenderToMailbox(secondary_layout, secondary_window->mailbox, false);
+        }
         secondary_window->PollEvents();
     }
 #endif
 
+    if (present_to_screen) {
+        Core::PerfStats::game_frames_updated = false;
+    }
+
+    // The video dumper must receive exactly one frame per swap regardless of the "Skip Presenting
+    // Duplicate Frames" setting.
     if (frame_dumper.IsDumping()) {
         try {
             RenderToMailbox(frame_dumper.GetLayout(), frame_dumper.mailbox, true);
@@ -152,6 +155,16 @@ void RendererOpenGL::SwapBuffers() {
     EndFrame();
     prev_state.Apply();
     rasterizer.TickFrame();
+}
+
+void RendererOpenGL::LimitFramesAheadOfGpu() {
+    const GLsync game_frame_fence = glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
+    glFlush();
+    if (previous_game_frame_fence) {
+        glClientWaitSync(previous_game_frame_fence, 0, GL_TIMEOUT_IGNORED);
+        glDeleteSync(previous_game_frame_fence);
+    }
+    previous_game_frame_fence = game_frame_fence;
 }
 
 void RendererOpenGL::RenderScreenshot() {
@@ -195,74 +208,66 @@ void RendererOpenGL::PrepareRendertarget() {
         const auto& framebuffer = framebuffer_config[fb_id];
         auto& texture = screen_infos[i].texture;
 
-        const auto color_fill = fb_id == 0 ? regs_lcd.color_fill_top : regs_lcd.color_fill_bottom;
-        if (color_fill.is_enabled) {
-            // Resize the texture to let it be reconfigured
-            texture.width = 1;
-            texture.height = 1;
-        }
-
         if (texture.width != framebuffer.width || texture.height != framebuffer.height ||
             texture.format != framebuffer.color_format) {
-            ConfigureFramebufferTexture(texture, framebuffer, color_fill);
+            ConfigureFramebufferTexture(texture, framebuffer);
         }
-        LoadFBToScreenInfo(framebuffer, screen_infos[i], i == 1, color_fill);
+
+        const auto color_fill = fb_id == 0 ? regs_lcd.color_fill_top : regs_lcd.color_fill_bottom;
+        if (color_fill.is_enabled) {
+            FillScreen(color_fill.AsVector(), screen_infos[i], fill_textures[i]);
+            continue;
+        }
+        LoadFBToScreenInfo(framebuffer, screen_infos[i], i == 1);
     }
 }
 
 void RendererOpenGL::RenderToMailbox(const Layout::FramebufferLayout& layout,
                                      std::unique_ptr<Frontend::TextureMailbox>& mailbox,
                                      bool flipped) {
-    if (!Settings::values.use_skip_duplicate_frames.GetValue() ||
-        Core::PerfStats::game_frames_updated) {
-        Frontend::Frame* frame;
-        {
-            MICROPROFILE_SCOPE(OpenGL_WaitPresent);
+    Frontend::Frame* frame;
+    {
+        MICROPROFILE_SCOPE(OpenGL_WaitPresent);
 
-            frame = mailbox->GetRenderFrame();
+        frame = mailbox->GetRenderFrame();
 
-            // Clean up sync objects before drawing
+        // Clean up sync objects before drawing
 
-            // INTEL driver workaround. We can't delete the previous render sync object until we are
-            // sure that the presentation is done
-            if (frame->present_fence) {
-                glClientWaitSync(frame->present_fence, 0, GL_TIMEOUT_IGNORED);
-            }
-
-            // delete the draw fence if the frame wasn't presented
-            if (frame->render_fence) {
-                glDeleteSync(frame->render_fence);
-                frame->render_fence = nullptr;
-            }
-
-            // wait for the presentation to be done
-            if (frame->present_fence) {
-                glWaitSync(frame->present_fence, 0, GL_TIMEOUT_IGNORED);
-                glDeleteSync(frame->present_fence);
-                frame->present_fence = nullptr;
-            }
+        // INTEL driver workaround. We can't delete the previous render sync object until we are
+        // sure that the presentation is done
+        if (frame->present_fence) {
+            glClientWaitSync(frame->present_fence, 0, GL_TIMEOUT_IGNORED);
         }
 
-        {
-            MICROPROFILE_SCOPE(OpenGL_RenderFrame);
-            // Recreate the frame if the size of the window has changed
-            if (layout.width != frame->width || layout.height != frame->height) {
-                LOG_DEBUG(Render_OpenGL, "Reloading render frame");
-                mailbox->ReloadRenderFrame(frame, layout.width, layout.height);
-            }
-
-            state.draw.draw_framebuffer = frame->render.handle;
-            state.Apply();
-            DrawScreens(layout, flipped);
-            // Create a fence for the frontend to wait on and swap this frame to OffTex
-            frame->render_fence = glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
-            glFlush();
-            mailbox->ReleaseRenderFrame(frame);
+        // delete the draw fence if the frame wasn't presented
+        if (frame->render_fence) {
+            glDeleteSync(frame->render_fence);
+            frame->render_fence = nullptr;
         }
 
-        if ((secondaryWindowEnabled && isSecondaryWindow) || (!secondaryWindowEnabled)) {
-            Core::PerfStats::game_frames_updated = false;
+        // wait for the presentation to be done
+        if (frame->present_fence) {
+            glWaitSync(frame->present_fence, 0, GL_TIMEOUT_IGNORED);
+            glDeleteSync(frame->present_fence);
+            frame->present_fence = nullptr;
         }
+    }
+
+    {
+        MICROPROFILE_SCOPE(OpenGL_RenderFrame);
+        // Recreate the frame if the size of the window has changed
+        if (layout.width != frame->width || layout.height != frame->height) {
+            LOG_DEBUG(Render_OpenGL, "Reloading render frame");
+            mailbox->ReloadRenderFrame(frame, layout.width, layout.height);
+        }
+
+        state.draw.draw_framebuffer = frame->render.handle;
+        state.Apply();
+        DrawScreens(layout, flipped);
+        // Create a fence for the frontend to wait on and swap this frame to OffTex
+        frame->render_fence = glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
+        glFlush();
+        mailbox->ReleaseRenderFrame(frame);
     }
 }
 
@@ -270,8 +275,7 @@ void RendererOpenGL::RenderToMailbox(const Layout::FramebufferLayout& layout,
  * Loads framebuffer from emulated memory into the active OpenGL texture.
  */
 void RendererOpenGL::LoadFBToScreenInfo(const Pica::FramebufferConfig& framebuffer,
-                                        ScreenInfo& screen_info, bool right_eye,
-                                        const Pica::ColorFill& color_fill) {
+                                        ScreenInfo& screen_info, bool right_eye) {
 
     if (framebuffer.address_right1 == 0 || framebuffer.address_right2 == 0)
         right_eye = false;
@@ -295,12 +299,8 @@ void RendererOpenGL::LoadFBToScreenInfo(const Pica::FramebufferConfig& framebuff
     // only allows rows to have a memory alignement of 4.
     ASSERT(pixel_stride % 4 == 0);
 
-    if (color_fill.is_enabled ||
-        !rasterizer.AccelerateDisplay(framebuffer, framebuffer_addr, static_cast<u32>(pixel_stride),
+    if (!rasterizer.AccelerateDisplay(framebuffer, framebuffer_addr, static_cast<u32>(pixel_stride),
                                       screen_info)) {
-        u32 width = framebuffer.width;
-        u32 height = framebuffer.height;
-        u8 fill_pixel[3];
         // Reset the screen info's display texture to its own permanent texture
         screen_info.display_texture = screen_info.texture.resource.handle;
         screen_info.display_texcoords = Common::Rectangle<f32>(0.f, 0.f, 1.f, 1.f);
@@ -308,14 +308,6 @@ void RendererOpenGL::LoadFBToScreenInfo(const Pica::FramebufferConfig& framebuff
         rasterizer.FlushRegion(framebuffer_addr, framebuffer.stride * framebuffer.height);
 
         u8* framebuffer_data = system.Memory().GetPhysicalPointer(framebuffer_addr);
-
-        if (color_fill.is_enabled) {
-            memcpy(fill_pixel, color_fill.AsVector().AsArray(), sizeof(fill_pixel));
-            framebuffer_data = fill_pixel;
-            width = 1;
-            height = 1;
-            pixel_stride = 0;
-        }
 
         state.texture_units[0].texture_2d = screen_info.texture.resource.handle;
         state.Apply();
@@ -328,14 +320,32 @@ void RendererOpenGL::LoadFBToScreenInfo(const Pica::FramebufferConfig& framebuff
         //       they differ from the LCD resolution.
         // TODO: Applications could theoretically crash Citra here by specifying too large
         //       framebuffer sizes. We should make sure that this cannot happen.
-        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, width, height, screen_info.texture.gl_format,
-                        screen_info.texture.gl_type, framebuffer_data);
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, framebuffer.width, framebuffer.height,
+                        screen_info.texture.gl_format, screen_info.texture.gl_type,
+                        framebuffer_data);
 
         glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
 
         state.texture_units[0].texture_2d = 0;
         state.Apply();
     }
+}
+
+void RendererOpenGL::FillScreen(Common::Vec3<u8> color, ScreenInfo& screen_info,
+                                const OGLTexture& fill_texture) {
+    const std::array<u8, 4> fill_pixel{color.r(), color.g(), color.b(), 255};
+
+    state.texture_units[0].texture_2d = fill_texture.handle;
+    state.Apply();
+
+    glActiveTexture(GL_TEXTURE0);
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, fill_pixel.data());
+
+    state.texture_units[0].texture_2d = 0;
+    state.Apply();
+
+    screen_info.display_texture = fill_texture.handle;
+    screen_info.display_texcoords = Common::Rectangle<f32>(0.f, 0.f, 1.f, 1.f);
 }
 
 /**
@@ -395,6 +405,21 @@ void RendererOpenGL::InitOpenGLObjects() {
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
 
         screen_info.display_texture = screen_info.texture.resource.handle;
+    }
+
+    for (auto& fill_texture : fill_textures) {
+        fill_texture.Create();
+
+        state.texture_units[0].texture_2d = fill_texture.handle;
+        state.Apply();
+
+        glActiveTexture(GL_TEXTURE0);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 0);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     }
 
     state.texture_units[0].texture_2d = 0;
@@ -461,8 +486,7 @@ void RendererOpenGL::ReloadShader(Settings::StereoRenderOption render_3d) {
 }
 
 void RendererOpenGL::ConfigureFramebufferTexture(TextureInfo& texture,
-                                                 const Pica::FramebufferConfig& framebuffer,
-                                                 const Pica::ColorFill& color_fill) {
+                                                 const Pica::FramebufferConfig& framebuffer) {
     Pica::PixelFormat format = framebuffer.color_format;
     GLint internal_format{};
     u32 width, height;
@@ -470,11 +494,6 @@ void RendererOpenGL::ConfigureFramebufferTexture(TextureInfo& texture,
     texture.format = format;
     width = texture.width = framebuffer.width;
     height = texture.height = framebuffer.height;
-    if (color_fill.is_enabled) {
-        width = 1;
-        height = 1;
-        format = Pica::PixelFormat::RGB8;
-    }
 
     switch (format) {
     case Pica::PixelFormat::RGBA8:

@@ -5,6 +5,7 @@
 #pragma once
 
 #include <bitset>
+#include <unordered_set>
 
 #include "video_core/rasterizer_interface.h"
 #include "video_core/renderer_vulkan/vk_graphics_pipeline.h"
@@ -66,6 +67,9 @@ public:
     void SwitchCache(u64 title_id, const std::atomic_bool& stop_loading = std::atomic_bool{false},
                      const VideoCore::DiskResourceLoadCallback& callback = {});
 
+    /// Returns true when the emulator crashed the last time it loaded the caches of the title
+    bool LoadCacheCrashed(u64 title_id) const;
+
     /// Binds a pipeline using the provided information
     bool BindPipeline(PipelineInfo& info, bool wait_built = false);
 
@@ -105,6 +109,10 @@ public:
         profile.enable_accurate_mul = _accurate_mul;
     }
 
+    void SetAccurateColorTruncation(bool color_truncation_) {
+        accurate_color_truncation = color_truncation_;
+    }
+
 private:
     friend ShaderDiskCache;
 
@@ -122,6 +130,15 @@ private:
     /// Switches the disk cache at runtime to use a different title ID
     void SwitchDiskCache(u64 title_id, const std::atomic_bool& stop_loading,
                          const VideoCore::DiskResourceLoadCallback& callback);
+
+    /// Marks the cache of the title as being loaded. Returns true when the flag was created.
+    bool SetCacheLoadFlag(u64 title_id);
+
+    /// Clears the load flag of the title once the cached pipelines are built
+    void QueueClearCacheLoadFlag(u64 title_id);
+
+    /// Returns the path of the file that marks the caches of the title as being loaded
+    std::string GetLoadFlagPath(u64 title_id) const;
 
     /// Builds the rasterizer pipeline layout
     void BuildLayout();
@@ -148,6 +165,7 @@ private:
     DescriptorUpdateQueue& update_queue;
 
     Pica::Shader::Profile profile{};
+    bool accurate_color_truncation{};
     vk::UniquePipelineCache driver_pipeline_cache;
     vk::UniquePipelineLayout pipeline_layout;
     std::size_t num_worker_threads;
@@ -161,12 +179,15 @@ private:
 
     std::array<u64, MAX_SHADER_STAGES> shader_hashes;
     std::array<Shader*, MAX_SHADER_STAGES> current_shaders;
+    u64 vertex_program_id{};
 
     Shader trivial_vertex_shader;
 
     u64 current_program_id{0};
     std::vector<std::shared_ptr<ShaderDiskCache>> disk_caches;
     std::shared_ptr<ShaderDiskCache> curr_disk_cache{};
+
+    std::unordered_set<u64> load_flag_titles;
 };
 
 } // namespace Vulkan

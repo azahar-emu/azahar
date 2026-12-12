@@ -1,6 +1,6 @@
 // Copyright 2015-2026 Citra Emulator Project / Azahar Emulator Project
-// Licensed under GPLv2 or any later version
-// Refer to the misc/licenses/gplv2.txt file included.
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
 
 #include <boost/container/static_vector.hpp>
 #include "common/logging/log.h"
@@ -146,18 +146,17 @@ void RasterizerSoftware::AddTriangle(const Pica::OutputVertex& v0, const Pica::O
         std::swap(input_list, output_list);
         output_list->clear();
 
-        const Vertex* reference_vertex = &input_list->back();
-        for (const auto& vertex : *input_list) {
-            // NOTE: This algorithm changes vertex order in some cases!
+        for (std::size_t i = 0; i < input_list->size(); i++) {
+            const Vertex& vertex = (*input_list)[i];
+            const Vertex& next = (*input_list)[(i + 1) % input_list->size()];
             if (edge.IsInside(vertex)) {
-                if (edge.IsOutSide(*reference_vertex)) {
-                    output_list->push_back(edge.GetIntersection(vertex, *reference_vertex));
-                }
                 output_list->push_back(vertex);
-            } else if (edge.IsInside(*reference_vertex)) {
-                output_list->push_back(edge.GetIntersection(vertex, *reference_vertex));
+                if (edge.IsOutSide(next)) {
+                    output_list->push_back(edge.GetIntersection(next, vertex));
+                }
+            } else if (edge.IsInside(next)) {
+                output_list->push_back(edge.GetIntersection(next, vertex));
             }
-            reference_vertex = &vertex;
         }
     };
 
@@ -209,8 +208,6 @@ void RasterizerSoftware::MakeScreenCoords(Vertex& vtx) {
     Viewport viewport{};
     viewport.halfsize_x = f24::FromRaw(regs.rasterizer.viewport_size_x);
     viewport.halfsize_y = f24::FromRaw(regs.rasterizer.viewport_size_y);
-    viewport.offset_x = f24::FromFloat32(static_cast<f32>(regs.rasterizer.viewport_corner.x));
-    viewport.offset_y = f24::FromFloat32(static_cast<f32>(regs.rasterizer.viewport_corner.y));
 
     f24 inv_w = f24::One() / vtx.pos.w;
     vtx.pos.w = inv_w;
@@ -222,8 +219,9 @@ void RasterizerSoftware::MakeScreenCoords(Vertex& vtx) {
     vtx.view *= inv_w;
     vtx.tc2 *= inv_w;
 
-    vtx.screenpos[0] = (vtx.pos.x * inv_w + f24::One()) * viewport.halfsize_x + viewport.offset_x;
-    vtx.screenpos[1] = (vtx.pos.y * inv_w + f24::One()) * viewport.halfsize_y + viewport.offset_y;
+    // Positions in the viewport. The corner is added per pixel when the pixel is drawn.
+    vtx.screenpos[0] = (vtx.pos.x * inv_w + f24::One()) * viewport.halfsize_x;
+    vtx.screenpos[1] = (vtx.pos.y * inv_w + f24::One()) * viewport.halfsize_y;
     vtx.screenpos[2] = vtx.pos.z * inv_w;
 }
 
@@ -231,10 +229,14 @@ void RasterizerSoftware::ProcessTriangle(const Vertex& v0, const Vertex& v1, con
                                          bool reversed) {
     MICROPROFILE_SCOPE(GPU_Rasterization);
 
-    // Vertex positions in rasterizer coordinates
+    // Vertex positions in rasterizer coordinates. Positions in the viewport saturate at the top of
+    // the 12.4 fixed range.
     static auto screen_to_rasterizer_coords = [](const Common::Vec3<f24>& vec) {
-        return Common::Vec3{Fix12P4::FromFloat24(vec.x), Fix12P4::FromFloat24(vec.y),
-                            Fix12P4::FromFloat24(vec.z)};
+        const auto saturate = [](f24 value) {
+            const f32 fixed = std::round(value.ToFloat32() * 16.0f);
+            return Fix12P4(static_cast<u16>(std::fmax(0.0f, std::fmin(fixed, 65535.0f))));
+        };
+        return Common::Vec3{saturate(vec.x), saturate(vec.y), Fix12P4::FromFloat24(vec.z)};
     };
 
     const std::array<Common::Vec3<Fix12P4>, 3> vtxpos = {
@@ -262,10 +264,35 @@ void RasterizerSoftware::ProcessTriangle(const Vertex& v0, const Vertex& v1, con
         }
     }
 
-    u16 min_x = std::min({vtxpos[0].x, vtxpos[1].x, vtxpos[2].x});
-    u16 min_y = std::min({vtxpos[0].y, vtxpos[1].y, vtxpos[2].y});
-    u16 max_x = std::max({vtxpos[0].x, vtxpos[1].x, vtxpos[2].x});
-    u16 max_y = std::max({vtxpos[0].y, vtxpos[1].y, vtxpos[2].y});
+    // Quirk: On hardware, the rasterizer takes each vertex modulo WindowFragmentWrap. A triangle
+    // that crosses a multiple of WindowFragmentWrap has the crossing vertices wrapped. If the
+    // result of the wrap changes the winding then the triangle is not drawn.
+    constexpr u32 wrap_mask = (RasterizerRegs::WindowFragmentWrap << 4) - 1;
+    const auto wrap = [](const Common::Vec3<Fix12P4>& vec) {
+        return Common::Vec2<Fix12P4>{static_cast<u16>(vec.x & wrap_mask),
+                                     static_cast<u16>(vec.y & wrap_mask)};
+    };
+    const std::array<Common::Vec2<Fix12P4>, 3> pos = {wrap(vtxpos[0]), wrap(vtxpos[1]),
+                                                      wrap(vtxpos[2])};
+    if (SignedArea(pos[0], pos[1], pos[2]) <= 0) {
+        return;
+    }
+
+    // Quirk: On hardware, a triangle is not drawn when the y of its highest vertex modulo
+    // WindowFragmentWrap is below the y of its lowest vertex modulo WindowFragmentWrap. So a
+    // triangle that crosses a multiple of WindowFragmentWrap vertically is never drawn unless it is
+    // taller than WindowFragmentWrap, until it crosses again.
+    const u32 lowest_y = std::min({vtxpos[0].y, vtxpos[1].y, vtxpos[2].y}) >> 4;
+    const u32 highest_y = std::max({vtxpos[0].y, vtxpos[1].y, vtxpos[2].y}) >> 4;
+    if (highest_y % RasterizerRegs::WindowFragmentWrap <
+        lowest_y % RasterizerRegs::WindowFragmentWrap) {
+        return;
+    }
+
+    u16 min_x = std::min({pos[0].x, pos[1].x, pos[2].x});
+    u16 min_y = std::min({pos[0].y, pos[1].y, pos[2].y});
+    u16 max_x = std::max({pos[0].x, pos[1].x, pos[2].x});
+    u16 max_y = std::max({pos[0].y, pos[1].y, pos[2].y});
 
     // Convert the scissor box coordinates to 12.4 fixed point
     const u16 scissor_x1 = static_cast<u16>(regs.rasterizer.scissor_test.x1 << 4);
@@ -274,12 +301,31 @@ void RasterizerSoftware::ProcessTriangle(const Vertex& v0, const Vertex& v1, con
     const u16 scissor_x2 = static_cast<u16>((regs.rasterizer.scissor_test.x2 + 1) << 4);
     const u16 scissor_y2 = static_cast<u16>((regs.rasterizer.scissor_test.y2 + 1) << 4);
 
-    if (regs.rasterizer.scissor_test.mode == RasterizerRegs::ScissorMode::Include) {
-        // Calculate the new bounds
-        min_x = std::max(min_x, scissor_x1);
-        min_y = std::max(min_y, scissor_y1);
-        max_x = std::min(max_x, scissor_x2);
-        max_y = std::min(max_y, scissor_y2);
+    const auto scissor_mode = regs.rasterizer.scissor_test.mode.Value();
+    const u16 framebuffer_width = static_cast<u16>(regs.framebuffer.framebuffer.GetWidth() << 4);
+    const u16 framebuffer_height = static_cast<u16>(regs.framebuffer.framebuffer.GetHeight() << 4);
+
+    const u32 corner_x = regs.rasterizer.viewport_corner.x << 4;
+    const u32 corner_y = regs.rasterizer.viewport_corner.y << 4;
+
+    // A pixel lands in the window at the corner plus its position, modulo WindowFragmentWrap
+    // Cut the bounds to the framebuffer and the scissor box when the window positions they cover
+    // do not wrap. Otherwise the pixel loop checks each pixel.
+    const auto cut = [](u16& min, u16& max, u32 corner, u32 low, u32 high) {
+        const u32 period = (min + corner) & ~wrap_mask;
+        if (((max - 1u + corner) & ~wrap_mask) != period) {
+            return;
+        }
+        const s32 offset = static_cast<s32>(period) - static_cast<s32>(corner);
+        min = static_cast<u16>(std::max<s32>(min, offset + static_cast<s32>(low)));
+        max = static_cast<u16>(
+            std::max<s32>(min, std::min<s32>(max, offset + static_cast<s32>(high))));
+    };
+    cut(min_x, max_x, corner_x, 0, framebuffer_width);
+    cut(min_y, max_y, corner_y, 0, framebuffer_height);
+    if (scissor_mode == RasterizerRegs::ScissorMode::Include) {
+        cut(min_x, max_x, corner_x, scissor_x1, scissor_x2);
+        cut(min_y, max_y, corner_y, scissor_y1, scissor_y2);
     }
 
     min_x &= Fix12P4::IntMask();
@@ -287,12 +333,9 @@ void RasterizerSoftware::ProcessTriangle(const Vertex& v0, const Vertex& v1, con
     max_x = ((max_x + Fix12P4::FracMask()) & Fix12P4::IntMask());
     max_y = ((max_y + Fix12P4::FracMask()) & Fix12P4::IntMask());
 
-    const int bias0 =
-        IsRightSideOrFlatBottomEdge(vtxpos[0].xy(), vtxpos[1].xy(), vtxpos[2].xy()) ? -1 : 0;
-    const int bias1 =
-        IsRightSideOrFlatBottomEdge(vtxpos[1].xy(), vtxpos[2].xy(), vtxpos[0].xy()) ? -1 : 0;
-    const int bias2 =
-        IsRightSideOrFlatBottomEdge(vtxpos[2].xy(), vtxpos[0].xy(), vtxpos[1].xy()) ? -1 : 0;
+    const int bias0 = IsRightSideOrFlatBottomEdge(pos[0], pos[1], pos[2]) ? -1 : 0;
+    const int bias1 = IsRightSideOrFlatBottomEdge(pos[1], pos[2], pos[0]) ? -1 : 0;
+    const int bias2 = IsRightSideOrFlatBottomEdge(pos[2], pos[0], pos[1]) ? -1 : 0;
 
     const auto w_inverse = Common::MakeVec(v0.pos.w, v1.pos.w, v2.pos.w);
 
@@ -305,19 +348,34 @@ void RasterizerSoftware::ProcessTriangle(const Vertex& v0, const Vertex& v1, con
     // TODO: Not sure if looping through x first might be faster
     for (u16 y = min_y + 8; y < max_y; y += 0x10) {
         const auto process_scanline = [&, y] {
+            // Where the pixel lands in the framebuffer
+            const u16 fb_y = static_cast<u16>((y + corner_y) & wrap_mask);
+
+            // Quirk: On hardware, pixels outside the framebuffer are not clipped. They are written
+            // where the tiled address formula puts them, with rows counted modulo 1024. This is not
+            // emulated.
+            if (fb_y >= framebuffer_height) {
+                return;
+            }
+
             for (u16 x = min_x + 8; x < max_x; x += 0x10) {
-                // Do not process the pixel if it's inside the scissor box and the scissor mode is
-                // set to Exclude.
-                if (regs.rasterizer.scissor_test.mode == RasterizerRegs::ScissorMode::Exclude) {
-                    if (x >= scissor_x1 && x < scissor_x2 && y >= scissor_y1 && y < scissor_y2) {
-                        continue;
-                    }
+                const u16 fb_x = static_cast<u16>((x + corner_x) & wrap_mask);
+                if (fb_x >= framebuffer_width) {
+                    continue;
+                }
+
+                // The scissor test applies to the wrapped position
+                const bool in_scissor = fb_x >= scissor_x1 && fb_x < scissor_x2 &&
+                                        fb_y >= scissor_y1 && fb_y < scissor_y2;
+                if ((scissor_mode == RasterizerRegs::ScissorMode::Include && !in_scissor) ||
+                    (scissor_mode == RasterizerRegs::ScissorMode::Exclude && in_scissor)) {
+                    continue;
                 }
 
                 // Calculate the barycentric coordinates w0, w1 and w2
-                const s32 w0 = bias0 + SignedArea(vtxpos[1].xy(), vtxpos[2].xy(), {x, y});
-                const s32 w1 = bias1 + SignedArea(vtxpos[2].xy(), vtxpos[0].xy(), {x, y});
-                const s32 w2 = bias2 + SignedArea(vtxpos[0].xy(), vtxpos[1].xy(), {x, y});
+                const s32 w0 = bias0 + SignedArea(pos[1], pos[2], {x, y});
+                const s32 w1 = bias1 + SignedArea(pos[2], pos[0], {x, y});
+                const s32 w2 = bias2 + SignedArea(pos[0], pos[1], {x, y});
                 const s32 wsum = w0 + w1 + w2;
 
                 // If current pixel is not covered by the current primitive
@@ -448,7 +506,7 @@ void RasterizerSoftware::ProcessTriangle(const Vertex& v0, const Vertex& v1, con
                     const u32 depth_int = static_cast<u32>(depth * 0xFFFFFF);
                     // Use green color as the shadow intensity
                     const u8 stencil = combiner_output.y;
-                    fb.DrawShadowMapPixel(x >> 4, y >> 4, depth_int, stencil);
+                    fb.DrawShadowMapPixel(fb_x >> 4, fb_y >> 4, depth_int, stencil);
                     // Skip the normal output merger pipeline if it is in shadow mode
                     continue;
                 }
@@ -458,12 +516,12 @@ void RasterizerSoftware::ProcessTriangle(const Vertex& v0, const Vertex& v1, con
                     continue;
                 }
                 WriteFog(depth, combiner_output);
-                if (!DoDepthStencilTest(x, y, depth)) {
+                if (!DoDepthStencilTest(fb_x, fb_y, depth)) {
                     continue;
                 }
-                const auto result = PixelColor(x, y, combiner_output);
+                const auto result = PixelColor(fb_x, fb_y, combiner_output);
                 if (regs.framebuffer.framebuffer.allow_color_write != 0) {
-                    fb.DrawPixel(x >> 4, y >> 4, result);
+                    fb.DrawPixel(fb_x >> 4, fb_y >> 4, result);
                 }
             }
         };
@@ -584,7 +642,10 @@ std::array<Common::Vec4<u8>, 4> RasterizerSoftware::TextureColor(
 
     // Sample procedural texture
     if (regs.texturing.main_config.texture3_enable) {
-        const auto& proctex_uv = uv[regs.texturing.main_config.texture3_coordinates];
+        // TODO: Check what hardware does with the undefined value 3. Until then, use texcoord0
+        // like FragmentModule::DefineProcTexSampler().
+        const u32 coord = regs.texturing.main_config.texture3_coordinates;
+        const auto& proctex_uv = uv[coord < 3 ? coord : 0];
         texture_color[3] = ProcTex(proctex_uv.u().ToFloat32(), proctex_uv.v().ToFloat32(),
                                    regs.texturing, pica.proctex);
     }

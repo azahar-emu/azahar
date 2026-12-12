@@ -1,13 +1,15 @@
-// Copyright 2017-2025 Citra Emulator Project / Azahar Emulator Project
-// Licensed under GPLv2 or any later version
-// Refer to the misc/licenses/gplv2.txt file included.
+// Copyright 2017-2026 Citra Emulator Project / Azahar Emulator Project
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
 
 #include <algorithm>
+#include <cstring>
 #include <vector>
 #include <boost/serialization/assume_abstract.hpp>
 #include <boost/serialization/shared_ptr.hpp>
 #include <boost/serialization/unique_ptr.hpp>
 #include <boost/serialization/vector.hpp>
+#include <fmt/format.h>
 #include "common/archives.h"
 #include "common/assert.h"
 #include "common/common_types.h"
@@ -135,8 +137,15 @@ HLERequestContext::HLERequestContext(KernelSystem& kernel, std::shared_ptr<Serve
 
 HLERequestContext::~HLERequestContext() = default;
 
+void ThrowUnexpectedDescriptor(const char* expected, u32 descriptor) {
+    throw MalformedRequest(
+        fmt::format("got 0x{:08X} but a {} descriptor was expected", descriptor, expected));
+}
+
 std::shared_ptr<Object> HLERequestContext::GetIncomingHandle(u32 id_from_cmdbuf) const {
-    ASSERT(id_from_cmdbuf < request_handles.size());
+    if (id_from_cmdbuf >= request_handles.size()) {
+        throw MalformedRequest(fmt::format("handle id {} out of range", id_from_cmdbuf));
+    }
     return request_handles[id_from_cmdbuf];
 }
 
@@ -184,14 +193,21 @@ Result HLERequestContext::PopulateFromIncomingCommandBuffer(const u32_le* src_cm
         case IPC::DescriptorType::CopyHandle:
         case IPC::DescriptorType::MoveHandle: {
             u32 num_handles = IPC::HandleNumberFromDesc(descriptor);
-            ASSERT(i + num_handles <= command_size); // TODO(yuriks): Return error
+            if (i + num_handles > command_size) {
+                translation_error = fmt::format("got {} handles past the end of the command",
+                                                i + num_handles - command_size);
+                return ResultSuccess;
+            }
             for (u32 j = 0; j < num_handles; ++j) {
                 Handle handle = src_cmdbuf[i];
                 std::shared_ptr<Object> object = nullptr;
                 if (handle != 0) {
                     object = src_process.handle_table.GetGeneric(handle);
-                    ASSERT(object != nullptr); // TODO(yuriks): Return error
-                    if (descriptor == IPC::DescriptorType::MoveHandle) {
+                    // The kernel gives the service handle 0 for a handle the client does not have.
+                    if (object == nullptr) {
+                        LOG_ERROR(Kernel, "Invalid handle {:#010X} in a request to {}", handle,
+                                  session->GetName());
+                    } else if (descriptor == IPC::DescriptorType::MoveHandle) {
                         src_process.handle_table.Close(handle);
                     }
                 }
@@ -216,6 +232,12 @@ Result HLERequestContext::PopulateFromIncomingCommandBuffer(const u32_le* src_cm
             cmd_buf[i++] = source_address;
             break;
         }
+        case IPC::DescriptorType::PXIBuffer:
+            // The kernel gives Process9 a list of physical pages for these, which is not emulated.
+            LOG_ERROR(Kernel, "PXI buffer descriptor {:#010X} in a request to {} is not translated",
+                      descriptor, session->GetName());
+            cmd_buf[i++] = 0;
+            break;
         case IPC::DescriptorType::MappedBuffer: {
             u32 next_id = static_cast<u32>(request_mapped_buffers.size());
             request_mapped_buffers.emplace_back(kernel.memory, src_process_, descriptor,
@@ -268,9 +290,10 @@ Result HLERequestContext::WriteToOutgoingCommandBuffer(u32_le* dst_cmdbuf,
             for (u32 j = 0; j < num_handles; ++j) {
                 std::shared_ptr<Object> object = GetIncomingHandle(cmd_buf[i]);
                 Handle handle = 0;
-                if (object != nullptr) {
-                    // TODO(yuriks): Figure out the proper error handling for if this fails
-                    R_ASSERT(dst_process.handle_table.Create(std::addressof(handle), object));
+                // The kernel writes handle 0 when the client's handle table is full.
+                if (object != nullptr &&
+                    dst_process.handle_table.Create(std::addressof(handle), object).IsError()) {
+                    handle = 0;
                 }
                 dst_cmdbuf[i++] = handle;
             }
@@ -316,13 +339,21 @@ Result HLERequestContext::WriteToOutgoingCommandBuffer(u32_le* dst_cmdbuf,
 }
 
 MappedBuffer& HLERequestContext::GetMappedBuffer(u32 id_from_cmdbuf) {
-    ASSERT_MSG(id_from_cmdbuf < request_mapped_buffers.size(), "Mapped Buffer ID out of range!");
+    if (id_from_cmdbuf >= request_mapped_buffers.size()) {
+        throw MalformedRequest(fmt::format("mapped buffer id {} out of range", id_from_cmdbuf));
+    }
     return request_mapped_buffers[id_from_cmdbuf];
 }
 
 void HLERequestContext::ReportUnimplemented() const {
     if (kernel.GetIPCRecorder().IsEnabled()) {
         kernel.GetIPCRecorder().SetHLEUnimplemented(thread);
+    }
+}
+
+void HLERequestContext::ReportMalformed() const {
+    if (kernel.GetIPCRecorder().IsEnabled()) {
+        kernel.GetIPCRecorder().SetHLEMalformed(thread);
     }
 }
 
@@ -347,16 +378,34 @@ MappedBuffer::MappedBuffer(Memory::MemorySystem& memory, std::shared_ptr<Process
     perms = desc.perms;
 }
 
+// Reads and writes can run outside the emulation thread (RunAsync), so they log here instead of
+// throwing MalformedRequest. Either the request or the HLE handler is wrong.
+static std::size_t CheckSize(const char* what, bool allowed, std::size_t offset, std::size_t size,
+                             std::size_t buffer_size) {
+    if (!allowed) {
+        // On hardware, the kernel maps every buffer readable and writable in the server.
+        LOG_DEBUG(Kernel, "{} access occurred of a mapped buffer without the right permission",
+                  what);
+    }
+    if (offset > buffer_size || size > buffer_size - offset) {
+        LOG_CRITICAL(
+            Kernel,
+            "{} of 0x{:X} bytes at offset 0x{:X} past the end of a 0x{:X} byte mapped buffer", what,
+            size, offset, buffer_size);
+        return offset > buffer_size ? 0 : buffer_size - offset;
+    }
+    return size;
+}
+
 void MappedBuffer::Read(void* dest_buffer, std::size_t offset, std::size_t size) {
-    ASSERT(perms & IPC::R);
-    ASSERT(offset + size <= this->size);
-    memory->ReadBlock(*process, address + static_cast<VAddr>(offset), dest_buffer, size);
+    const std::size_t valid = CheckSize("Read", perms & IPC::R, offset, size, this->size);
+    std::memset(static_cast<u8*>(dest_buffer) + valid, 0, size - valid);
+    memory->ReadBlock(*process, address + static_cast<VAddr>(offset), dest_buffer, valid);
 }
 
 void MappedBuffer::Write(const void* src_buffer, std::size_t offset, std::size_t size) {
-    ASSERT(perms & IPC::W);
-    ASSERT(offset + size <= this->size);
-    memory->WriteBlock(*process, address + static_cast<VAddr>(offset), src_buffer, size);
+    const std::size_t valid = CheckSize("Write", perms & IPC::W, offset, size, this->size);
+    memory->WriteBlock(*process, address + static_cast<VAddr>(offset), src_buffer, valid);
 }
 
 } // namespace Kernel
