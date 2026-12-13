@@ -1,6 +1,6 @@
 // Copyright 2024-2026 Citra Emulator Project / Azahar Emulator Project
-// Licensed under GPLv2 or any later version
-// Refer to the misc/licenses/gplv2.txt file included.
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
 
 #include "common/hacks/hack_manager.h"
 
@@ -8,37 +8,6 @@ namespace Common::Hacks {
 
 HackManager hack_manager = {
     .entries = {
-
-        // The following games cannot use the right eye disable hack due to the way they
-        // handle rendering.
-        {HackType::RIGHT_EYE_DISABLE,
-         HackEntry{
-             .mode = HackAllowMode::DISALLOW,
-             // clang-format off
-             .affected_title_ids =
-                 {
-                     // Luigi's Mansion
-                     0x00040000001D1900,
-                     0x00040000001D1A00,
-
-                     // Luigi's Mansion 2
-                     0x0004000000055F00,
-                     0x0004000000076500,
-                     0x0004000000076400,
-                     0x00040000000D0000,
-
-                     // Rayman Origins
-                     0x000400000005A500,
-                     0x0004000000084400,
-                     0x0004000000057600,
-
-                     // Minecraft: New Nintendo 3DS Edition
-                     0x00040000001B8700, // USA
-                     0x000400000017CA00, // EUR
-                     0x000400000017FD00, // JPN
-                 },
-             // clang-format on
-         }},
 
         // The following games require accurate multiplication to render properly.
         {HackType::ACCURATE_MULTIPLICATION,

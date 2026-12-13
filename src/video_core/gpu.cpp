@@ -324,6 +324,7 @@ void GPU::SetBufferSwap(u32 screen_id, const Service::GSP::FrameBufferInfo& info
         } else {
             framebuffer.address_right2 = phys_address_right;
         }
+        right_eye_disabler->OnTopScreenSwap(*phys_address_left, phys_address_right);
     }
     if (info.active_fb == 0) {
         framebuffer.address_left1 = *phys_address_left;
@@ -343,7 +344,6 @@ void GPU::SetBufferSwap(u32 screen_id, const Service::GSP::FrameBufferInfo& info
     if (screen_id == 0) {
         MicroProfileFlip();
         impl->system.perf_stats->EndGameFrame();
-        right_eye_disabler->ReportEndFrame();
     }
 }
 
@@ -485,8 +485,7 @@ void GPU::SubmitCmdList(u32 index) {
         return;
     }
 
-    impl->pica.ProcessCmdList(addr, size,
-                              !right_eye_disabler->ShouldAllowCmdQueueTrigger(addr, size));
+    impl->pica.ProcessCmdList(addr, size);
     config.trigger[index] = 0;
 }
 
@@ -498,7 +497,8 @@ void GPU::MemoryFill(u32 index, u32 intr_index) {
     }
 
     // Perform memory fill.
-    if (!impl->rasterizer->AccelerateFill(config)) {
+    if (right_eye_disabler->ShouldAllowFill(config.GetStartAddress(), config.GetEndAddress()) &&
+        !impl->rasterizer->AccelerateFill(config)) {
         impl->sw_blitter->MemoryFill(config);
     }
 
@@ -540,6 +540,7 @@ void GPU::MemoryTransfer() {
     u64 delay{};
     // Perform memory transfer
     if (config.is_texture_copy) {
+        right_eye_disabler->OnTextureCopy(config.GetPhysicalInputAddress());
         if (!impl->rasterizer->AccelerateTextureCopy(config)) {
             impl->sw_blitter->TextureCopy(config);
         }
@@ -547,11 +548,9 @@ void GPU::MemoryTransfer() {
             DelayGenerator::GetCopyMode(config.IsInputVRAM(), config.IsOutputVRAM()), true,
             config.texture_copy.size);
     } else {
-        if (right_eye_disabler->ShouldAllowDisplayTransfer(config.GetPhysicalInputAddress(),
-                                                           config.input_height)) {
-            if (!impl->rasterizer->AccelerateDisplayTransfer(config)) {
-                impl->sw_blitter->DisplayTransfer(config);
-            }
+        right_eye_disabler->OnDisplayTransfer(config);
+        if (!impl->rasterizer->AccelerateDisplayTransfer(config)) {
+            impl->sw_blitter->DisplayTransfer(config);
         }
         delay = DelayGenerator::CalculateDelayNanoseconds(
             DelayGenerator::GetCopyMode(config.IsInputVRAM(), config.IsOutputVRAM()), true,
@@ -625,6 +624,9 @@ void GPU::ReleaseRenderer() {
 template <class Archive>
 void GPU::serialize(Archive& ar, const u32 file_version) {
     ar & impl->pica;
+    if (Archive::is_loading::value) {
+        right_eye_disabler->Reset();
+    }
 }
 
 SERIALIZE_IMPL(GPU)
