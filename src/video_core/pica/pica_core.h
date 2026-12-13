@@ -4,6 +4,8 @@
 
 #pragma once
 
+#include <array>
+#include <optional>
 #include "common/common_types.h"
 #include "core/hle/service/gsp/gsp_interrupt.h"
 #include "video_core/pica/dirty_regs.h"
@@ -118,7 +120,36 @@ public:
 
     void SetInterruptHandler(Service::GSP::InterruptHandler& signal_interrupt);
 
-    void ProcessCmdList(PAddr list, u32 size, bool ignore_list);
+    void ProcessCmdList(PAddr list, u32 size);
+
+    /// Draws to a render target that are not carried out (VideoCore::RightEyeDisabler).
+    struct SkippedDraws {
+        PAddr color_buffer{};
+        u32 viewport_height{};
+        bool check_viewport_y{};
+        s32 viewport_y{};
+    };
+
+    void SetSkippedDraws(const SkippedDraws& draws) {
+        skipped_draws = draws;
+    }
+
+    /// A render target used by recent draws (VideoCore::RightEyeDisabler).
+    struct DrawnTarget {
+        PAddr color_buffer{};
+        u32 color_buffer_size{};
+        u32 stride{};
+        s32 height{};
+        PAddr depth_buffer{};
+        u32 viewport_height{};
+        s32 viewport_y{};
+        s32 viewport_rows{};
+    };
+
+    /// Draws are only tracked and skipped while enabled.
+    void SetTrackDrawnTargets(bool enable);
+
+    std::optional<DrawnTarget> FindDrawnTarget(PAddr address) const;
 
 private:
     void InitializeRegs();
@@ -140,6 +171,9 @@ private:
     void DrawImmediate();
 
     void DrawArrays(bool is_indexed);
+
+    /// Remembers the render target of a draw and returns whether the draw is skipped.
+    bool TrackRightEyeDraw();
 
     void LoadVertices(bool is_indexed);
 
@@ -368,6 +402,10 @@ public:
     ImmediateModeState immediate{};
 
     DelayGenerator delay_generator{};
+    bool track_drawn_targets = false;
+    SkippedDraws skipped_draws{};
+    std::array<DrawnTarget, 8> drawn_targets{};
+    u32 last_drawn_target = 0;
 
 private:
     friend class boost::serialization::access;
@@ -391,18 +429,6 @@ private:
             dirty_regs.SetAllDirty();
         }
     }
-
-public:
-    struct RenderPropertiesGuess {
-        u32 vp_height;
-        PAddr paddr;
-        bool vp_heigh_found = false;
-        bool paddr_found = false;
-        // Whether the scanned list issues any geometry.
-        bool has_draw = false;
-    };
-
-    RenderPropertiesGuess GuessCmdRenderProperties(PAddr list, u32 size);
 
 private:
     Memory::MemorySystem& memory;
