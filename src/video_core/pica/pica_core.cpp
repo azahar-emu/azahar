@@ -254,12 +254,7 @@ static constexpr std::array<u32, 16> ExpandBitsToBytes = {
  * On the other hand, if PICA debugging is enabled we should avoid optimizations
  * that would make debugging more complicated.
  */
-void PicaCore::ProcessCmdList(PAddr list, u32 size, bool ignore_list) [[hot]] {
-    if (ignore_list) {
-        signal_interrupt(Service::GSP::InterruptId::P3D, delay_generator.CalculateAndResetDelay());
-        return;
-    }
-
+void PicaCore::ProcessCmdList(PAddr list, u32 size) [[hot]] {
     const u8* head = memory.GetPhysicalPointer(list);
     cmd_list.Reset(list, head, size);
 
@@ -626,6 +621,9 @@ void PicaCore::HandleSpecialReg(u32 id, u32 value, bool& stop_requested) {
     case PICA_REG_INDEX(pipeline.trigger_draw):
     case PICA_REG_INDEX(pipeline.trigger_draw_indexed): {
         const bool is_indexed = (id == PICA_REG_INDEX(pipeline.trigger_draw_indexed));
+        if (track_drawn_targets && TrackRightEyeDraw()) [[unlikely]] {
+            break;
+        }
         DrawArrays(is_indexed);
         break;
     }
@@ -1181,80 +1179,64 @@ void PicaCore::LoadVertices(bool is_indexed) {
     }
 }
 
-PicaCore::RenderPropertiesGuess PicaCore::GuessCmdRenderProperties(PAddr list, u32 size) {
-    constexpr size_t max_iterations = 0x100;
-
-    RenderPropertiesGuess find_info{};
-
-    find_info.vp_height = regs.internal.rasterizer.viewport_size_y.Value();
-    find_info.paddr = regs.internal.framebuffer.framebuffer.color_buffer_address.Value() * 8;
-
-    // Initialize command list tracking.
-    const u8* head = memory.GetPhysicalPointer(list);
-    if (head == nullptr) {
-        return find_info;
+bool PicaCore::TrackRightEyeDraw() {
+    const auto& framebuffer = regs.internal.framebuffer.framebuffer;
+    const auto& rasterizer_regs = regs.internal.rasterizer;
+    const PAddr color_buffer = framebuffer.GetColorBufferPhysicalAddress();
+    const PAddr depth_buffer = framebuffer.GetDepthBufferPhysicalAddress();
+    const u32 viewport_height = rasterizer_regs.viewport_size_y.Value();
+    const s32 viewport_y = rasterizer_regs.viewport_corner.y.Value();
+    const DrawnTarget& last = drawn_targets[last_drawn_target];
+    if (color_buffer != last.color_buffer || depth_buffer != last.depth_buffer ||
+        viewport_height != last.viewport_height || viewport_y != last.viewport_y) [[unlikely]] {
+        const auto format = framebuffer.color_format.Value();
+        const u32 bytes_per_pixel =
+            static_cast<u32>(format) <= static_cast<u32>(FramebufferRegs::ColorFormat::RGBA4)
+                ? FramebufferRegs::BytesPerColorPixel(format)
+                : 4;
+        const u32 stride = framebuffer.GetWidth() * bytes_per_pixel;
+        last_drawn_target = (last_drawn_target + 1) % drawn_targets.size();
+        drawn_targets[last_drawn_target] = {
+            .color_buffer = color_buffer,
+            .color_buffer_size = stride * framebuffer.GetHeight(),
+            .stride = stride,
+            .height = static_cast<s32>(framebuffer.GetHeight()),
+            .depth_buffer = depth_buffer,
+            .viewport_height = viewport_height,
+            .viewport_y = viewport_y,
+            .viewport_rows = static_cast<s32>(f24::FromRaw(viewport_height).ToFloat32() * 2),
+        };
     }
-    cmd_list.Reset(list, head, size);
-
-    auto process_write = [this, &find_info](u32 cmd_id, u32 value) {
-        switch (cmd_id) {
-        case PICA_REG_INDEX(rasterizer.viewport_size_y):
-            find_info.vp_height = value;
-            find_info.vp_heigh_found = true;
-            break;
-        case PICA_REG_INDEX(framebuffer.framebuffer.color_buffer_address):
-            find_info.paddr = value * 8;
-            find_info.paddr_found = true;
-            break;
-        case PICA_REG_INDEX(pipeline.trigger_draw):
-        case PICA_REG_INDEX(pipeline.trigger_draw_indexed):
-            find_info.has_draw = true;
-            break;
-        [[unlikely]] case PICA_REG_INDEX(pipeline.command_buffer.trigger[0]):
-        [[unlikely]] case PICA_REG_INDEX(pipeline.command_buffer.trigger[1]): {
-            const u32 index =
-                static_cast<u32>(cmd_id - PICA_REG_INDEX(pipeline.command_buffer.trigger[0]));
-            const PAddr addr = regs.internal.pipeline.command_buffer.GetPhysicalAddress(index);
-            const u32 size = regs.internal.pipeline.command_buffer.GetSize(index);
-            const u8* head = memory.GetPhysicalPointer(addr);
-            if (head != nullptr) {
-                cmd_list.Reset(addr, head, size);
-            }
-            break;
-        }
-        default:
-            break;
-        }
-        return find_info.vp_heigh_found && find_info.paddr_found && find_info.has_draw;
-    };
-
-    size_t iterations = 0;
-    while (cmd_list.current_index < cmd_list.length && iterations < max_iterations) {
-        // Align read pointer to 8 bytes
-        if (cmd_list.current_index % 2 != 0) {
-            cmd_list.current_index++;
-        }
-
-        // Read the header and the value to write.
-        const u32 value = cmd_list.head[cmd_list.current_index++];
-        const CommandHeader header{cmd_list.head[cmd_list.current_index++]};
-
-        // Write to the requested PICA register.
-        if (process_write(header.cmd_id, value))
-            break;
-
-        // Write any extra paramters as well.
-        for (u32 i = 0; i < header.extra_data_length; ++i) {
-            const u32 cmd = header.cmd_id + (header.group_commands ? i + 1 : 0);
-            const u32 extra_value = cmd_list.head[cmd_list.current_index++];
-            if (process_write(cmd, extra_value))
-                break;
-        }
-
-        iterations++;
+    if (skipped_draws.color_buffer == 0 || color_buffer != skipped_draws.color_buffer ||
+        viewport_height != skipped_draws.viewport_height ||
+        (skipped_draws.check_viewport_y && viewport_y != skipped_draws.viewport_y)) {
+        return false;
     }
+    // The draw still takes its time on the emulated GPU.
+    delay_generator.AddVertices(regs.internal.pipeline.num_vertices,
+                                regs.internal.pipeline.triangle_topology);
+    return true;
+}
 
-    return find_info;
+void PicaCore::SetTrackDrawnTargets(bool enable) {
+    track_drawn_targets = enable;
+    if (!enable) {
+        skipped_draws = {};
+        drawn_targets = {};
+        last_drawn_target = 0;
+    }
+}
+
+std::optional<PicaCore::DrawnTarget> PicaCore::FindDrawnTarget(PAddr address) const {
+    for (u32 i = 0; i < drawn_targets.size(); i++) {
+        const DrawnTarget& target =
+            drawn_targets[(last_drawn_target + drawn_targets.size() - i) % drawn_targets.size()];
+        if (target.color_buffer != 0 && target.stride != 0 && address >= target.color_buffer &&
+            address < target.color_buffer + target.color_buffer_size) {
+            return target;
+        }
+    }
+    return std::nullopt;
 }
 
 template <class Archive>
