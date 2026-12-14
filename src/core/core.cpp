@@ -1029,6 +1029,10 @@ void System::serialize(Archive& ar, const unsigned int file_version) {
     // serialization; this means that the DSP Settings need to match for loading to work.
     auto dsp_hle = dynamic_cast<AudioCore::DspHle*>(dsp_core.get());
     if (dsp_hle) {
+        // Version 2 updated the HLE DSP serialization layout; convert v1 states on load.
+        if (Archive::is_loading::value && file_version < 2) {
+            dsp_hle->LoadNextStateAsLegacy();
+        }
         ar&* dsp_hle;
     } else {
         throw std::runtime_error("LLE audio not supported for save states");
@@ -1045,6 +1049,12 @@ void System::serialize(Archive& ar, const unsigned int file_version) {
         ar & cheats_pid;
         timing->UnlockEventQueue();
         cheat_engine.Connect(cheats_pid);
+
+        // v1 save states don't serialize the shared page's headphones-connected flag.
+        if (file_version < 2) {
+            kernel->GetSharedPageHandler().SetHeadphonesConnected(
+                Settings::values.simulate_headphones_plugged.GetValue());
+        }
 
         if (Settings::values.custom_textures) {
             custom_tex_manager->FindCustomTextures();

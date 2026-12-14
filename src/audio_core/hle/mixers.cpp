@@ -3,8 +3,12 @@
 // Refer to the LICENSE.txt file included.
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
+#include <iterator>
+#include <memory>
 #include "audio_core/hle/common.h"
+#include "audio_core/hle/legacy_state.h"
 #include "audio_core/hle/mixers.h"
 #include "common/logging/log.h"
 
@@ -376,6 +380,102 @@ DspStatus Mixers::GetCurrentStatus() const {
     status.unknown = 0;
     status.dropped_frames = 0;
     return status;
+}
+
+void Mixers::LoadLegacyState(const Legacy::Mixers& legacy) {
+    Reset();
+    const Legacy::MixerState& old = legacy.state;
+    current_frame = legacy.current_frame;
+
+    state.master_volume = VolumeToFixed(old.intermediate_mixer_volume[0]);
+    state.aux_return_volume = {VolumeToFixed(old.intermediate_mixer_volume[1]),
+                               VolumeToFixed(old.intermediate_mixer_volume[2])};
+    state.aux_bus_enable = old.aux_bus_enable;
+    state.output_format = old.output_format;
+
+    // v1 delay effects applied their parameters across all 4 channels.
+    const auto q7 = [](float value) { return static_cast<s16>(std::lround(value * 128.0f)); };
+    for (std::size_t i = 0; i < old.delay_effect.size(); i++) {
+        const Legacy::DelayEffect& delay = old.delay_effect[i];
+        if (!delay.enabled) {
+            continue;
+        }
+        DspConfiguration::DelayEffect config{};
+        config.enable_dirty.Assign(1);
+        config.other_dirty.Assign(1);
+        config.enable = 1;
+        config.outputs = 4;
+        config.frame_count = static_cast<u16>(delay.delay_samples / samples_per_frame);
+        config.g = q7(delay.g);
+        config.a = q7(delay.a);
+        config.b = q7(delay.b);
+        state.delay_effect[i].ParseConfig(config, i);
+    }
+}
+
+void Mixers::FinishLegacyLoad(const SharedMemory& newer, const SharedMemory& older) {
+    // Games write each setting once into whichever shared-memory region is active that frame,
+    // so check the newer region first and fall back to the older one.
+    using D = DspConfiguration;
+    auto memory = std::make_unique<SharedMemory>(newer);
+    D& config = memory->dsp_configuration;
+    const D& other = older.dsp_configuration;
+    config.dirty_raw = 0;
+    const auto take = [&config](auto& field, const auto& other_field, u32 dirty) {
+        if (field == 0) {
+            field = other_field;
+        }
+        if (field != 0) {
+            config.dirty_raw = config.dirty_raw | dirty;
+        }
+    };
+    take(config.rear_ratio, other.rear_ratio, decltype(D::rear_ratio_dirty)::mask);
+    take(config.clipping_mode, other.clipping_mode, decltype(D::clipping_mode_dirty)::mask);
+    take(config.headphones_connected, other.headphones_connected,
+         decltype(D::headphones_connected_dirty)::mask);
+    take(config.surround_depth, other.surround_depth, decltype(D::surround_depth_dirty)::mask);
+    take(config.surround_iir_enable, other.surround_iir_enable,
+         decltype(D::surround_iir_enable_dirty)::mask);
+    take(config.surround_speaker_position, other.surround_speaker_position,
+         decltype(D::surround_speaker_position_dirty)::mask);
+    take(config.aux_front_bypass[0], other.aux_front_bypass[0],
+         decltype(D::aux_front_bypass_0_dirty)::mask);
+    take(config.aux_front_bypass[1], other.aux_front_bypass[1],
+         decltype(D::aux_front_bypass_1_dirty)::mask);
+    for (std::size_t i = 0; i < std::size(config.reverb_effect); i++) {
+        auto& reverb = config.reverb_effect[i];
+        if (reverb.enable == 0) {
+            reverb = other.reverb_effect[i];
+        }
+        if (reverb.enable != 0) {
+            reverb.dirty_raw = 0x7;
+            config.dirty_raw =
+                config.dirty_raw | (1u << (config.reverb_effect_0_dirty.position + i));
+        }
+    }
+    const auto table = [&config](auto& field, const auto& other_field, u32 dirty) {
+        const auto written = [](const auto& t) {
+            const auto* bytes = reinterpret_cast<const u8*>(&t);
+            return std::any_of(bytes, bytes + sizeof(t), [](u8 value) { return value != 0; });
+        };
+        if (!written(field)) {
+            field = other_field;
+        }
+        if (written(field)) {
+            config.dirty_raw = config.dirty_raw | dirty;
+        }
+    };
+    table(memory->surround_special_filter, older.surround_special_filter,
+          decltype(D::surround_special_filter_dirty)::mask);
+    table(memory->surround_speaker_fir, older.surround_speaker_fir,
+          decltype(D::surround_speaker_fir_dirty)::mask);
+    table(memory->surround_headphone_fir, older.surround_headphone_fir,
+          decltype(D::surround_headphone_fir_dirty)::mask);
+    table(memory->surround_speaker_iir, older.surround_speaker_iir,
+          decltype(D::surround_speaker_iir_dirty)::mask);
+    table(memory->surround_headphone_iir, older.surround_headphone_iir,
+          decltype(D::surround_headphone_iir_dirty)::mask);
+    ParseConfig(*memory);
 }
 
 } // namespace AudioCore::HLE

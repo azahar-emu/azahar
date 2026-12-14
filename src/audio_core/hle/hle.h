@@ -45,6 +45,9 @@ public:
     void LoadComponent(std::span<const u8> buffer, std::span<const u8, 0x214> filters) override;
     void UnloadComponent() override;
 
+    /// Treats the next deserialized state as a v1 (pre-reverb/DSP-rework) save state.
+    void LoadNextStateAsLegacy();
+
 private:
     struct Impl;
     friend struct Impl;
