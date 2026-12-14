@@ -4,7 +4,9 @@
 
 #pragma once
 
+#include <bit>
 #include <cmath>
+#include <cstdint>
 #include <cstring>
 #include <utility>
 #include <boost/serialization/access.hpp>
@@ -107,7 +109,12 @@ public:
                 if (pica_exponent <= 0) {
                     // Pica denormal, update the mantissa value
                     u32 pica_mantissa = fp32_mantissa | (1 << 23);
-                    pica_mantissa >>= (1 - pica_exponent);
+                    const u32 mantissa_shift = 1 - pica_exponent;
+                    if (mantissa_shift >= 32) [[unlikely]] {
+                        // Underflow to zero
+                        return pica_sign;
+                    }
+                    pica_mantissa >>= mantissa_shift;
                     return pica_sign | (pica_mantissa >> (23 - M));
                 } else if (std::cmp_greater_equal(pica_exponent, EXPONENT_MASK)) {
                     // Overflow to Inf
@@ -115,7 +122,7 @@ public:
                 } else [[likely]] {
                     // Round to nearest even
                     return pica_sign | (pica_exponent << M) | (fp32_mantissa >> (23 - M)) |
-                           ((fp32_mantissa >> (23 - M - 1)) & 1);
+                           ((fp32_mantissa >> (23 - M - 1)) % 2);
                 }
             }
         }
