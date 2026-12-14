@@ -314,7 +314,6 @@
     <string name="simulate_headphones_plugged_description">Simulerer om hovedtelefoner er tilsluttet det emulerede 3DS-system.</string>
     <string name="audio_input_type">Lydindgangsenhed</string>
     <string name="sound_output_mode">Lydudgangstilstand</string>
-
     <!-- Debug settings strings -->
     <string name="cpu_jit">CPU JIT</string>
     <string name="cpu_jit_description">Bruger JIT-kompileren (Just-in-Time) til CPU-emulering. Når den er aktiveret, vil spillets ydeevne blive væsentligt forbedret.</string>

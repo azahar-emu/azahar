@@ -359,6 +359,7 @@
     <string name="simulate_headphones_plugged_description">Simule si des écouteurs sont branchés à la console 3DS émulée.</string>
     <string name="audio_input_type">Périphérique d\'entrée audio</string>
     <string name="sound_output_mode">Mode de sortie audio</string>
+    <string name="sound_output_mode_surround_description">Note: La sortie audio Surround nécéssite plus de puissance de calcul que Stereo et Mono.</string>
 
     <!-- Debug settings strings -->
     <string name="cpu_jit">CPU JIT</string>

@@ -359,7 +359,6 @@
     <string name="simulate_headphones_plugged_description">模擬耳機是否已插入模擬的 3DS 主機。</string>
     <string name="audio_input_type">音訊輸入裝置</string>
     <string name="sound_output_mode">聲音輸出模式</string>
-
     <!-- Debug settings strings -->
     <string name="cpu_jit">CPU JIT 即時編譯</string>
     <string name="cpu_jit_description">使用即時編譯 (JIT) 進行 CPU 模擬。啟用後，遊戲效能將顯著提高。</string>

@@ -276,7 +276,6 @@
     <string name="realtime_audio_description">调整音频播放速度以适应模拟帧率的下降。这意味着即使游戏帧率较低，音频也会全速播放。可能会导致音频不同步问题。</string>
     <string name="audio_input_type">音频输入设备</string>
     <string name="sound_output_mode">声音输出模式</string>
-
     <!-- Debug settings strings -->
     <string name="cpu_jit">CPU JIT</string>
     <string name="cpu_jit_description">使用即时编译 (JIT) 进行 CPU 仿真。启用后，游戏性能将显著提高。</string>

@@ -23,6 +23,7 @@
     <string name="custom_driver_not_supported">Driver personalizzato non supportato</string>
     <string name="custom_driver_not_supported_description">Il caricamento di driver personalizzati non è supportato su questo dispositivo.\nControlla di nuovo in futuro per verificare eventuali aggiornamenti!</string>
     <string name="custom_driver_non_adreno_warning">Rilevata GPU non Adreno</string>
+    <string name="custom_driver_non_adreno_warning_description">Molti dei driver personalizzati sono progettati per GPU Qualcomm Adreno: installa solo un driver realizzato per la tua GPU. Se il caricamento di un driver non riesce, Azahar tornerà sul driver di sistema. Se le applicazioni si bloccano, seleziona \"Driver GPU di sistema\".</string>
     <string name="share_log_not_found">Nessun file di log trovato</string>
     <string name="select_games_folder">Seleziona cartella applicazioni</string>
     <string name="select_games_folder_description">Permette ad Azahar di popolare la lista di applicazioni</string>
@@ -56,8 +57,8 @@
 
     <!-- About screen strings -->
     <string name="copied_to_clipboard">Copiato negli appunti</string>
-    <string name="contributors">Contributori</string>
-    <string name="contributors_description">I contributori che hanno reso Azahar possibile</string>
+    <string name="contributors">Collaboratori</string>
+    <string name="contributors_description">I collaboratori che hanno reso Azahar possibile</string>
     <string name="licenses_description">Progetti usati da Azahar per Android</string>
     <string name="build">Build</string>
     <string name="licenses">Licenze</string>
@@ -130,6 +131,7 @@
     <string name="controller_clear_all">Rimuovi tutte le assegnazioni</string>
     <string name="controller_clear_all_confirm">Tutte le assegnazioni attuali dei controller verranno rimosse.</string>
     <string name="controller_reset_all">Ripristina tutte le assegnazioni al valore globale</string>
+    <string name="controller_reset_all_confirm">Ripristina tutte le assegnazioni del controller ai valori globali.</string>
     <string name="controller_circlepad">Pad scorrevole</string>
     <string name="controller_c">Levetta C</string>
     <string name="controller_hotkeys">Tasti rapidi</string>
@@ -272,6 +274,8 @@
     <string name="texture_sampling_description">Sovrascrive il filtro di campionamento utilizzato dai giochi. Questo può essere utile in alcuni casi con giochi che gestiscono male l\'upscaling. Se hai dubbi, imposta questa opzione su \"Gestito dal gioco\".</string>
     <string name="use_skip_duplicate_frames">Salta fotogrammi duplicati</string>
     <string name="use_skip_duplicate_frames_description">Rileva e salta la visualizzazione dei fotogrammi non univoci. Consente inoltre agli strumenti esterni di generazione dei fotogrammi di funzionare correttamente con i giochi a 30fps. Funziona sia in OpenGL che in Vulkan</string>
+    <string name="use_limit_frames_ahead_of_gpu">Limita fotogrammi in coda sulla GPU</string>
+    <string name="use_limit_frames_ahead_of_gpu_description">Limita il numero di fotogrammi in anticipo sulla GPU che il thread di emulazione può preparare. Abilitare questa opzione può ridurre l\'input lag, ma potrebbe peggiorare le prestazioni.</string>
     <string name="shaders_accurate_mul">Moltiplicazione accurata</string>
     <string name="shaders_accurate_mul_description">Utilizza una moltiplicazione più accurata degli shader hardware, che potrebbe correggere alcuni bug grafici. Se l\'opzione è abilitata, le prestazioni saranno ridotte.</string>
     <string name="asynchronous_gpu">Abilita l\'emulazione GPU asincrona</string>
@@ -353,6 +357,7 @@
     <string name="simulate_headphones_plugged_description">Simula se le cuffie sono collegate al sistema 3DS emulato.</string>
     <string name="audio_input_type">Dispositivo di input dell\'audio</string>
     <string name="sound_output_mode">Modalità di output del suono</string>
+    <string name="sound_output_mode_surround_description">Nota: l\'audio surround richiede più risorse rispetto a stereo o mono.</string>
 
     <!-- Debug settings strings -->
     <string name="cpu_jit">CPU JIT</string>

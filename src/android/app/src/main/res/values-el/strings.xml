@@ -77,7 +77,6 @@
     <string name="audio_volume">Ένταση ήχου</string>
     <string name="audio_input_type">Συσκευή εισόδου ήχου</string>
     <string name="sound_output_mode">Λειτουργία εξόδου ήχου</string>
-
     <string name="vsync">Ενεργοποίηση V-Sync</string>
     <!-- Layout settings strings -->
     <string name="layout_screen_orientation">Προσανατολισμός οθόνης</string>

@@ -265,7 +265,6 @@
     <string name="realtime_audio_description">Emülasyon kare hızındaki düşüşleri hesaba katmak için ses çalma hızını ölçeklendirir. Bu, oyun kare hızı düşük olsa bile sesin tam hızda çalınacağı anlamına gelir. Ses senkronizasyon sorunlarına neden olabilir.</string>
     <string name="audio_input_type">Ses Giriş Cihazı</string>
     <string name="sound_output_mode">Ses Çıkış Modu</string>
-
     <!-- Debug settings strings -->
     <string name="cpu_jit">CPU JIT</string>
     <string name="cpu_jit_description">CPU emülasyonu için Just-in-Time (JIT) derleyicisini kullanır. Etkinleştirildiğinde, oyun performansı önemli ölçüde artacaktır.</string>

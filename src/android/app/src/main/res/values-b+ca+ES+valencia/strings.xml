@@ -359,7 +359,6 @@
     <string name="simulate_headphones_plugged_description">Simula si els auriculars estan connectats en el sistema 3DS emulat.</string>
     <string name="audio_input_type">Dispositiu d\'entrada d\'àudio</string>
     <string name="sound_output_mode">Mode d\'eixida de l\'àudio</string>
-
     <!-- Debug settings strings -->
     <string name="cpu_jit">CPU JIT</string>
     <string name="cpu_jit_description">Usa el compilador Just-In-Time (JIT) per a l\'emulació de la CPU. Quan s\'active, el rendiment millorarà notablement.</string>

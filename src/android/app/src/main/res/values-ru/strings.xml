@@ -195,7 +195,6 @@
     <string name="audio_stretch_description">Растягивать звук для уменьшения лагов. При включении повышает задержку звука и незначительно снижает производительность.</string>
     <string name="audio_input_type">Устройство ввода звука</string>
     <string name="sound_output_mode">Режим вывода звука</string>
-
     <!-- Debug settings strings -->
     <string name="cpu_jit">JIT для CPU</string>
     <string name="cpu_jit_description">Использовать Just-in-Time (JIT) компилятор для эмуляции CPU. При включении существенно повышает производительность в играх.</string>
