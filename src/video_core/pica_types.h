@@ -113,8 +113,9 @@ public:
                     // Overflow to Inf
                     return pica_sign | (EXPONENT_MASK << M);
                 } else [[likely]] {
-                    // Round to zero
-                    return pica_sign | (pica_exponent << M) | (fp32_mantissa >> (23 - M));
+                    // Round to nearest even
+                    return pica_sign | (pica_exponent << M) | (fp32_mantissa >> (23 - M)) |
+                           ((fp32_mantissa >> (23 - M - 1)) & 1);
                 }
             }
         }
