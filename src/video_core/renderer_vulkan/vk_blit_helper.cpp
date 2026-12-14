@@ -4,8 +4,10 @@
 
 #include <algorithm>
 #include <optional>
+#include <boost/container/static_vector.hpp>
 #include <fmt/format.h>
 
+#include "common/alignment.h"
 #include "common/hash.h"
 #include "common/settings.h"
 #include "common/vector_math.h"
@@ -23,6 +25,7 @@
 #include "video_core/host_shaders/full_screen_triangle_vert.h"
 #include "video_core/host_shaders/vulkan_blit_depth_stencil_frag.h"
 #include "video_core/host_shaders/vulkan_depth_to_buffer_comp.h"
+#include "video_core/host_shaders/vulkan_guest_words_comp.h"
 
 // Texture filtering shader includes
 #include "video_core/host_shaders/texture_filtering/bicubic_frag.h"
@@ -49,6 +52,31 @@ struct ComputeInfo {
     Common::Vec2i src_offset;
     Common::Vec2i dst_offset;
     Common::Vec2i src_extent;
+};
+
+struct GuestWordsInfo {
+    u32 start;
+    u32 count;
+    u32 src_addr;
+    u32 src_width;
+    u32 src_height;
+    u32 src_first_row;
+    u32 src_base;
+    u32 src_stencil_base;
+    u32 src_format;
+    u32 dst_addr;
+    u32 dst_width;
+    u32 dst_height;
+    u32 dst_first_row;
+    u32 dst_base;
+    u32 dst_stencil_base;
+    u32 dst_format;
+};
+
+inline constexpr vk::PushConstantRange GUEST_WORDS_PUSH_CONSTANT_RANGE{
+    .stageFlags = vk::ShaderStageFlagBits::eCompute,
+    .offset = 0,
+    .size = sizeof(GuestWordsInfo),
 };
 
 inline constexpr vk::PushConstantRange COMPUTE_PUSH_CONSTANT_RANGE{
@@ -389,6 +417,16 @@ BlitHelper::BlitHelper(const Instance& instance_, Scheduler& scheduler_,
         }
     }
 
+    guest_words_pipeline_layout = device.createPipelineLayout(vk::PipelineLayoutCreateInfo{
+        .setLayoutCount = 1,
+        .pSetLayouts = &compute_buffer_provider.Layout(),
+        .pushConstantRangeCount = 1,
+        .pPushConstantRanges = &GUEST_WORDS_PUSH_CONSTANT_RANGE,
+    });
+    guest_words_comp =
+        Compile(HostShaders::VULKAN_GUEST_WORDS_COMP, vk::ShaderStageFlagBits::eCompute, device);
+    guest_words_pipeline = MakeComputePipeline(guest_words_comp, guest_words_pipeline_layout);
+
     if (instance.HasDebuggingToolAttached()) {
         SetObjectName(device, compute_pipeline_layout, "BlitHelper: compute_pipeline_layout");
         SetObjectName(device, compute_buffer_pipeline_layout,
@@ -466,6 +504,9 @@ BlitHelper::~BlitHelper() {
     device.destroyPipeline(depth_blit_pipeline);
     device.destroySampler(linear_sampler);
     device.destroySampler(nearest_sampler);
+    device.destroyPipeline(guest_words_pipeline);
+    device.destroyShaderModule(guest_words_comp);
+    device.destroyPipelineLayout(guest_words_pipeline_layout);
 }
 
 void BindBlitState(vk::CommandBuffer cmdbuf, vk::PipelineLayout layout,
@@ -817,6 +858,131 @@ bool BlitHelper::DepthToBuffer(Surface& source, vk::Buffer buffer,
                                vk::DependencyFlagBits::eByRegion, {}, {}, post_barrier);
     });
     return true;
+}
+
+namespace {
+
+struct StagedRows {
+    u32 offset;
+    u32 texels;
+    bool depth;
+
+    u32 Bytes() const {
+        return texels * 4 + (depth ? Common::AlignUp(texels, 4u) : 0);
+    }
+};
+
+void AddRowCopies(boost::container::static_vector<vk::BufferImageCopy, 2>& copies,
+                  const StagedRows& rows, u32 width, u32 first_row, u32 count) {
+    const auto copy = [&](vk::ImageAspectFlagBits aspect, u32 offset) {
+        return vk::BufferImageCopy{
+            .bufferOffset = offset,
+            .bufferRowLength = 0,
+            .bufferImageHeight = 0,
+            .imageSubresource{
+                .aspectMask = aspect,
+                .mipLevel = 0,
+                .baseArrayLayer = 0,
+                .layerCount = 1,
+            },
+            .imageOffset = {0, static_cast<s32>(first_row), 0},
+            .imageExtent = {width, count, 1},
+        };
+    };
+    if (rows.depth) {
+        copies.push_back(copy(vk::ImageAspectFlagBits::eDepth, rows.offset));
+        copies.push_back(copy(vk::ImageAspectFlagBits::eStencil, rows.offset + rows.texels * 4));
+    } else {
+        copies.push_back(copy(vk::ImageAspectFlagBits::eColor, rows.offset));
+    }
+}
+
+} // Anonymous namespace
+
+u32 BlitHelper::GuestWordsStaging(const GuestWordsCopy& copy, u32 src_width, u32 dst_width) {
+    return src_width * copy.src_rows * 5 + dst_width * copy.dst_rows * 5 + 16;
+}
+
+void BlitHelper::GuestWords(Surface& source, Surface& dest, vk::Buffer buffer, u32 buffer_offset,
+                            const GuestWordsCopy& copy) {
+    const bool src_depth = source.pixel_format == PixelFormat::D24S8;
+    const bool dst_depth = dest.pixel_format == PixelFormat::D24S8;
+    const StagedRows src_rows{buffer_offset, source.width * copy.src_rows, src_depth};
+    const StagedRows dst_rows{Common::AlignUp(src_rows.offset + src_rows.Bytes(), 16u),
+                              dest.width * copy.dst_rows, dst_depth};
+    const u32 alignment = static_cast<u32>(instance.StorageMinAlignment());
+    const u32 binding_offset = Common::AlignDown(buffer_offset, alignment);
+    const u32 binding_end = dst_rows.offset + dst_rows.Bytes();
+    const auto word = [&](u32 offset) { return (offset - binding_offset) / 4; };
+
+    boost::container::static_vector<vk::BufferImageCopy, 2> src_copies;
+    boost::container::static_vector<vk::BufferImageCopy, 2> dst_copies;
+    AddRowCopies(src_copies, src_rows, source.width, copy.src_first_row, copy.src_rows);
+    AddRowCopies(dst_copies, dst_rows, dest.width, copy.dst_first_row, copy.dst_rows);
+
+    const GuestWordsInfo info = {
+        .start = copy.start,
+        .count = (copy.end - copy.start) / 4,
+        .src_addr = source.addr,
+        .src_width = source.width,
+        .src_height = source.height,
+        .src_first_row = copy.src_first_row,
+        .src_base = word(src_rows.offset),
+        .src_stencil_base = word(src_rows.offset + src_rows.texels * 4),
+        .src_format = (src_depth ? 1u : 0u) | (source.is_tiled ? 0u : 2u),
+        .dst_addr = dest.addr,
+        .dst_width = dest.width,
+        .dst_height = dest.height,
+        .dst_first_row = copy.dst_first_row,
+        .dst_base = word(dst_rows.offset),
+        .dst_stencil_base = word(dst_rows.offset + dst_rows.texels * 4),
+        .dst_format = (dst_depth ? 1u : 0u) | (dest.is_tiled ? 0u : 2u),
+    };
+
+    const auto descriptor_set = compute_buffer_provider.Commit();
+    update_queue.AddImageSampler(descriptor_set, 0, 0, source.ImageView(), nearest_sampler,
+                                 vk::ImageLayout::eGeneral);
+    update_queue.AddImageSampler(descriptor_set, 1, 0, source.ImageView(), nearest_sampler,
+                                 vk::ImageLayout::eGeneral);
+    update_queue.AddBuffer(descriptor_set, 2, buffer, binding_offset, binding_end - binding_offset,
+                           vk::DescriptorType::eStorageBuffer);
+
+    renderpass_cache.EndRendering();
+    scheduler.Record([this, descriptor_set, src_copies, dst_copies, info, buffer,
+                      src_image = source.Image(),
+                      dst_image = dest.Image()](vk::CommandBuffer cmdbuf) {
+        const auto barrier = [&](vk::PipelineStageFlags src, vk::AccessFlags src_access,
+                                 vk::PipelineStageFlags dst, vk::AccessFlags dst_access) {
+            const vk::MemoryBarrier memory_barrier{
+                .srcAccessMask = src_access,
+                .dstAccessMask = dst_access,
+            };
+            cmdbuf.pipelineBarrier(src, dst, vk::DependencyFlags{}, memory_barrier, {}, {});
+        };
+        constexpr auto all_access =
+            vk::AccessFlagBits::eMemoryRead | vk::AccessFlagBits::eMemoryWrite;
+        barrier(vk::PipelineStageFlagBits::eAllCommands, vk::AccessFlagBits::eMemoryWrite,
+                vk::PipelineStageFlagBits::eTransfer, all_access);
+        cmdbuf.copyImageToBuffer(src_image, vk::ImageLayout::eGeneral, buffer,
+                                 {static_cast<u32>(src_copies.size()), src_copies.data()});
+        cmdbuf.copyImageToBuffer(dst_image, vk::ImageLayout::eGeneral, buffer,
+                                 {static_cast<u32>(dst_copies.size()), dst_copies.data()});
+        barrier(vk::PipelineStageFlagBits::eTransfer, vk::AccessFlagBits::eTransferWrite,
+                vk::PipelineStageFlagBits::eComputeShader,
+                vk::AccessFlagBits::eShaderRead | vk::AccessFlagBits::eShaderWrite);
+        cmdbuf.bindDescriptorSets(vk::PipelineBindPoint::eCompute, guest_words_pipeline_layout, 0,
+                                  descriptor_set, {});
+        cmdbuf.bindPipeline(vk::PipelineBindPoint::eCompute, guest_words_pipeline);
+        cmdbuf.pushConstants(guest_words_pipeline_layout, vk::ShaderStageFlagBits::eCompute, 0,
+                             sizeof(GuestWordsInfo), &info);
+        cmdbuf.dispatch((info.count + 63) / 64, 1, 1);
+        barrier(vk::PipelineStageFlagBits::eComputeShader, vk::AccessFlagBits::eShaderWrite,
+                vk::PipelineStageFlagBits::eTransfer, vk::AccessFlagBits::eTransferRead);
+        cmdbuf.copyBufferToImage(buffer, dst_image, vk::ImageLayout::eGeneral,
+                                 {static_cast<u32>(dst_copies.size()), dst_copies.data()});
+        barrier(vk::PipelineStageFlagBits::eTransfer, vk::AccessFlagBits::eTransferWrite,
+                vk::PipelineStageFlagBits::eAllCommands, all_access);
+    });
 }
 
 void BlitHelper::ResolveTexture(Surface& surface) {

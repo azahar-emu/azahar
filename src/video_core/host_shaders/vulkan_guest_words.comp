@@ -1,0 +1,82 @@
+// Copyright 2026 Citra Emulator Project / Azahar Emulator Project
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
+
+#version 450 core
+
+// Copies 32-bit guest words between staged rows of two surfaces by mapping each word
+// through its guest address, matching a CPU readback and re-upload.
+
+layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
+
+layout(binding = 2) buffer Staging {
+    uint words[];
+} staging;
+
+#define FORMAT_D24S8 1u
+#define FORMAT_LINEAR 2u
+
+layout(push_constant, std430) uniform Info {
+    uint start;
+    uint count;
+    uint src_addr;
+    uint src_width;
+    uint src_height;
+    uint src_first_row;
+    uint src_base;
+    uint src_stencil_base;
+    uint src_format;
+    uint dst_addr;
+    uint dst_width;
+    uint dst_height;
+    uint dst_first_row;
+    uint dst_base;
+    uint dst_stencil_base;
+    uint dst_format;
+};
+
+// Maps a byte offset in a 32-bit surface to its staged texel index.
+// Tiled surfaces are stored bottom-up on the host; linear surfaces are top-down.
+uint StagedTexel(uint offset, uint width, uint height, uint first_row, uint format) {
+    if ((format & FORMAT_LINEAR) != 0u) {
+        const uint w = offset >> 2;
+        return (w / width - first_row) * width + w % width;
+    }
+    const uint tile = offset >> 8;
+    const uint m = (offset >> 2) & 63u;
+    const uint tiles_per_row = width >> 3;
+    const uint x = ((tile % tiles_per_row) << 3) | (m & 1u) | ((m >> 1) & 2u) | ((m >> 2) & 4u);
+    const uint y = ((tile / tiles_per_row) << 3) | ((m >> 1) & 1u) | ((m >> 2) & 2u) | ((m >> 3) & 4u);
+    return (height - 1u - y - first_row) * width + x;
+}
+
+uint SwapBytes(uint v) {
+    return (v << 24) | ((v & 0xFF00u) << 8) | ((v >> 8) & 0xFF00u) | (v >> 24);
+}
+
+void main() {
+    const uint i = gl_GlobalInvocationID.x;
+    if (i >= count) {
+        return;
+    }
+    const uint addr = start + i * 4u;
+
+    const uint s = StagedTexel(addr - src_addr, src_width, src_height, src_first_row, src_format);
+    uint word;
+    if ((src_format & FORMAT_D24S8) == 0u) {
+        word = SwapBytes(staging.words[src_base + s]);
+    } else {
+        const uint stencil = (staging.words[src_stencil_base + (s >> 2)] >> ((s & 3u) * 8u)) & 0xFFu;
+        word = (staging.words[src_base + s] & 0xFFFFFFu) | (stencil << 24);
+    }
+
+    const uint d = StagedTexel(addr - dst_addr, dst_width, dst_height, dst_first_row, dst_format);
+    if ((dst_format & FORMAT_D24S8) == 0u) {
+        staging.words[dst_base + d] = SwapBytes(word);
+    } else {
+        staging.words[dst_base + d] = word & 0xFFFFFFu;
+        const uint shift = (d & 3u) * 8u;
+        atomicAnd(staging.words[dst_stencil_base + (d >> 2)], ~(0xFFu << shift));
+        atomicOr(staging.words[dst_stencil_base + (d >> 2)], (word >> 24) << shift);
+    }
+}

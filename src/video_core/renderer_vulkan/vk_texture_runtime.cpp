@@ -310,6 +310,7 @@ TextureRuntime::TextureRuntime(const Instance& instance, Scheduler& scheduler,
                     BufferType::Upload},
       download_buffer{instance, scheduler,
                       vk::BufferUsageFlagBits::eTransferDst |
+                          vk::BufferUsageFlagBits::eTransferSrc |
                           vk::BufferUsageFlagBits::eStorageBuffer,
                       DOWNLOAD_BUFFER_SIZE, BufferType::Download},
       num_swapchain_images{num_swapchain_images_} {}
@@ -364,6 +365,56 @@ bool TextureRuntime::Reinterpret(Surface& source, Surface& dest,
                 VideoCore::PixelFormatAsString(src_format), vk::to_string(source.traits.native),
                 VideoCore::PixelFormatAsString(dst_format), vk::to_string(dest.traits.native));
     return false;
+}
+
+namespace {
+
+struct GuestRows {
+    u32 first_row;
+    u32 rows;
+};
+
+// Host row span covering guest bytes [start, end) for a 32-bit surface.
+// Tiled surfaces are stored bottom-up; linear surfaces are top-down.
+GuestRows RowsOf(const Surface& surface, PAddr start, PAddr end) {
+    if (!surface.is_tiled) {
+        const u32 row = surface.width * 4;
+        const u32 first_row = (start - surface.addr) / row;
+        const u32 end_row = (end - surface.addr + row - 1) / row;
+        return {first_row, end_row - first_row};
+    }
+    const u32 tile_row = surface.width * 8 * 4;
+    const u32 first_tile_row = (start - surface.addr) / tile_row;
+    const u32 end_tile_row = (end - surface.addr + tile_row - 1) / tile_row;
+    return {surface.height - end_tile_row * 8, (end_tile_row - first_tile_row) * 8};
+}
+
+} // Anonymous namespace
+
+bool TextureRuntime::CanCopyGuestWords(const Surface& source, const Surface& dest, PAddr start,
+                                       PAddr end) const {
+    const auto supported = [&](const Surface& surface) {
+        const bool format = surface.pixel_format == PixelFormat::RGBA8 ||
+                            (surface.pixel_format == PixelFormat::D24S8 &&
+                             surface.traits.native == vk::Format::eD24UnormS8Uint);
+        return format && start >= surface.addr &&
+               end <= surface.addr + surface.width * surface.height * 4 &&
+               surface.width == surface.stride && surface.res_scale == 1 &&
+               surface.sample_count == 1;
+    };
+    return start % 4 == 0 && end % 4 == 0 && start < end && supported(source) && supported(dest) &&
+           source.Image() != dest.Image();
+}
+
+void TextureRuntime::CopyGuestWords(Surface& source, Surface& dest, PAddr start, PAddr end) {
+    const GuestRows src = RowsOf(source, start, end);
+    const GuestRows dst = RowsOf(dest, start, end);
+    const GuestWordsCopy copy{start, end, src.first_row, src.rows, dst.first_row, dst.rows};
+    const u32 size = BlitHelper::GuestWordsStaging(copy, source.width, dest.width);
+    const auto staging = FindStaging(size, false);
+    blit_helper.GuestWords(source, dest, download_buffer.Handle(), static_cast<u32>(staging.offset),
+                           copy);
+    download_buffer.Commit(size);
 }
 
 bool TextureRuntime::ClearTexture(Surface& surface, const VideoCore::TextureClear& clear) {

@@ -1181,6 +1181,11 @@ void RasterizerCache<T>::ValidateSurface(SurfaceId surface_id, PAddr addr, u32 s
             continue;
         }
 
+        if (ValidateFromWriters(surface_id, interval, params.GetInterval())) {
+            notify_validated(params.GetInterval());
+            continue;
+        }
+
         FlushRegion(params.addr, params.size);
         const bool use_custom = use_custom_textures || custom_tex_manager.HasImportedMaterials();
         if (!use_custom || !UploadCustomSurface(surface_id, interval)) {
@@ -1196,6 +1201,41 @@ void RasterizerCache<T>::ValidateSurface(SurfaceId surface_id, PAddr addr, u32 s
         runtime.GenerateMipmaps(surface);
         RecordDebugOp(SurfaceOp::GenerateMipmaps, surface.addr, surface.end, &surface);
     }
+}
+
+template <class T>
+bool RasterizerCache<T>::ValidateFromWriters(SurfaceId surface_id, SurfaceInterval interval,
+                                             SurfaceInterval load_interval) {
+    if (use_custom_textures || custom_tex_manager.HasImportedMaterials()) {
+        return false;
+    }
+    boost::container::small_vector<std::pair<SurfaceInterval, SurfaceId>, 4> writers;
+    u32 written = 0;
+    for (const auto& [region, writer_id] : RangeFromInterval(dirty_regions, load_interval)) {
+        const SurfaceInterval part = region & load_interval;
+        if (writer_id == surface_id || boost::icl::is_empty(part) || writers.size() == 4) {
+            return false;
+        }
+        writers.emplace_back(part, writer_id);
+        written += boost::icl::length(part);
+    }
+    if (writers.empty()) {
+        return false;
+    }
+    for (const auto& [part, writer_id] : writers) {
+        if (!runtime.CanCopyGuestWords(slot_surfaces[writer_id], slot_surfaces[surface_id],
+                                       part.lower(), part.upper())) {
+            return false;
+        }
+    }
+    if (written != boost::icl::length(load_interval)) {
+        UploadSurface(slot_surfaces[surface_id], interval);
+    }
+    for (const auto& [part, writer_id] : writers) {
+        runtime.CopyGuestWords(slot_surfaces[writer_id], slot_surfaces[surface_id], part.lower(),
+                               part.upper());
+    }
+    return true;
 }
 
 template <class T>
