@@ -126,14 +126,10 @@ object SettingsFile {
         rawValue: String,
         isCustomGame: Boolean
     ) {
-        if (rawValue.isEmpty() && setting !is InputMappingSetting) return
-        val value = if (!isCustomGame && rawValue.isEmpty()) {
-            // An empty input mapping for a global configuration uses the default value
-            setting.defaultValue
-        } else {
-            // An empty per-application override explicitly unmaps the control
-            setting.valueFromString(rawValue) ?: return
-        }
+        // Skip empty global values and empty non-input settings
+        // Empty per-app input mappings result in unbinding
+        if (rawValue.isEmpty() && (setting !is InputMappingSetting || !isCustomGame)) return
+        val value = setting.valueFromString(rawValue) ?: return
         if (isCustomGame) {
             settings.setOverride(setting, value)
         } else {
