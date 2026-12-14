@@ -4,6 +4,10 @@ on:
   pull_request:
     branches: [ master ]
 
+concurrency:
+  group: ${{ github.workflow }}-${{ (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/master')) && github.ref || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   license-header:
     runs-on: ubuntu-latest
