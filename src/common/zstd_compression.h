@@ -1,6 +1,6 @@
 // Copyright 2020-2026 Citra Emulator Project / Azahar Emulator Project
-// Licensed under GPLv2 or any later version
-// Refer to the misc/licenses/gplv2.txt file included.
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
 
 // Copyright 2019 yuzu Emulator Project
 // Licensed under GPLv2 or any later version
@@ -8,7 +8,9 @@
 
 #pragma once
 
+#include <memory>
 #include <span>
+#include <streambuf>
 #include <unordered_map>
 #include <vector>
 
@@ -56,6 +58,38 @@ namespace Common::Compression {
  * @return the decompressed data.
  */
 [[nodiscard]] std::vector<u8> DecompressDataZSTD(std::span<const u8> compressed);
+
+/**
+ * Stream buffer that decompresses ZSTD data in fixed-size blocks on demand, avoiding
+ * holding the entire decompressed buffer in memory. Supports seeking within the
+ * current block and a small trailing window from the previous block.
+ */
+class ZstdInputStreambuf final : public std::streambuf {
+public:
+    explicit ZstdInputStreambuf(std::span<const u8> compressed);
+    ~ZstdInputStreambuf() override;
+
+    ZstdInputStreambuf(const ZstdInputStreambuf&) = delete;
+    ZstdInputStreambuf& operator=(const ZstdInputStreambuf&) = delete;
+
+protected:
+    int_type underflow() override;
+    pos_type seekoff(off_type offset, std::ios_base::seekdir direction,
+                     std::ios_base::openmode which) override;
+    pos_type seekpos(pos_type position, std::ios_base::openmode which) override;
+
+private:
+    static constexpr std::size_t block_size = 1 << 20;
+    static constexpr std::size_t kept_size = 64;
+
+    struct Stream;
+    std::unique_ptr<Stream> stream;
+    std::span<const u8> input;
+    std::size_t input_position = 0;
+    std::vector<char> buffer;
+    /// Byte offset of buffer[0] in the decompressed stream.
+    std::size_t buffer_position = 0;
+};
 
 } // namespace Common::Compression
 

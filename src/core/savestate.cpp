@@ -3,6 +3,8 @@
 // Refer to the LICENSE.txt file included.
 
 #include <chrono>
+#include <cstring>
+#include <istream>
 #include <sstream>
 #include <cryptopp/hex.h>
 #include <fmt/ranges.h>
@@ -158,7 +160,7 @@ void System::SaveState(u32 slot) const {
     oarchive oa{sstream};
     oa&* this;
 
-    const std::string& str{sstream.str()};
+    const std::string str{std::move(sstream).str()};
     const auto data = std::span<const u8>{reinterpret_cast<const u8*>(str.data()), str.size()};
     auto buffer = Common::Compression::CompressDataZSTDDefault(data);
 
@@ -209,7 +211,7 @@ void System::LoadState(u32 slot) {
     const u64 movie_id = movie.GetCurrentMovieID();
     const auto path = GetSaveStatePath(title_id, movie_id, slot);
 
-    std::vector<u8> decompressed;
+    std::vector<u8> compressed;
     {
         std::vector<u8> buffer(FileUtil::GetSize(path) - sizeof(CSTHeader));
 
@@ -232,15 +234,16 @@ void System::LoadState(u32 slot) {
         if (file.ReadBytes(buffer.data(), buffer.size()) != buffer.size()) {
             throw std::runtime_error("Could not read from file at " + path);
         }
-        decompressed = Common::Compression::DecompressDataZSTD(buffer);
+        compressed = std::move(buffer);
     }
-    std::istringstream sstream{
-        std::string{reinterpret_cast<char*>(decompressed.data()), decompressed.size()},
-        std::ios_base::binary};
-    decompressed.clear();
+    LoadStateData(compressed);
+}
 
-    // Deserialize
-    iarchive ia{sstream};
+void System::LoadStateData(std::span<const u8> compressed) {
+    // Stream-decompress directly into the archive to avoid holding the full state in RAM.
+    Common::Compression::ZstdInputStreambuf buffer{compressed};
+    std::istream stream{&buffer};
+    iarchive ia{stream};
     ia&* this;
 }
 
@@ -250,7 +253,7 @@ std::vector<u8> System::SaveStateBuffer() const {
     oarchive oa{sstream};
     oa&* this;
 
-    const std::string& str{sstream.str()};
+    const std::string str{std::move(sstream).str()};
     const auto data = std::span<const u8>{reinterpret_cast<const u8*>(str.data()), str.size()};
     auto buffer = Common::Compression::CompressDataZSTDDefault(data);
 
@@ -280,7 +283,7 @@ std::vector<u8> System::SaveStateBuffer() const {
     return result;
 }
 
-bool System::LoadStateBuffer(std::vector<u8> buffer) {
+bool System::LoadStateBuffer(std::span<const u8> buffer) {
     CSTHeader header;
 
     if (buffer.size() < sizeof(header)) {
@@ -288,7 +291,7 @@ bool System::LoadStateBuffer(std::vector<u8> buffer) {
         return false;
     }
 
-    header = *((CSTHeader*)buffer.data());
+    std::memcpy(&header, buffer.data(), sizeof(header));
 
     if (header.filetype != header_magic_bytes) {
         LOG_ERROR(Core, "Invalid save state");
@@ -307,18 +310,7 @@ bool System::LoadStateBuffer(std::vector<u8> buffer) {
         return false;
     }
 
-    std::vector<u8> state(buffer.begin() + sizeof(CSTHeader), buffer.end());
-    auto decompressed = Common::Compression::DecompressDataZSTD(state);
-
-    std::istringstream sstream{
-        std::string{reinterpret_cast<char*>(decompressed.data()), decompressed.size()},
-        std::ios_base::binary};
-    decompressed.clear();
-
-    // Deserialize
-    iarchive ia{sstream};
-    ia&* this;
-
+    LoadStateData(buffer.subspan(sizeof(CSTHeader)));
     return true;
 }
 
