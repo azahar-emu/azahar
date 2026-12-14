@@ -996,14 +996,13 @@ void FragmentModule::DefineTexSampler(u32 texture_unit) {
     const Pica::Shader::TextureBorder& texture_border_color =
         config.texture.texture_border_color[texture_unit];
     if (texture_border_color.enable_s || texture_border_color.enable_t) {
-        const Id texcoord_f16{ToF16(texcoord, 2)};
-        const Id texcoord_s{OpCompositeExtract(f16_id, texcoord_f16, 0)};
-        const Id texcoord_t{OpCompositeExtract(f16_id, texcoord_f16, 1)};
+        const Id texcoord_s{OpCompositeExtract(f32_id, texcoord, 0)};
+        const Id texcoord_t{OpCompositeExtract(f32_id, texcoord, 1)};
 
-        const Id s_lt_zero{OpFOrdLessThan(bool_id, texcoord_s, ConstF16(0.0f))};
-        const Id s_gt_one{OpFOrdGreaterThan(bool_id, texcoord_s, ConstF16(1.0f))};
-        const Id t_lt_zero{OpFOrdLessThan(bool_id, texcoord_t, ConstF16(0.0f))};
-        const Id t_gt_one{OpFOrdGreaterThan(bool_id, texcoord_t, ConstF16(1.0f))};
+        const Id s_lt_zero{OpFOrdLessThan(bool_id, texcoord_s, ConstF32(0.0f))};
+        const Id s_gt_one{OpFOrdGreaterThan(bool_id, texcoord_s, ConstF32(1.0f))};
+        const Id t_lt_zero{OpFOrdLessThan(bool_id, texcoord_t, ConstF32(0.0f))};
+        const Id t_gt_one{OpFOrdGreaterThan(bool_id, texcoord_t, ConstF32(1.0f))};
 
         Id cond{};
         if (texture_border_color.enable_s && texture_border_color.enable_t) {
