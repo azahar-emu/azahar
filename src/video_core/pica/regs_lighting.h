@@ -1,6 +1,6 @@
-// Copyright 2017 Citra Emulator Project
-// Licensed under GPLv2 or any later version
-// Refer to the misc/licenses/gplv2.txt file included.
+// Copyright 2017-2026 Citra Emulator Project / Azahar Emulator Project
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
 
 #pragma once
 
@@ -218,6 +218,30 @@ struct LightingRegs {
         BitField<24, 8, u32> disable_dist_atten;
     } config1;
 
+    // Returns a bit-mask where each bit-position indicates which light-slot is currently enabled.
+    // Allows for quick checks against variables like disable_dist_atten, disable_spot_atten, and
+    // disable_shadow.
+    u8 GetEnabledLightMask() const {
+        u8 mask = 0;
+        for (u32 light_index = 0; light_index <= max_light_index; ++light_index) {
+            const u32 num = light_enable.GetNum(light_index);
+            mask |= (1 << num);
+        }
+        return mask;
+    }
+
+    // Determine if any individual light is actually configured to use shadows. Used this to help
+    // determine when shadowing can be skipped in the case that no light is actually using it. Be
+    // sure to check the global 'disable' and 'config0.enable_shadow' registers too.
+    bool IsAnyLightShadowing() const {
+        const u8 enabled_light_mask = GetEnabledLightMask();
+        const u8 shadows_disabled_mask = static_cast<u8>(config1.disable_shadow.Value());
+        // If any light is enabled, and doesn't have shadows disabled, then at least one light is
+        // shadowing
+        const u8 shadows_used_mask = enabled_light_mask & ~shadows_disabled_mask;
+        return (shadows_used_mask != 0);
+    }
+
     bool IsDistAttenDisabled(unsigned index) const {
         return (config1.disable_dist_atten & (1 << index)) != 0;
     }
@@ -302,6 +326,7 @@ struct LightingRegs {
         // by Pica.  For N enabled lights (specified by register 0x1c2, or 'src_num' above), the
         // first N slots below will be set to integers within the range of 0-7, corresponding to the
         // actual light that is enabled for each slot.
+        u32 raw;
 
         BitField<0, 3, u32> slot_0;
         BitField<4, 3, u32> slot_1;
@@ -312,11 +337,10 @@ struct LightingRegs {
         BitField<24, 3, u32> slot_6;
         BitField<28, 3, u32> slot_7;
 
-        unsigned GetNum(unsigned index) const {
-            const unsigned enable_slots[] = {slot_0, slot_1, slot_2, slot_3,
-                                             slot_4, slot_5, slot_6, slot_7};
-            return enable_slots[index];
+        u8 GetNum(u32 index) const {
+            return (raw >> (index * 4)) & 0b111;
         }
+
     } light_enable;
 
     INSERT_PADDING_WORDS(0x26);

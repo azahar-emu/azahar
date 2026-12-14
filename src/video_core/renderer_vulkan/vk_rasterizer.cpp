@@ -752,16 +752,9 @@ void RasterizerVulkan::SyncTextureUnits(const Framebuffer* framebuffer) {
 void RasterizerVulkan::SyncUtilityTextures(const Framebuffer* framebuffer) {
     const bool shadow_writing = regs.framebuffer.IsShadowRendering();
     bool shadow_reading = !regs.lighting.disable && regs.lighting.config0.enable_shadow;
-    // Ensure at least one light uses shadows
+    // Ensure at least one light is actually using shadows
     if (shadow_reading) {
-        bool shadowing_used = false;
-        for (u32 light_index = 0; light_index <= regs.lighting.max_light_index; ++light_index) {
-            const u32 light_num = regs.lighting.light_enable.GetNum(light_index);
-            const bool light_uses_shadow = !regs.lighting.IsShadowDisabled(light_num);
-            shadowing_used |= light_uses_shadow;
-        }
-
-        shadow_reading &= shadowing_used;
+        shadow_reading &= regs.lighting.IsAnyLightShadowing();
     }
     // Ensure the shadow-texture slot is actually enabled
     if (shadow_reading) {
