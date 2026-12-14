@@ -9,6 +9,7 @@
 #include <functional>
 #include <memory>
 #include <mutex>
+#include <span>
 #include <string>
 #include <vector>
 #include <boost/optional.hpp>
@@ -424,7 +425,7 @@ public:
 
     std::vector<u8> SaveStateBuffer() const;
 
-    bool LoadStateBuffer(std::vector<u8> buffer);
+    bool LoadStateBuffer(std::span<const u8> buffer);
 
     /// Applies any changes to settings to this core instance.
     void ApplySettings();
@@ -489,6 +490,9 @@ public:
     }
 
 private:
+    /// Deserializes a ZSTD-compressed save state using streaming decompression.
+    void LoadStateData(std::span<const u8> compressed);
+
     /**
      * Initialize the emulated system.
      * @param emu_window Reference to the host-system window used for video output and keyboard

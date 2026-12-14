@@ -738,9 +738,8 @@ bool retro_unserialize(const void* data, size_t size) {
         return false;
     }
 
-    std::vector<u8> buffer(static_cast<const u8*>(data), static_cast<const u8*>(data) + size);
     try {
-        return system.LoadStateBuffer(std::move(buffer));
+        return system.LoadStateBuffer({static_cast<const u8*>(data), size});
     } catch (const std::exception& e) {
         LOG_ERROR(Frontend, "Error loading state: {}", e.what());
         return false;

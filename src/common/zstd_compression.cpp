@@ -1,6 +1,6 @@
 // Copyright 2020-2026 Citra Emulator Project / Azahar Emulator Project
-// Licensed under GPLv2 or any later version
-// Refer to the misc/licenses/gplv2.txt file included.
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
 
 // Copyright 2019 yuzu Emulator Project
 // Licensed under GPLv2 or any later version
@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cstring>
 #include <ctime>
 #include <mutex>
 #include <sstream>
@@ -85,6 +86,75 @@ std::vector<u8> DecompressDataZSTD(std::span<const u8> compressed) {
     }
 
     return decompressed;
+}
+
+struct ZstdInputStreambuf::Stream {
+    ZSTD_DStream* dstream = ZSTD_createDStream();
+
+    ~Stream() {
+        ZSTD_freeDStream(dstream);
+    }
+};
+
+ZstdInputStreambuf::ZstdInputStreambuf(std::span<const u8> compressed)
+    : stream{std::make_unique<Stream>()}, input{compressed}, buffer(block_size + kept_size) {
+    ZSTD_initDStream(stream->dstream);
+}
+
+ZstdInputStreambuf::~ZstdInputStreambuf() = default;
+
+ZstdInputStreambuf::int_type ZstdInputStreambuf::underflow() {
+    if (gptr() < egptr()) {
+        return traits_type::to_int_type(*gptr());
+    }
+    // Keep a small tail from the previous block so Boost can seek backwards slightly.
+    const std::size_t filled = static_cast<std::size_t>(egptr() - eback());
+    const std::size_t kept = std::min(kept_size, filled);
+    std::memmove(buffer.data(), buffer.data() + filled - kept, kept);
+    buffer_position += filled - kept;
+
+    ZSTD_outBuffer output{buffer.data() + kept, block_size, 0};
+    while (output.pos < output.size) {
+        ZSTD_inBuffer in{input.data(), input.size(), input_position};
+        const std::size_t written = output.pos;
+        const std::size_t result = ZSTD_decompressStream(stream->dstream, &output, &in);
+        input_position = in.pos;
+        if (ZSTD_isError(result)) {
+            LOG_ERROR(Common, "Error decompressing ZSTD data: {} ({})", ZSTD_getErrorName(result),
+                      result);
+            break;
+        }
+        if (output.pos == written && in.pos == in.size) {
+            break;
+        }
+    }
+    setg(buffer.data(), buffer.data() + kept, buffer.data() + kept + output.pos);
+    return output.pos == 0 ? traits_type::eof() : traits_type::to_int_type(*gptr());
+}
+
+ZstdInputStreambuf::pos_type ZstdInputStreambuf::seekoff(off_type offset,
+                                                         std::ios_base::seekdir direction,
+                                                         std::ios_base::openmode which) {
+    const auto current = static_cast<off_type>(buffer_position + (gptr() - eback()));
+    switch (direction) {
+    case std::ios_base::beg:
+        return seekpos(pos_type(offset), which);
+    case std::ios_base::cur:
+        return seekpos(pos_type(current + offset), which);
+    default:
+        return pos_type(off_type(-1));
+    }
+}
+
+ZstdInputStreambuf::pos_type ZstdInputStreambuf::seekpos(pos_type position,
+                                                         std::ios_base::openmode which) {
+    const auto target = static_cast<off_type>(position);
+    const auto start = static_cast<off_type>(buffer_position);
+    if (!(which & std::ios_base::in) || target < start || target > start + (egptr() - eback())) {
+        return pos_type(off_type(-1));
+    }
+    setg(eback(), eback() + (target - start), egptr());
+    return position;
 }
 
 } // namespace Common::Compression
