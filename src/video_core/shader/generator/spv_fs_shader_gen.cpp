@@ -786,7 +786,9 @@ void FragmentModule::WriteAlphaTestCondition(FramebufferRegs::CompareFunc func) 
     case CompareFunc::GreaterThanOrEqual: {
         const Id alpha_scaled{
             OpFMul(f16_id, OpCompositeExtract(f16_id, combiner_output, 3), ConstF16(255.f))};
-        const Id alpha_int{OpConvertFToS(i32_id, alpha_scaled)};
+        // OpConvertFToS will truncate(round towards zero) the value, but we want to round to
+        // the nearest integer instead with OpRound so that alpha-tests are consistent.
+        const Id alpha_int{OpConvertFToS(i32_id, OpRound(f16_id, alpha_scaled))};
         const Id alphatest_ref{GetShaderDataMember(i32_id, ConstS32(1))};
         const Id alpha_comp_ref{compare(alpha_int, alphatest_ref)};
         const Id kill_label{OpLabel()};
