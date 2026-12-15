@@ -433,6 +433,8 @@ bool PipelineCache::BindPipeline(PipelineInfo& info, bool wait_built) {
                       vertex_layout = info.state.vertex_layout,
                       current_blending = current_info.state.blending,
                       blending = info.state.blending,
+                      had_color =
+                          current_info.state.attachments.color != VideoCore::PixelFormat::Invalid,
                       current_write_mask = current_info.GetFinalColorWriteMask(instance),
                       write_mask =
                           info.GetFinalColorWriteMask(instance)](vk::CommandBuffer cmdbuf) {
@@ -447,6 +449,11 @@ bool PipelineCache::BindPipeline(PipelineInfo& info, bool wait_built) {
         // (Arm erratum 3809538), so set those again after binding a new pipeline
         const bool reset_lost_state =
             is_dirty || (pipeline_dirty && instance.LosesDynamicStateOnPipelineChange());
+
+        // lavapipe clears all color blend state, dynamic state included, when it binds a pipeline
+        // without color attachments, so set it again after one
+        const bool reset_blend_state = is_dirty || (pipeline_dirty && !had_color &&
+                                                    instance.LosesBlendStateOnColorlessPipeline());
 
         if (dynamic.viewport != current_dynamic.viewport || is_dirty) {
             const vk::Viewport vk_viewport = {
@@ -551,12 +558,12 @@ bool PipelineCache::BindPipeline(PipelineInfo& info, bool wait_built) {
         }
 
         if (instance.IsDynamicBlendEquationSupported() &&
-            (blending.value != current_blending.value || is_dirty)) {
+            (blending.value != current_blending.value || reset_blend_state)) {
             cmdbuf.setColorBlendEquationEXT(0, MakeBlendEquation(blending));
         }
 
         if (instance.IsDynamicColorWriteMaskSupported() &&
-            (write_mask != current_write_mask || is_dirty)) {
+            (write_mask != current_write_mask || reset_blend_state)) {
             cmdbuf.setColorWriteMaskEXT(0, static_cast<vk::ColorComponentFlags>(write_mask));
         }
 

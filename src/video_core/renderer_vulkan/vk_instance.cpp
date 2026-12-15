@@ -638,6 +638,14 @@ bool Instance::CreateDevice() {
             device_chain.get<vk::PhysicalDeviceExtendedDynamicState3FeaturesEXT>()
                 .extendedDynamicState3ColorBlendEquation = false;
         }
+
+        loses_blend_state_on_colorless_pipeline =
+            driver_id == vk::DriverIdKHR::eMesaLlvmpipe &&
+            (dynamic_blend_equation || dynamic_color_write_mask);
+        if (loses_blend_state_on_colorless_pipeline) {
+            LOG_INFO(Render_Vulkan, "Setting color blend state again after pipelines without "
+                                    "color attachments because it is being lost on lavapipe.");
+        }
     } else {
         device_chain.unlink<vk::PhysicalDeviceExtendedDynamicState3FeaturesEXT>();
     }
