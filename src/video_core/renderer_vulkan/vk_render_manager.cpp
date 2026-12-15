@@ -42,10 +42,12 @@ void RenderManager::BeginRendering(const Framebuffer* framebuffer,
         .clears = {},
         .do_clear = false,
     };
+    BeginRendering(new_pass);
+
+    // Assigned after BeginRendering is called, so that EndRendering registers barriers properly.
     images = framebuffer->Images();
     aspects = framebuffer->Aspects();
     shadow_rendering = framebuffer->shadow_rendering;
-    BeginRendering(new_pass);
 }
 
 void RenderManager::BeginRendering(const RenderPass& new_pass) {
