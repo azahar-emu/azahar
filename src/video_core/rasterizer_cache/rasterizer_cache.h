@@ -1679,7 +1679,7 @@ void RasterizerCache<T>::InvalidateRegion(PAddr addr, u32 size, SurfaceId region
         }
 #endif
         surface.MarkInvalid(interval);
-        if (!surface.IsFullyInvalid()) {
+        if (!surface.IsFullyInvalid() && !surface.IsCustom()) {
             return;
         }
         remove_surfaces.push_back(surface_id);
