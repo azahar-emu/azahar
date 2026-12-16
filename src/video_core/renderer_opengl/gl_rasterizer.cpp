@@ -845,7 +845,6 @@ void RasterizerOpenGL::UnbindSpecial() {
     state.image_shadow_texture_ny = 0;
     state.image_shadow_texture_pz = 0;
     state.image_shadow_texture_nz = 0;
-    state.image_shadow_buffer = 0;
 }
 
 void RasterizerOpenGL::FlushAll() {
