@@ -1,6 +1,6 @@
 // Copyright 2014-2026 Citra Emulator Project / Azahar Emulator Project
-// Licensed under GPLv2 or any later version
-// Refer to the misc/licenses/gplv2.txt file included.
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
 
 #include <array>
 #include <csignal>
@@ -410,8 +410,10 @@ void MemorySystem::serialize(Archive& ar, const unsigned int file_version) {
 
 SERIALIZE_IMPL(MemorySystem)
 
-void MemorySystem::SetCurrentPageTable(std::shared_ptr<PageTable> page_table) {
-    impl->current_page_table = page_table;
+void MemorySystem::SetCurrentPageTable(const std::shared_ptr<PageTable>& page_table) {
+    if (impl->current_page_table != page_table) {
+        impl->current_page_table = page_table;
+    }
 }
 
 std::shared_ptr<PageTable> MemorySystem::GetCurrentPageTable() const {
