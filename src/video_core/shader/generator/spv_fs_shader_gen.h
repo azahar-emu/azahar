@@ -59,9 +59,6 @@ private:
     /// Writes the code to emulate gas rendering
     void WriteGas();
 
-    /// Writes the code to emulate shadow-map rendering
-    void WriteShadow();
-
     /// Writes the code to emulate the specified TEV stage
     void WriteTevStage(s32 index);
 
