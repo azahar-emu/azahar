@@ -509,7 +509,7 @@ void FragmentModule::WriteLighting() {
         }
 
         // If enabled, compute distance attenuation value
-        Id dist_atten{ConstF32(1.f)};
+        Id dist_atten{ConstF16(1.f)};
         if (light_config.dist_atten_enable) {
             const Id dist_atten_scale{GetLightMember(7)};
             const Id dist_atten_bias{GetLightMember(6)};
