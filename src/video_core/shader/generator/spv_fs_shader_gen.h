@@ -59,6 +59,9 @@ private:
     /// Writes the code to emulate gas rendering
     void WriteGas();
 
+    /// Writes the code to emulate shadow-map rendering
+    void WriteShadow();
+
     /// Writes the code to emulate the specified TEV stage
     void WriteTevStage(s32 index);
 
@@ -312,6 +315,9 @@ private:
     void DefineEntryPoint();
     void DefineUniformStructs();
     void DefineInterface();
+    void DefineShadowHelpers();
+    Id EncodeShadow(Id pixel);
+    Id DecodeShadow(Id pixel);
     Id CompareShadow(Id pixel, Id z);
 
 private:
@@ -319,6 +325,7 @@ private:
     const Profile& profile;
 
     bool use_fragment_shader_barycentric{};
+    bool use_fragment_shader_interlock{};
     bool use_float16{};
 
     Id void_id{};
@@ -341,6 +348,7 @@ private:
     Id image_cube_id{};
     Id image_buffer_id{};
     Id image2d_u32_id{};
+    Id shadow_buffer_u32_id{};
     Id sampler_id{};
     Id shader_data_id{};
 
@@ -359,6 +367,7 @@ private:
     Id tex0_id{};
     Id tex1_id{};
     Id tex2_id{};
+    Id shadow_buffer{};
     Id texture_buffer_lut_lf_id{};
     Id texture_buffer_lut_rg_id{};
     Id texture_buffer_lut_rgba_id{};
@@ -382,9 +391,92 @@ private:
     Id alpha_results_3{};
 
     Id sample_tex_unit_func[NUM_TEX_UNITS]{};
+    Id write_shadow_func{};
+    Id update_shadow_func{};
     Id noise1d_table{};
     Id noise2d_table{};
     Id lut_offsets{};
+
+    void If(auto&& if_cond, auto&& if_body) {
+        const Id if_header{OpLabel()};
+        const Id if_body_block{OpLabel()};
+        const Id merge{OpLabel()};
+
+        // Start the if-statement
+        OpBranch(if_header);
+
+        // If header: Declares the merge block and branches to the if-body or else-body
+        AddLabel(if_header);
+        const Id cond{if_cond()};
+        OpSelectionMerge(merge, spv::SelectionControlMask::MaskNone);
+        OpBranchConditional(cond, if_body_block, merge);
+
+        // If body: Executes when the condition is true
+        AddLabel(if_body_block);
+        if_body();
+        OpBranch(merge);
+
+        // Merge block: Execution resumes here after the if-statement is finished
+        AddLabel(merge);
+    }
+
+    void IfElse(auto&& if_cond, auto&& if_body, auto&& else_body) {
+        const Id if_header{OpLabel()};
+        const Id if_body_block{OpLabel()};
+        const Id else_body_block{OpLabel()};
+        const Id merge{OpLabel()};
+
+        // Start the if-statement
+        OpBranch(if_header);
+
+        // If header: Declares the merge block and branches to the if-body or else-body
+        AddLabel(if_header);
+        const Id cond{if_cond()};
+        OpSelectionMerge(merge, spv::SelectionControlMask::MaskNone);
+        OpBranchConditional(cond, if_body_block, else_body_block);
+
+        // If body: Executes when the condition is true
+        AddLabel(if_body_block);
+        if_body();
+        OpBranch(merge);
+
+        // Else body: Executes when the condition is false
+        AddLabel(else_body_block);
+        else_body();
+        OpBranch(merge);
+
+        // Merge block: Execution resumes here after the if-statement is finished
+        AddLabel(merge);
+    }
+
+    // Emits a do-while loop with the provided body and condition lambdas
+    void DoWhile(auto&& while_body, auto&& while_cond) {
+        const Id header{OpLabel()};
+        const Id body{OpLabel()};
+        const Id continue_block{OpLabel()};
+        const Id merge{OpLabel()};
+
+        // Start the loop
+        OpBranch(header);
+
+        // Loop header: Declares the merge and continue blocks, and branches to the loop body
+        AddLabel(header);
+        OpLoopMerge(merge, continue_block, spv::LoopControlMask::MaskNone);
+        OpBranch(body);
+
+        // Loop body: Executes at least once
+        AddLabel(body);
+        while_body();
+        OpBranch(continue_block);
+
+        // Continue block: Execution resumes here after the loop body is finished
+        AddLabel(continue_block);
+        const Id cond{while_cond()};
+        OpBranchConditional(cond, header, merge);
+
+        // Merge block: Execution resumes here after the loop is finished
+        AddLabel(merge);
+    };
 };
 
 /**

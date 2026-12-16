@@ -422,7 +422,6 @@ struct FSConfig {
     [[nodiscard]] bool UsesSpirvIncompatibleConfig() const {
         const auto texture0_type = texture.texture0_type.Value();
         return texture0_type == Pica::TexturingRegs::TextureConfig::ShadowCube ||
-               framebuffer.shadow_rendering.Value() ||
                // Min/max blend emulation is only implemented in the GLSL generator.
                framebuffer.requested_rgb_blend.RequiresMinMaxEmulation() ||
                framebuffer.requested_alpha_blend.RequiresMinMaxEmulation();
