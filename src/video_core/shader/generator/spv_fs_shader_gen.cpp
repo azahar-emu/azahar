@@ -84,7 +84,8 @@ void FragmentModule::Generate() {
     }
 
     if (config.framebuffer.shadow_rendering) {
-        WriteShadow();
+        OpFunctionCall(TypeVoid(), write_shadow_func, depth,
+                       ToF32(OpCompositeExtract(f16_id, combiner_output, 1)));
     } else {
         OpStore(gl_frag_depth_id, depth);
 
@@ -221,11 +222,6 @@ void FragmentModule::WriteGas() {
 
     OpReturn();
     OpFunctionEnd();
-}
-
-void FragmentModule::WriteShadow() {
-    OpFunctionCall(TypeVoid(), write_shadow_func, depth,
-                   ToF32(OpCompositeExtract(f16_id, combiner_output, 1)));
 }
 
 void FragmentModule::WriteLighting() {
