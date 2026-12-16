@@ -56,13 +56,14 @@ precision mediump samplerBuffer;
 precision mediump uimage2D;
 #endif // GL_FRAGMENT_PRECISION_HIGH
 #endif // GL_ES
+)";
 
+constexpr static std::string_view fast_precision_header = R"(
 #if USE_FLOAT16
 #define medp mediump
 #else
 #define medp
 #endif // USE_FLOAT16
-
 )";
 
 constexpr static std::string_view FSUniformBlockDef = R"(
@@ -1304,15 +1305,17 @@ void FragmentModule::DefineExtensions() {
     }
 
     if (!profile.is_vulkan) {
-
-        if (profile.has_float16) {
-            out += "#define USE_FLOAT16 1\n";
-        } else {
-            out += "#define USE_FLOAT16 0\n";
-        }
-
         out += fragment_shader_precision_OES;
     }
+
+    // Fast precision
+    if (profile.has_float16) {
+        out += "#define USE_FLOAT16 1\n";
+    } else {
+        out += "#define USE_FLOAT16 0\n";
+    }
+
+    out += fast_precision_header;
 }
 
 void FragmentModule::DefineInterface() {
