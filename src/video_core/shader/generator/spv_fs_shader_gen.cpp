@@ -932,20 +932,17 @@ void FragmentModule::DefineShadowHelpers() {
 }
 
 Id FragmentModule::EncodeShadow(Id pixel) {
-    return OpBitwiseOr(
-        u32_id,
-        // d24
-        OpShiftLeftLogical(u32_id, OpCompositeExtract(u32_id, pixel, 0), ConstS32(8)),
-        // s8
-        OpCompositeExtract(u32_id, pixel, 1));
+    const Id d24{OpCompositeExtract(u32_id, pixel, 0)};
+    const Id s8{OpCompositeExtract(u32_id, pixel, 1)};
+    return OpBitFieldInsert(u32_id, s8, d24, ConstU32(8u), ConstU32(24u));
 }
 
 Id FragmentModule::DecodeShadow(Id pixel) {
     return OpCompositeConstruct(u32vec_ids.Get(2),
                                 // d24
-                                OpShiftRightLogical(u32_id, pixel, ConstS32(8)),
+                                OpBitFieldUExtract(u32_id, pixel, ConstU32(8u), ConstU32(24u)),
                                 // s8
-                                OpBitwiseAnd(u32_id, pixel, ConstU32(255u)));
+                                OpBitFieldUExtract(u32_id, pixel, ConstU32(0u), ConstU32(8u)));
 }
 
 Id FragmentModule::CompareShadow(Id pixel, Id z) {
