@@ -75,6 +75,33 @@ constexpr Result ResultRegsInvalidSize(ErrorDescription::InvalidSize, ErrorModul
                                        ErrorSummary::InvalidArgument,
                                        ErrorLevel::Usage); // 0xE0E02BEC
 
+u16 GasAccMaxReciprocal(u16 value) {
+    // Reciprocal calculation, done with bit perfect accuracy as the real GSP does.
+    if (value == 0 || (value & 0x8000) != 0) {
+        return value;
+    }
+    s32 exponent = 15 - static_cast<s32>(value >> 10);
+    u32 remainder = 0x4000;
+    u32 divisor = (value & 0x3FF) << 4 | 0x4000;
+    u32 quotient = 0;
+    for (u32 bit = 0x4000; bit != 0; bit >>= 1, divisor >>= 1) {
+        if (divisor <= remainder) {
+            remainder -= divisor;
+            quotient |= bit;
+        }
+    }
+    quotient >>= 4;
+    while ((quotient & 0x400) == 0) {
+        quotient <<= 1;
+        exponent--;
+    }
+    exponent += 15;
+    if (exponent < 0) {
+        return 0;
+    }
+    return static_cast<u16>((quotient & 0x3FF) | static_cast<u32>(exponent) << 10);
+}
+
 u32 GSP_GPU::GetUnusedThreadId() const {
     for (u32 id = 0; id < MaxGSPThreads; ++id) {
         if (!used_thread_ids[id]) {
@@ -870,6 +897,13 @@ void GSP_GPU::TriggerCmdReqQueue(Kernel::HLERequestContext& ctx) {
         // Decode and execute command
         system.perf_stats->BeginGPUProcessing();
         const Result result = gpu.Execute(command);
+        // GSP sets GPUREG_GAS_ACCMAX to the reciprocal of the gas accumulation max when a list
+        // with this flag completes. For performance reasons, the hardware renderers keep the max on
+        // the host GPU until something reads it, and compute the reciprocal there.
+        if (command.id == CommandId::SubmitCmdList &&
+            (command.submit_gpu_cmdlist.flags & SubmitCmdListCommand::FlagUpdateGasAcc)) {
+            gpu.UpdateGasAccMax();
+        }
         system.perf_stats->EndGPUProcessing();
 
         // The GSP module stores the error of a failed command and keeps going.

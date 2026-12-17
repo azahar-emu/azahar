@@ -2,6 +2,7 @@
 // Licensed under GPLv3 or any later version
 // Refer to the LICENSE.txt file included.
 
+#include <atomic>
 #include <boost/container/static_vector.hpp>
 #include "common/logging/log.h"
 #include "common/microprofile.h"
@@ -19,6 +20,7 @@
 
 namespace SwRenderer {
 
+using Pica::f16;
 using Pica::f24;
 using Pica::FramebufferRegs;
 using Pica::RasterizerRegs;
@@ -344,6 +346,14 @@ void RasterizerSoftware::ProcessTriangle(const Vertex& v0, const Vertex& v1, con
 
     fb.Bind();
 
+    // Largest plain density written by gas accumulation, as float16 bits that order as integers
+    const bool gas_accumulation = regs.framebuffer.IsGasAccumulation();
+    if (gas_accumulation && pica.gas.acc_max_reset) {
+        pica.gas.acc_max_reset = false;
+        pica.SetGasAccMaxFeedback(0);
+    }
+    std::atomic<u32> gas_acc_max = pica.gas.acc_max_feedback;
+
     // Enter rasterization loop, starting at the center of the topleft bounding box corner.
     // TODO: Not sure if looping through x first might be faster
     for (u16 y = min_y + 8; y < max_y; y += 0x10) {
@@ -501,6 +511,17 @@ void RasterizerSoftware::ProcessTriangle(const Vertex& v0, const Vertex& v1, con
                                    secondary_fragment_color);
 
                 const auto& output_merger = regs.framebuffer.output_merger;
+                if (gas_accumulation) {
+                    // Every fragment accumulates its red channel, the output merger is skipped
+                    const u32 depth_int = static_cast<u32>(depth * 0xFFFFFF);
+                    const u32 plain =
+                        fb.DrawGasPixel(fb_x >> 4, fb_y >> 4, depth_int, combiner_output.r());
+                    u32 current = gas_acc_max.load(std::memory_order_relaxed);
+                    while (plain > current && !gas_acc_max.compare_exchange_weak(
+                                                  current, plain, std::memory_order_relaxed)) {
+                    }
+                    continue;
+                }
                 if (output_merger.fragment_operation_mode ==
                     FramebufferRegs::FragmentOperationMode::Shadow) {
                     const u32 depth_int = static_cast<u32>(depth * 0xFFFFFF);
@@ -528,6 +549,10 @@ void RasterizerSoftware::ProcessTriangle(const Vertex& v0, const Vertex& v1, con
         sw_workers.QueueWork(std::move(process_scanline));
     }
     sw_workers.WaitForRequests();
+
+    if (gas_accumulation) {
+        pica.SetGasAccMaxFeedback(static_cast<u16>(gas_acc_max.load()));
+    }
 }
 
 std::array<Common::Vec4<u8>, 4> RasterizerSoftware::TextureColor(
@@ -801,6 +826,45 @@ Common::Vec4<u8> RasterizerSoftware::WriteTevConfig(
             }
         };
 
+        if (tev_stage_index == 5 && regs.texturing.fog_mode == TexturingRegs::FogMode::Gas) {
+            // On hardware, the gas unit ignores the output of the TEV combiner. Instead the TEV
+            // stage 5 is used to tell the gas unit which source to sample directly. The gas word
+            // comes from slot 2 when the sources of slots 1 and 2 are both below 8, otherwise from
+            // slot 3, with the one-minus bit of the operand ignored. The previous stage output and
+            // the combiner buffer read as zero.
+            using ColorModifier = TexturingRegs::TevStageConfig::ColorModifier;
+            using AlphaModifier = TexturingRegs::TevStageConfig::AlphaModifier;
+            const auto gas_slot = [](Source source1, Source source2) -> u32 {
+                return static_cast<u32>(source1) < 8 && static_cast<u32>(source2) < 8 ? 1 : 2;
+            };
+            const auto gas_source = [&](Source source) -> Common::Vec4<u8> {
+                return source == Source::Previous || source == Source::PreviousBuffer
+                           ? Common::Vec4<u8>{0, 0, 0, 0}
+                           : get_source(source);
+            };
+            const std::array color_sources = {tev_stage.color_source1.Value(),
+                                              tev_stage.color_source2.Value(),
+                                              tev_stage.color_source3.Value()};
+            const std::array color_modifiers = {tev_stage.color_modifier1.Value(),
+                                                tev_stage.color_modifier2.Value(),
+                                                tev_stage.color_modifier3.Value()};
+            const std::array alpha_sources = {tev_stage.alpha_source1.Value(),
+                                              tev_stage.alpha_source2.Value(),
+                                              tev_stage.alpha_source3.Value()};
+            const std::array alpha_modifiers = {tev_stage.alpha_modifier1.Value(),
+                                                tev_stage.alpha_modifier2.Value(),
+                                                tev_stage.alpha_modifier3.Value()};
+            const u32 color_slot = gas_slot(color_sources[0], color_sources[1]);
+            const u32 alpha_slot = gas_slot(alpha_sources[0], alpha_sources[1]);
+            const Common::Vec3<u8> gas_color = GetColorModifier(
+                static_cast<ColorModifier>(static_cast<u32>(color_modifiers[color_slot]) & ~1u),
+                gas_source(color_sources[color_slot]));
+            const u8 gas_alpha = GetAlphaModifier(
+                static_cast<AlphaModifier>(static_cast<u32>(alpha_modifiers[alpha_slot]) & ~1u),
+                gas_source(alpha_sources[alpha_slot]));
+            return WriteGas(gas_color, gas_alpha, combiner_output.r());
+        }
+
         /**
          * Color combiner
          * NOTE: Not sure if the alpha combiner might use the color output of the previous
@@ -887,6 +951,73 @@ void RasterizerSoftware::WriteFog(float depth, Common::Vec4<u8>& combiner_output
                                                  (1.0f - fog_factor) * fog_color[i]);
         }
     }
+}
+
+Common::Vec4<u8> RasterizerSoftware::WriteGas(const Common::Vec3<u8>& gas_color, u8 gas_alpha,
+                                              u8 planar_factor) const {
+    using GasLutInput = FramebufferRegs::GasLutInput;
+    const auto& gas = regs.framebuffer.gas;
+
+    // The gas word holds the plain density in alpha and blue, the depth density in green and red
+    const u16 plain_density = static_cast<u16>(gas_alpha << 8 | gas_color.b());
+    const u16 depth_density = static_cast<u16>(gas_color.g() << 8 | gas_color.r());
+
+    const auto to_unorm8 = [](f32 value) -> u32 {
+        if (std::isnan(value) || value >= 1.0f) {
+            return 255;
+        }
+        return value > 0.0f ? static_cast<u32>(value * 256.0f) : 0;
+    };
+    const u16 density_value =
+        regs.texturing.gas_shading_density_src == TexturingRegs::GasShadingDensitySrc::DepthDensity
+            ? depth_density
+            : plain_density;
+    const u32 density = to_unorm8(f16::FromRaw(density_value).ToFloat32() *
+                                  f16::FromRaw(regs.texturing.gas_acc_max).ToFloat32());
+
+    u32 lut_input = density;
+    if (gas.light_z_color.lut_input == GasLutInput::LightFactor) {
+        const auto intensity = [density](const auto& light, u32 factor) {
+            const u32 perturbation = 255 - (light.density_attenuation.Value() * density >> 8);
+            const u32 mix = factor * perturbation >> 8;
+            return (light.min_intensity.Value() * (255 - mix) >> 8) +
+                   (light.max_intensity.Value() * mix >> 8);
+        };
+        lut_input = std::min(intensity(gas.light_xy, planar_factor) +
+                                 intensity(gas.light_z, gas.light_z_color.z_shading_effect.Value()),
+                             255u);
+    }
+
+    // Interpolate towards the next color with a sign and magnitude difference
+    const u32 index = lut_input >> 5;
+    const u32 fraction = lut_input & 31;
+    const auto color = pica.gas.color_table[index];
+    const auto diff = pica.gas.color_diff_table[index];
+    const auto interpolate = [fraction](u32 value, u32 difference) -> u8 {
+        const s32 delta = static_cast<s32>(2 * ((difference & 0x7F) * fraction >> 5));
+        const s32 result = static_cast<s32>(value) + ((difference & 0x80) ? -delta : delta);
+        return static_cast<u8>(std::clamp(result, 0, 255));
+    };
+
+    // The alpha is the fog LUT looked up with the attenuated depth density
+    u8 alpha;
+    f32 alpha_input = f16::FromRaw(depth_density).ToFloat32() *
+                      f16::FromRaw(regs.texturing.gas_attenuation).ToFloat32();
+    if (std::isnan(alpha_input)) {
+        alpha = 255;
+    } else if (alpha_input <= 0.0f) {
+        alpha = 0;
+    } else {
+        alpha_input = std::min(alpha_input, 1.0f - 1.0f / (1 << 20)) * 128.0f;
+        const u32 fog_index = static_cast<u32>(alpha_input);
+        const auto& entry = pica.fog.lut[fog_index];
+        const f32 value = static_cast<f32>(entry.value.Value()) +
+                          static_cast<f32>(entry.difference.Value()) * (alpha_input - fog_index);
+        alpha = static_cast<u8>(std::clamp(static_cast<s32>(value) >> 3, 0, 255));
+    }
+
+    return {interpolate(color.r, diff.r), interpolate(color.g, diff.g),
+            interpolate(color.b, diff.b), alpha};
 }
 
 bool RasterizerSoftware::DoAlphaTest(u8 alpha) const {

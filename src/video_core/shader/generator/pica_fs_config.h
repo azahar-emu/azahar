@@ -81,6 +81,7 @@ struct FramebufferConfig {
         /// Color buffer format, only stored for the titles that need the accurate color truncation
         BitField<12, 3, Pica::FramebufferRegs::ColorFormat> color_format;
         BitField<15, 1, u32> truncate_color;
+        BitField<16, 1, u32> gas_accumulation;
     };
     BlendConfig requested_rgb_blend{};
     BlendConfig requested_alpha_blend{};
@@ -109,8 +110,9 @@ struct FramebufferConfig {
             // fields
             FIELD_HASH(alpha_test_func), FIELD_HASH(scissor_test_mode), FIELD_HASH(depthmap_enable),
             FIELD_HASH(logic_op), FIELD_HASH(shadow_rendering), FIELD_HASH(alphablend_enable),
-            FIELD_HASH(color_format), FIELD_HASH(truncate_color), FIELD_HASH(requested_rgb_blend),
-            FIELD_HASH(requested_alpha_blend), FIELD_HASH(requested_logic_op),
+            FIELD_HASH(color_format), FIELD_HASH(truncate_color), FIELD_HASH(gas_accumulation),
+            FIELD_HASH(requested_rgb_blend), FIELD_HASH(requested_alpha_blend),
+            FIELD_HASH(requested_logic_op),
 
             // nested layout
             BlendConfig::StructHash());
@@ -149,6 +151,16 @@ struct TevStageConfigRaw {
 };
 static_assert(std::has_unique_object_representations_v<TevStageConfigRaw>);
 
+/// On hardware, the gas unit uses the TEV stage 5 configuration to determine where to read
+/// the gas word from (and discards the TEV combiner result completely). The gas unit reads its gas
+/// word from slot 2 (index 1) when the sources of slots 1 and 2 are both below 8, otherwise from
+/// slot 3 (index 2). The previous stage output and the combiner buffer read as zero there, and the
+/// "one-minus" mode is ignored.
+constexpr u32 GasWordSlot(Pica::TexturingRegs::TevStageConfig::Source source1,
+                          Pica::TexturingRegs::TevStageConfig::Source source2) {
+    return static_cast<u32>(source1) < 8 && static_cast<u32>(source2) < 8 ? 1 : 2;
+}
+
 union TextureBorder {
     u32 raw{};
     BitField<0, 1, u32> enable_s;
@@ -173,7 +185,7 @@ union TextureBorder {
 static_assert(std::has_unique_object_representations_v<TextureBorder>);
 
 struct TextureConfig {
-    explicit TextureConfig(const Pica::TexturingRegs& regs);
+    explicit TextureConfig(const Pica::RegsInternal& regs);
 
     void Normalize();
 
@@ -185,6 +197,7 @@ struct TextureConfig {
         BitField<12, 3, Pica::TexturingRegs::FogMode> fog_mode;
         BitField<15, 1, u32> fog_flip;
         BitField<16, 1, u32> shadow_texture_orthographic;
+        BitField<17, 1, u32> gas_accumulation;
     };
     std::array<TextureBorder, 3> texture_border_color{};
     std::array<TevStageConfigRaw, 6> tev_stages{};
@@ -223,8 +236,8 @@ struct TextureConfig {
                                    FIELD_HASH(texture0_type), FIELD_HASH(texture2_use_coord1),
                                    FIELD_HASH(combiner_buffer_input), FIELD_HASH(fog_mode),
                                    FIELD_HASH(fog_flip), FIELD_HASH(shadow_texture_orthographic),
-                                   FIELD_HASH(texture_border_color), FIELD_HASH(tev_stages),
-                                   FIELD_HASH(requested_wrap),
+                                   FIELD_HASH(gas_accumulation), FIELD_HASH(texture_border_color),
+                                   FIELD_HASH(tev_stages), FIELD_HASH(requested_wrap),
 
                                    // nested layout
                                    TextureBorder::StructHash(), TevStageConfigRaw::StructHash(),
@@ -422,6 +435,9 @@ struct FSConfig {
     [[nodiscard]] bool UsesSpirvIncompatibleConfig() const {
         const auto texture0_type = texture.texture0_type.Value();
         return texture0_type == Pica::TexturingRegs::TextureConfig::ShadowCube ||
+               // Gas is only implemented in the GLSL generator.
+               framebuffer.gas_accumulation.Value() ||
+               texture.fog_mode == Pica::TexturingRegs::FogMode::Gas ||
                // Min/max blend emulation is only implemented in the GLSL generator.
                framebuffer.requested_rgb_blend.RequiresMinMaxEmulation() ||
                framebuffer.requested_alpha_blend.RequiresMinMaxEmulation();

@@ -31,9 +31,24 @@ public:
     void SetFreeCam(const std::array<f32, 16>& matrix, bool skip_2d) override;
 #endif
 
+    bool UpdateGasAccMax() override;
+    void SyncGasFeedback() override;
+
 protected:
     /// Sync vertex and framgent uniforms from PICA registers
     void SyncDrawUniforms();
+
+    /// Restarts the gas density max or loads it into the host GPU before an accumulation draw
+    void PrepareGasAccumulation();
+
+    /// Writes the gas density max that the next accumulation starts from
+    virtual void WriteGasFeedback(u16 value) = 0;
+
+    /// Copies the gas density max to the copy that the shading pass reads
+    virtual void CopyGasFeedback() = 0;
+
+    /// Reads the gas density max and its copy from the host GPU
+    virtual std::array<u16, 2> ReadGasFeedback() = 0;
 
 protected:
     /// Structure that the hardware rendered vertices are composed of
@@ -74,6 +89,11 @@ protected:
     Pica::Shader::Generator::FSUniformData fs_data{};
     bool vs_data_dirty = true;
     bool fs_data_dirty = true;
+
+    /// The host GPU holds a newer gas density max than GPUREG_GAS_ACCMAX_FEEDBACK
+    bool gas_feedback_on_gpu = false;
+    /// GPUREG_GAS_ACCMAX is the reciprocal of the copy of the gas density max on the host GPU
+    bool gas_acc_max_on_gpu = false;
 };
 
 } // namespace VideoCore

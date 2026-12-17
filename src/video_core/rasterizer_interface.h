@@ -74,6 +74,15 @@ public:
         return false;
     }
 
+    /// Called when GSP updates GPUREG_GAS_ACCMAX from the gas accumulation feedback. Returns true
+    /// when the feedback is on the host GPU, and the GPUREG_GAS_ACCMAX register has been updated.
+    virtual bool UpdateGasAccMax() {
+        return false;
+    }
+
+    /// Writes the gas accumulation feedback kept by the host GPU back to the PICA registers
+    virtual void SyncGasFeedback() {}
+
     /// Attempt to draw using hardware shaders
     virtual bool AccelerateDrawBatch([[maybe_unused]] bool is_indexed) {
         return false;

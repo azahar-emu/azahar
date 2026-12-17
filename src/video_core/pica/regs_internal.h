@@ -1,6 +1,6 @@
-// Copyright 2017-2025 Citra Emulator Project / Azahar Emulator Project
-// Licensed under GPLv2 or any later version
-// Refer to the misc/licenses/gplv2.txt file included.
+// Copyright 2017-2026 Citra Emulator Project / Azahar Emulator Project
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
 
 #pragma once
 
@@ -92,6 +92,8 @@ ASSERT_REG_POSITION(texturing.tev_stage3, 0xd8);
 ASSERT_REG_POSITION(texturing.tev_combiner_buffer_input, 0xe0);
 ASSERT_REG_POSITION(texturing.fog_mode, 0xe0);
 ASSERT_REG_POSITION(texturing.fog_color, 0xe1);
+ASSERT_REG_POSITION(texturing.gas_attenuation, 0xe4);
+ASSERT_REG_POSITION(texturing.gas_acc_max, 0xe5);
 ASSERT_REG_POSITION(texturing.fog_lut_offset, 0xe6);
 ASSERT_REG_POSITION(texturing.fog_lut_data, 0xe8);
 ASSERT_REG_POSITION(texturing.tev_stage4, 0xf0);
@@ -101,6 +103,12 @@ ASSERT_REG_POSITION(texturing.tev_combiner_buffer_color, 0xfd);
 ASSERT_REG_POSITION(framebuffer, 0x100);
 ASSERT_REG_POSITION(framebuffer.output_merger, 0x100);
 ASSERT_REG_POSITION(framebuffer.framebuffer, 0x110);
+ASSERT_REG_POSITION(framebuffer.gas, 0x120);
+ASSERT_REG_POSITION(framebuffer.gas.lut_index, 0x123);
+ASSERT_REG_POSITION(framebuffer.gas.lut_data, 0x124);
+ASSERT_REG_POSITION(framebuffer.gas.acc_max_feedback, 0x125);
+ASSERT_REG_POSITION(framebuffer.gas.delta_z_depth, 0x126);
+ASSERT_REG_POSITION(framebuffer.shadow, 0x130);
 
 ASSERT_REG_POSITION(lighting, 0x140);
 

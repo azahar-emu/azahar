@@ -58,6 +58,9 @@ OpenGLState::OpenGLState() {
 
     color_buffer.texture_2d = 0;
 
+    gas_depth.texture_2d = 0;
+    gas_depth.sampler = 0;
+
     texture_buffer_lut_lf.texture_buffer = 0;
     texture_buffer_lut_rg.texture_buffer = 0;
     texture_buffer_lut_rgba.texture_buffer = 0;
@@ -256,6 +259,15 @@ void OpenGLState::Apply() const {
         glBindTexture(GL_TEXTURE_2D, color_buffer.texture_2d);
     }
 
+    // Gas depth
+    if (gas_depth.texture_2d != cur_state.gas_depth.texture_2d) {
+        glActiveTexture(TextureUnits::TextureGasDepth.Enum());
+        glBindTexture(GL_TEXTURE_2D, gas_depth.texture_2d);
+    }
+    if (gas_depth.sampler != cur_state.gas_depth.sampler) {
+        glBindSampler(TextureUnits::TextureGasDepth.id, gas_depth.sampler);
+    }
+
     // Shadow Images
     if (image_shadow_buffer != cur_state.image_shadow_buffer) {
         glBindImageTexture(ImageUnits::ShadowBuffer, image_shadow_buffer, 0, GL_FALSE, 0,
@@ -377,6 +389,8 @@ OpenGLState& OpenGLState::ResetTexture(GLuint handle) {
         texture_buffer_lut_rg.texture_buffer = 0;
     if (texture_buffer_lut_rgba.texture_buffer == handle)
         texture_buffer_lut_rgba.texture_buffer = 0;
+    if (gas_depth.texture_2d == handle)
+        gas_depth.texture_2d = 0;
     if (image_shadow_buffer == handle)
         image_shadow_buffer = 0;
     if (image_shadow_texture_px == handle)
@@ -399,6 +413,9 @@ OpenGLState& OpenGLState::ResetSampler(GLuint handle) {
         if (unit.sampler == handle) {
             unit.sampler = 0;
         }
+    }
+    if (gas_depth.sampler == handle) {
+        gas_depth.sampler = 0;
     }
     return *this;
 }

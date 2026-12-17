@@ -19,6 +19,8 @@
 #include "video_core/renderer_vulkan/vk_scheduler.h"
 #include "video_core/texture/texture_decode.h"
 
+#include <vk_mem_alloc.h>
+
 namespace Vulkan {
 
 namespace {
@@ -112,6 +114,26 @@ RasterizerVulkan::RasterizerVulkan(Memory::MemorySystem& memory, Pica::PicaCore&
 
     scheduler.RegisterOnSubmit([&renderpass_cache] { renderpass_cache.EndRendering(); });
 
+    // The gas density max, and the copy of it that the gas shading reads. Every accumulated
+    // fragment reads it, so place it in device memory.
+    const VkBufferCreateInfo gas_feedback_info = {
+        .sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
+        .size = 2 * sizeof(u32),
+        .usage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_SRC_BIT |
+                 VK_BUFFER_USAGE_TRANSFER_DST_BIT,
+    };
+    const VmaAllocationCreateInfo gas_feedback_alloc_info = {
+        .usage = VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE,
+    };
+    VkBuffer unsafe_gas_feedback_buffer{};
+    const VkResult gas_feedback_result =
+        vmaCreateBuffer(instance.GetAllocator(), &gas_feedback_info, &gas_feedback_alloc_info,
+                        &unsafe_gas_feedback_buffer, &gas_feedback_allocation, nullptr);
+    ASSERT_MSG(gas_feedback_result == VK_SUCCESS, "Failed allocating the gas feedback buffer");
+    gas_feedback_buffer = vk::Buffer{unsafe_gas_feedback_buffer};
+    WriteGasFeedback(0);
+    CopyGasFeedback();
+
     // Prepare the static buffer descriptor set.
     const auto buffer_set = pipeline_cache.Acquire(DescriptorHeapType::Buffer);
     update_queue.AddBuffer(buffer_set, 0, uniform_buffer.Handle(), 0, sizeof(VSPicaUniformData));
@@ -138,10 +160,16 @@ RasterizerVulkan::RasterizerVulkan(Memory::MemorySystem& memory, Pica::PicaCore&
     const auto utility_set = pipeline_cache.Acquire(DescriptorHeapType::Utility);
     update_queue.AddStorageImage(utility_set, 0, null_surface_storage_view);
     update_queue.AddImageSampler(utility_set, 1, 0, null_surface_view, null_sampler.Handle());
+    update_queue.AddImageSampler(utility_set, 2, 0, null_surface_view, null_sampler.Handle());
+    update_queue.AddBuffer(utility_set, 3, gas_feedback_buffer, 0, VK_WHOLE_SIZE,
+                           vk::DescriptorType::eStorageBuffer);
     update_queue.Flush();
 }
 
-RasterizerVulkan::~RasterizerVulkan() = default;
+RasterizerVulkan::~RasterizerVulkan() {
+    // RendererVulkan waits for the device before its rasterizer is destroyed
+    vmaDestroyBuffer(instance.GetAllocator(), gas_feedback_buffer, gas_feedback_allocation);
+}
 
 void RasterizerVulkan::TickFrame() {
     scheduler.WaitWorker();
@@ -569,15 +597,19 @@ bool RasterizerVulkan::Draw(bool accelerate, bool is_indexed) {
     SyncDrawState();
 
     const bool shadow_rendering = regs.framebuffer.IsShadowRendering();
+    const bool gas_accumulation = regs.framebuffer.IsGasAccumulation();
+    const bool color_storage = shadow_rendering || gas_accumulation;
     const bool has_stencil = regs.framebuffer.HasStencil();
 
-    const bool write_color_fb = shadow_rendering || pipeline_info.GetFinalColorWriteMask(instance);
+    const bool write_color_fb = color_storage || pipeline_info.GetFinalColorWriteMask(instance);
     const bool write_depth_fb = pipeline_info.IsDepthWriteEnabled();
     const bool using_color_fb =
         regs.framebuffer.framebuffer.GetColorBufferPhysicalAddress() != 0 && write_color_fb;
+    // Gas accumulation reads the depth buffer without testing or writing it
     const bool using_depth_fb =
         !shadow_rendering && regs.framebuffer.framebuffer.GetDepthBufferPhysicalAddress() != 0 &&
-        (write_depth_fb || regs.framebuffer.output_merger.depth_test_enable != 0 ||
+        (gas_accumulation || write_depth_fb ||
+         regs.framebuffer.output_merger.depth_test_enable != 0 ||
          (has_stencil && pipeline_info.state.depth_stencil.stencil_test_enable));
 
     const auto fb_helper = res_cache.GetFramebufferSurfaces(using_color_fb, using_depth_fb);
@@ -605,6 +637,10 @@ bool RasterizerVulkan::Draw(bool accelerate, bool is_indexed) {
         fs_data.scissor_y1 = scissor_y1;
         fs_data.scissor_y2 = scissor_y2;
         fs_data_dirty = true;
+    }
+
+    if (gas_accumulation) {
+        PrepareGasAccumulation();
     }
 
     // Sync and bind the texture surfaces
@@ -750,7 +786,8 @@ void RasterizerVulkan::SyncTextureUnits(const Framebuffer* framebuffer) {
 }
 
 void RasterizerVulkan::SyncUtilityTextures(const Framebuffer* framebuffer) {
-    const bool shadow_writing = regs.framebuffer.IsShadowRendering();
+    const bool shadow_writing =
+        regs.framebuffer.IsShadowRendering() || regs.framebuffer.IsGasAccumulation();
     bool shadow_reading = !regs.lighting.disable && regs.lighting.config0.enable_shadow;
     // Ensure at least one light is actually using shadows
     if (shadow_reading) {
@@ -783,6 +820,91 @@ void RasterizerVulkan::SyncUtilityTextures(const Framebuffer* framebuffer) {
             update_queue.AddStorageImage(utility_set, 0, null_surface.StorageView());
         }
     }
+
+    const Sampler& null_sampler = res_cache.GetSampler(VideoCore::NULL_SAMPLER_ID);
+    if (regs.framebuffer.IsGasAccumulation() && framebuffer->depth_id) {
+        Surface& depth_surface = res_cache.GetSurface(framebuffer->depth_id);
+        const vk::ImageView depth_view = depth_surface.type == SurfaceType::DepthStencil
+                                             ? depth_surface.DepthView()
+                                             : depth_surface.ImageView();
+        update_queue.AddImageSampler(utility_set, 2, 0, depth_view, null_sampler.Handle());
+    } else {
+        Surface& null_surface = res_cache.GetSurface(VideoCore::NULL_SURFACE_ID);
+        update_queue.AddImageSampler(
+            utility_set, 2, 0,
+            instance.IsNullDescriptorSupported() ? vk::ImageView{} : null_surface.ImageView(),
+            null_sampler.Handle());
+    }
+    update_queue.AddBuffer(utility_set, 3, gas_feedback_buffer, 0, VK_WHOLE_SIZE,
+                           vk::DescriptorType::eStorageBuffer);
+}
+
+void RasterizerVulkan::GasFeedbackBarrier(bool to_transfer) {
+    renderpass_cache.EndRendering();
+    scheduler.Record([to_transfer](vk::CommandBuffer cmdbuf) {
+        constexpr auto shader_access =
+            vk::AccessFlagBits::eShaderRead | vk::AccessFlagBits::eShaderWrite;
+        constexpr auto transfer_access =
+            vk::AccessFlagBits::eTransferRead | vk::AccessFlagBits::eTransferWrite;
+        const vk::MemoryBarrier barrier = {
+            .srcAccessMask = to_transfer ? shader_access : transfer_access,
+            .dstAccessMask = to_transfer ? transfer_access : shader_access,
+        };
+        cmdbuf.pipelineBarrier(to_transfer ? vk::PipelineStageFlagBits::eFragmentShader
+                                           : vk::PipelineStageFlagBits::eTransfer,
+                               to_transfer ? vk::PipelineStageFlagBits::eTransfer
+                                           : vk::PipelineStageFlagBits::eFragmentShader,
+                               vk::DependencyFlagBits::eByRegion, barrier, {}, {});
+    });
+}
+
+void RasterizerVulkan::WriteGasFeedback(u16 value) {
+    GasFeedbackBarrier(true);
+    scheduler.Record([buffer = gas_feedback_buffer, value](vk::CommandBuffer cmdbuf) {
+        const u32 data = value;
+        cmdbuf.updateBuffer(buffer, 0, sizeof(data), &data);
+    });
+    GasFeedbackBarrier(false);
+}
+
+void RasterizerVulkan::CopyGasFeedback() {
+    GasFeedbackBarrier(true);
+    scheduler.Record([buffer = gas_feedback_buffer](vk::CommandBuffer cmdbuf) {
+        const vk::BufferCopy copy = {
+            .srcOffset = 0,
+            .dstOffset = sizeof(u32),
+            .size = sizeof(u32),
+        };
+        cmdbuf.copyBuffer(buffer, buffer, copy);
+    });
+    GasFeedbackBarrier(false);
+}
+
+std::array<u16, 2> RasterizerVulkan::ReadGasFeedback() {
+    std::array<u32, 2> feedback;
+    StreamBuffer& download_buffer = runtime.GetDownloadBuffer();
+    const auto [data, offset, _] = download_buffer.Map(sizeof(feedback), 16);
+
+    GasFeedbackBarrier(true);
+    scheduler.Record([src = gas_feedback_buffer, dst = download_buffer.Handle(),
+                      offset = offset](vk::CommandBuffer cmdbuf) {
+        const vk::BufferCopy copy = {
+            .srcOffset = 0,
+            .dstOffset = offset,
+            .size = sizeof(feedback),
+        };
+        const vk::MemoryBarrier barrier = {
+            .srcAccessMask = vk::AccessFlagBits::eTransferWrite,
+            .dstAccessMask = vk::AccessFlagBits::eHostRead,
+        };
+        cmdbuf.copyBuffer(src, dst, copy);
+        cmdbuf.pipelineBarrier(vk::PipelineStageFlagBits::eTransfer,
+                               vk::PipelineStageFlagBits::eHost, {}, barrier, {}, {});
+    });
+    scheduler.Finish();
+    download_buffer.Commit(sizeof(feedback));
+    std::memcpy(feedback.data(), data, sizeof(feedback));
+    return {static_cast<u16>(feedback[0]), static_cast<u16>(feedback[1])};
 }
 
 void RasterizerVulkan::BindShadowCube(const Pica::TexturingRegs::FullTextureConfig& texture,

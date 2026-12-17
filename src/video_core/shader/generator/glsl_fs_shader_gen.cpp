@@ -114,6 +114,16 @@ layout (binding = 2, std140) uniform fs_data {
     vec4 blend_color;
     vec4 lighting_lut_scale[2];
     vec4 tev_scale[3];
+    uvec4 gas_lut[4];
+    uint gas_light_xy;
+    uint gas_light_z;
+    uint gas_light_z_color;
+    uint gas_delta_z_depth;
+    float gas_attenuation;
+    float gas_acc_max;
+    int gas_acc_max_from_feedback;
+    int gas_depth_density;
+    int gas_depth_d16;
 };
 )";
 
@@ -131,6 +141,7 @@ FragmentModule::FragmentModule(const FSConfig& config_, const UserConfig& user_,
     }
     DefineHelpers();
     DefineShadowHelpers();
+    DefineGasHelpers();
     DefineLightingHelpers();
     DefineProcTexSampler();
     for (u32 i = 0; i < 4; i++) {
@@ -151,7 +162,9 @@ vec4 secondary_fragment_color = vec4(0.0);
 )";
 
     // Do not do any sort of processing if it's obvious we're not going to pass the alpha test
-    if (config.framebuffer.alpha_test_func == FramebufferRegs::CompareFunc::Never) {
+    const bool gas_accumulation = config.framebuffer.gas_accumulation != 0;
+    if (!gas_accumulation &&
+        config.framebuffer.alpha_test_func == FramebufferRegs::CompareFunc::Never) {
         out += "discard; }";
         return out;
     }
@@ -175,25 +188,30 @@ vec4 secondary_fragment_color = vec4(0.0);
            "medp float alpha_results_2 = 0.0;\n"
            "medp float alpha_results_3 = 0.0;\n";
 
-    // Write shader source to emulate PICA TEV stages
-    for (u32 index = 0; index < config.texture.tev_stages.size(); index++) {
+    // Write shader source to emulate PICA TEV stages. In gas shading, the gas unit replaces the
+    // last stage.
+    const bool gas_shading =
+        !gas_accumulation && config.texture.fog_mode == TexturingRegs::FogMode::Gas;
+    const u32 num_tev_stages = static_cast<u32>(config.texture.tev_stages.size());
+    for (u32 index = 0; index < (gas_shading ? num_tev_stages - 1 : num_tev_stages); index++) {
         WriteTevStage(index);
+    }
+
+    if (gas_accumulation) {
+        WriteGasAccumulation();
+        out += '}';
+        return out;
+    }
+    if (gas_shading) {
+        WriteGas();
     }
 
     // Append the alpha test condition
     WriteAlphaTestCondition(config.framebuffer.alpha_test_func);
 
     // Emulate the fog
-    switch (config.texture.fog_mode) {
-    case TexturingRegs::FogMode::Fog:
+    if (config.texture.fog_mode == TexturingRegs::FogMode::Fog) {
         WriteFog();
-        break;
-    case TexturingRegs::FogMode::Gas:
-        WriteGas();
-        // Return early due to unimplemented gas mode
-        return out;
-    default:
-        break;
     }
 
     if (config.framebuffer.shadow_rendering) {
@@ -859,12 +877,84 @@ void FragmentModule::WriteFog() {
 }
 
 void FragmentModule::WriteGas() {
-    // TODO: Implement me
-    LOG_CRITICAL(Render, "Unimplemented gas mode");
-    // Replace the output color with a transparent pixel,
-    // (just discarding the pixel causes graphical issues
-    // in some MH games).
-    out += "color = vec4(0.0); }";
+    using Source = Pica::TexturingRegs::TevStageConfig::Source;
+    using ColorModifier = Pica::TexturingRegs::TevStageConfig::ColorModifier;
+    using AlphaModifier = Pica::TexturingRegs::TevStageConfig::AlphaModifier;
+    const TexturingRegs::TevStageConfig stage = config.texture.tev_stages[5];
+    const std::array color_sources = {stage.color_source1.Value(), stage.color_source2.Value(),
+                                      stage.color_source3.Value()};
+    const std::array color_modifiers = {stage.color_modifier1.Value(),
+                                        stage.color_modifier2.Value(),
+                                        stage.color_modifier3.Value()};
+    const std::array alpha_sources = {stage.alpha_source1.Value(), stage.alpha_source2.Value(),
+                                      stage.alpha_source3.Value()};
+    const std::array alpha_modifiers = {stage.alpha_modifier1.Value(),
+                                        stage.alpha_modifier2.Value(),
+                                        stage.alpha_modifier3.Value()};
+    const u32 color_slot = GasWordSlot(color_sources[0], color_sources[1]);
+    const u32 alpha_slot = GasWordSlot(alpha_sources[0], alpha_sources[1]);
+
+    // The previous stage output and the combiner buffer read as zero, and the one-minus bit of the
+    // operand is ignored
+    const auto reads_zero = [](Source source) {
+        return source == Source::Previous || source == Source::PreviousBuffer;
+    };
+    out += "vec3 gas_rgb = ";
+    if (reads_zero(color_sources[color_slot])) {
+        out += "vec3(0.0)";
+    } else {
+        AppendColorModifier(
+            static_cast<ColorModifier>(static_cast<u32>(color_modifiers[color_slot]) & ~1u),
+            color_sources[color_slot], 5);
+    }
+    out += ";\nfloat gas_alpha = ";
+    if (reads_zero(alpha_sources[alpha_slot])) {
+        out += "0.0";
+    } else {
+        AppendAlphaModifier(
+            static_cast<AlphaModifier>(static_cast<u32>(alpha_modifiers[alpha_slot]) & ~1u),
+            alpha_sources[alpha_slot], 5);
+    }
+    out += ";\ncombiner_output = ShadeGas(uvec4(round(vec4(gas_rgb, gas_alpha) * 255.0)), "
+           "uint(round(combiner_output.r * 255.0)));\n";
+}
+
+void FragmentModule::WriteGasAccumulation() {
+    out += R"(
+uint gas_z = uint(clamp(depth, 0.0, 1.0) * float(0xFFFFFF));
+ivec2 image_coord = ivec2(gl_FragCoord.xy);
+float gas_density = round(combiner_output.r * 255.0) / 256.0;
+uint gas_attenuation_factor = GasAttenuation(gas_z, texelFetch(tex_gas_depth, image_coord, 0).r);
+)";
+
+    if (use_fragment_shader_interlock) {
+        out += R"(
+beginInvocationInterlock();
+uint new_gas = UpdateGas(imageLoad(gas_buffer, image_coord).x, gas_density, gas_attenuation_factor);
+imageStore(gas_buffer, image_coord, uvec4(new_gas));
+endInvocationInterlock();
+)";
+    } else {
+        out += R"(
+uint old = imageLoad(gas_buffer, image_coord).x;
+uint new_gas = 0u;
+uint old2;
+if (!IS_HELPER_INVOCATION) {
+    do {
+        old2 = old;
+        new_gas = UpdateGas(old, gas_density, gas_attenuation_factor);
+    } while ((old = imageAtomicCompSwap(gas_buffer, image_coord, old, new_gas)) != old2);
+}
+)";
+    }
+
+    // Positive float16 values order as integers. Skip the atomic when the max is already larger.
+    out += R"(
+uint gas_plain = new_gas >> 16;
+if (gas_plain > gas_feedback[0]) {
+    atomicMax(gas_feedback[0], gas_plain);
+}
+)";
 }
 
 void FragmentModule::WriteShadow() {
@@ -1259,7 +1349,7 @@ void FragmentModule::DefineExtensions() {
     if (profile.has_separable_shaders) {
         out += "#extension GL_ARB_separate_shader_objects : enable\n";
     }
-    if (config.framebuffer.shadow_rendering) {
+    if (config.framebuffer.shadow_rendering || config.framebuffer.gas_accumulation) {
         use_fragment_shader_interlock = true;
         if (profile.has_fragment_shader_interlock) {
             out += "#extension GL_ARB_fragment_shader_interlock : enable\n";
@@ -1397,6 +1487,16 @@ void FragmentModule::DefineBindingsVK() {
     if (user.use_custom_normal) {
         out += "layout(set = 2, binding = 1) uniform sampler2D tex_normal;\n";
     }
+    if (config.framebuffer.gas_accumulation) {
+        out += "layout(set = 2, binding = 0, r32ui) uniform coherent uimage2D gas_buffer;\n";
+        out += "layout(set = 2, binding = 2) uniform highp sampler2D tex_gas_depth;\n";
+    }
+    if (config.framebuffer.gas_accumulation ||
+        config.texture.fog_mode == TexturingRegs::FogMode::Gas) {
+        out += "layout(set = 2, binding = 3, std430) coherent buffer gas_feedback_buffer {\n"
+               "    uint gas_feedback[2];\n"
+               "};\n";
+    }
 }
 
 void FragmentModule::DefineBindingsGL() {
@@ -1434,6 +1534,16 @@ void FragmentModule::DefineBindingsGL() {
     if (config.framebuffer.shadow_rendering) {
         out += "layout(binding = 6, r32ui) uniform uimage2D shadow_buffer;\n\n";
     }
+    if (config.framebuffer.gas_accumulation) {
+        out += "layout(binding = 6, r32ui) uniform coherent uimage2D gas_buffer;\n";
+        out += "layout(binding = 8) uniform highp sampler2D tex_gas_depth;\n";
+    }
+    if (config.framebuffer.gas_accumulation ||
+        config.texture.fog_mode == TexturingRegs::FogMode::Gas) {
+        out += "layout(binding = 0, std430) coherent buffer gas_feedback_buffer {\n"
+               "    uint gas_feedback[2];\n"
+               "};\n";
+    }
 }
 
 void FragmentModule::DefineHelpers() {
@@ -1467,6 +1577,148 @@ uvec2 DecodeShadow(uint pixel) {
     return uvec2(pixel >> 8, pixel & 0xFFu);
 }
 )";
+}
+
+void FragmentModule::DefineGasHelpers() {
+    if (config.framebuffer.gas_accumulation) {
+        // The gas buffer holds two float16 per pixel, the plain density in the upper half and the
+        // depth density in the lower half. The sums are truncated and denormals flushed to zero.
+        out += R"(
+float DecodeGasDensity(uint value) {
+    uint exponent = (value >> 10) & 0x1Fu;
+    if (exponent == 0u) {
+        return 0.0;
+    }
+    float magnitude = uintBitsToFloat(((exponent + 112u) << 23) | ((value & 0x3FFu) << 13));
+    return (value & 0x8000u) != 0u ? -magnitude : magnitude;
+}
+
+uint EncodeGasDensity(float value) {
+    if (!(value > 0.0)) {
+        return 0u;
+    }
+    uint bits = floatBitsToUint(value);
+    int exponent = int(bits >> 23) - 112;
+    if (exponent <= 0) {
+        return 0u;
+    }
+    if (exponent >= 31) {
+        return 0x7BFFu;
+    }
+    return (uint(exponent) << 10) | ((bits >> 13) & 0x3FFu);
+}
+
+uint GasAttenuation(uint z, float stored_depth) {
+    uint surface_z = gas_depth_d16 != 0 ? uint(round(stored_depth * 65535.0)) << 8
+                                        : uint(round(stored_depth * 16777215.0));
+    uint distance = 0u;
+    if (surface_z > z) {
+        uint high;
+        uint low;
+        umulExtended(surface_z - z, gas_delta_z_depth & 0xFFFFFFu, high, low);
+        distance = high >= 0x10000u ? 0xFFFFu : min((high << 16) | (low >> 16), 0xFFFFu);
+    }
+    switch ((gas_delta_z_depth >> 24) & 3u) {
+    case 0u:
+        return 0u;
+    case 1u:
+        return 0xFFFFu;
+    case 2u:
+        return 0xFFFFu - distance;
+    default:
+        return distance;
+    }
+}
+
+uint UpdateGas(uint pixel, float density, uint attenuation) {
+    uint plain = EncodeGasDensity(DecodeGasDensity(pixel >> 16) + density);
+    float depth_input = DecodeGasDensity(EncodeGasDensity(density * float(attenuation) * (1.0 / 65536.0)));
+    uint depth_density = EncodeGasDensity(DecodeGasDensity(pixel & 0xFFFFu) + depth_input);
+    return (plain << 16) | depth_density;
+}
+)";
+    }
+
+    if (!config.framebuffer.gas_accumulation &&
+        config.texture.fog_mode == TexturingRegs::FogMode::Gas) {
+        // GasAccMaxReciprocal is the bit by bit division of GSP, which shifts the divisor
+        // instead of the remainder
+        out += R"(
+uint GasAccMaxReciprocal(uint value) {
+    if (value == 0u || (value & 0x8000u) != 0u) {
+        return value;
+    }
+    int exponent = 15 - int(value >> 10);
+    uint remainder = 0x4000u;
+    uint divisor = ((value & 0x3FFu) << 4) | 0x4000u;
+    uint quotient = 0u;
+    for (uint bit = 0x4000u; bit != 0u; bit >>= 1) {
+        if (divisor <= remainder) {
+            remainder -= divisor;
+            quotient |= bit;
+        }
+        divisor >>= 1;
+    }
+    quotient >>= 4;
+    while ((quotient & 0x400u) == 0u) {
+        quotient <<= 1;
+        exponent--;
+    }
+    exponent += 15;
+    return exponent < 0 ? 0u : ((quotient & 0x3FFu) | (uint(exponent) << 10));
+}
+
+uint GasIntensity(uint light, uint factor, uint density) {
+    uint perturbation = 255u - ((((light >> 16) & 0xFFu) * density) >> 8);
+    uint mix_factor = (factor * perturbation) >> 8;
+    return (((light & 0xFFu) * (255u - mix_factor)) >> 8) +
+           ((((light >> 8) & 0xFFu) * mix_factor) >> 8);
+}
+
+vec4 ShadeGas(uvec4 word, uint planar_factor) {
+    uint plain_density = (word.a << 8) | word.b;
+    uint depth_density = (word.g << 8) | word.r;
+
+    float acc_max = gas_acc_max_from_feedback != 0
+                        ? unpackHalf2x16(GasAccMaxReciprocal(gas_feedback[1])).x
+                        : gas_acc_max;
+    float x = unpackHalf2x16(gas_depth_density != 0 ? depth_density : plain_density).x * acc_max;
+    uint density = (isnan(x) || x >= 1.0) ? 255u : (x > 0.0 ? uint(x * 256.0) : 0u);
+
+    uint lut_input = density;
+    if ((gas_light_z_color & 0x100u) != 0u) {
+        lut_input = min(GasIntensity(gas_light_xy, planar_factor, density) +
+                            GasIntensity(gas_light_z, gas_light_z_color & 0xFFu, density),
+                        255u);
+    }
+
+    uint index = lut_input >> 5;
+    uint fraction = lut_input & 31u;
+    uint diff = gas_lut[index >> 2][index & 3u];
+    uint color = gas_lut[2u + (index >> 2)][index & 3u];
+    uvec3 shifts = uvec3(0u, 8u, 16u);
+    uvec3 diffs = (uvec3(diff) >> shifts) & 0xFFu;
+    ivec3 delta = ivec3(2u * (((diffs & 0x7Fu) * fraction) >> 5));
+    ivec3 diff_sign = ivec3(1) - 2 * ivec3(diffs >> 7);
+    ivec3 rgb = clamp(ivec3((uvec3(color) >> shifts) & 0xFFu) + diff_sign * delta, 0, 255);
+
+    float alpha_input = unpackHalf2x16(depth_density).x * gas_attenuation;
+    float alpha;
+    if (isnan(alpha_input)) {
+        alpha = 255.0;
+    } else if (alpha_input <= 0.0) {
+        alpha = 0.0;
+    } else {
+        alpha_input = min(alpha_input, 1.0 - 1.0 / 1048576.0) * 128.0;
+        float alpha_index = floor(alpha_input);
+        vec2 entry = texelFetch(texture_buffer_lut_lf, int(alpha_index) + fog_lut_offset).rg;
+        float value = round(entry.r * 2047.0) + round(entry.g * 2047.0) * (alpha_input - alpha_index);
+        alpha = float(clamp(int(value) >> 3, 0, 255));
+    }
+    return vec4(vec3(rgb), alpha) / 255.0;
+}
+)";
+    }
 }
 
 void FragmentModule::DefineLightingHelpers() {

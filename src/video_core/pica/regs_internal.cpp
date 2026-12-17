@@ -1,6 +1,6 @@
-// Copyright 2015-2025 Citra Emulator Project / Azahar Emulator Project
-// Licensed under GPLv2 or any later version
-// Refer to the misc/licenses/gplv2.txt file included.
+// Copyright 2015-2026 Citra Emulator Project / Azahar Emulator Project
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
 
 #include <algorithm>
 #include <iterator>
@@ -183,7 +183,7 @@ static constexpr std::pair<u16, const char*> register_names[] = {
     {0x122, "GPUREG_GAS_LIGHT_Z_COLOR"},
     {0x123, "GPUREG_GAS_LUT_INDEX"},
     {0x124, "GPUREG_GAS_LUT_DATA"},
-
+    {0x125, "GPUREG_GAS_ACCMAX_FEEDBACK"},
     {0x126, "GPUREG_GAS_DELTAZ_DEPTH"},
 
     {0x130, "GPUREG_FRAGOP_SHADOW"},

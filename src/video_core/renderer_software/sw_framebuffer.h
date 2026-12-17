@@ -1,6 +1,6 @@
-// Copyright 2017 Citra Emulator Project
-// Licensed under GPLv2 or any later version
-// Refer to the misc/licenses/gplv2.txt file included.
+// Copyright 2017-2026 Citra Emulator Project / Azahar Emulator Project
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
 
 #pragma once
 
@@ -46,6 +46,9 @@ public:
 
     /// Draws a pixel to the shadow buffer.
     void DrawShadowMapPixel(u32 x, u32 y, u32 depth, u8 stencil) const;
+
+    /// Adds the density to the gas buffer pixel and returns the new plain density (float16).
+    u16 DrawGasPixel(u32 x, u32 y, u32 depth, u8 density) const;
 
 private:
     Memory::MemorySystem& memory;

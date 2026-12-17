@@ -74,16 +74,8 @@ void FragmentModule::Generate() {
     WriteAlphaTestCondition(config.framebuffer.alpha_test_func);
 
     // Emulate the fog
-    switch (config.texture.fog_mode) {
-    case TexturingRegs::FogMode::Fog:
+    if (config.texture.fog_mode == TexturingRegs::FogMode::Fog) {
         WriteFog();
-        break;
-    case TexturingRegs::FogMode::Gas:
-        WriteGas();
-        // Return early due to unimplemented gas mode
-        return;
-    default:
-        break;
     }
 
     if (config.framebuffer.shadow_rendering) {
@@ -213,18 +205,6 @@ void FragmentModule::WriteFog() {
         OpCompositeConstruct(f16vec_ids.Get(3), fog_factor, fog_factor, fog_factor)};
     const Id fog_result{OpFMix(f16vec_ids.Get(3), fog_color, tex_env_rgb, fog_factor_rgb)};
     combiner_output = OpVectorShuffle(f16vec_ids.Get(4), fog_result, combiner_output, 0, 1, 2, 6);
-}
-
-void FragmentModule::WriteGas() {
-    // TODO: Implement me
-    LOG_CRITICAL(Render, "Unimplemented gas mode");
-    // Replace the output color with a transparent pixel,
-    // (just discarding the pixel causes graphical issues
-    // in some MH games).
-    OpStore(color_id, ConstF32(0.f, 0.f, 0.f, 0.f));
-
-    OpReturn();
-    OpFunctionEnd();
 }
 
 void FragmentModule::WriteLighting() {

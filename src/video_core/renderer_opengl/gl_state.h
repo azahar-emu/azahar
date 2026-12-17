@@ -27,6 +27,7 @@ constexpr TextureUnit TextureBufferLUT_RG{4};
 constexpr TextureUnit TextureBufferLUT_RGBA{5};
 constexpr TextureUnit TextureNormalMap{6};
 constexpr TextureUnit TextureColorBuffer{7};
+constexpr TextureUnit TextureGasDepth{8};
 
 } // namespace TextureUnits
 
@@ -118,6 +119,11 @@ public:
     struct {
         GLuint texture_2d; // GL_TEXTURE_BINDING_2D
     } color_buffer;
+
+    struct {
+        GLuint texture_2d; // GL_TEXTURE_BINDING_2D
+        GLuint sampler;    // GL_SAMPLER_BINDING
+    } gas_depth;
 
     // GL_IMAGE_BINDING_NAME
     GLuint image_shadow_buffer;

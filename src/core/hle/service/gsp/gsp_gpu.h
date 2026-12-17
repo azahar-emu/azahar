@@ -101,6 +101,10 @@ constexpr VAddr FRAMEBUFFER_SAVE_AREA_BOTTOM = Memory::VRAM_VADDR + 0x4C7800;
 
 constexpr size_t VRAM_BACKUP_BANK_SIZE = 0x80000;
 
+/// Calculates the float16 reciprocal that GSP writes to GPUREG_GAS_ACCMAX for the
+/// GX_CMDLIST_UPDATE_GAS_ACC flag.
+u16 GasAccMaxReciprocal(u16 value);
+
 class GSP_GPU;
 
 class SessionData : public Kernel::SessionRequestHandler::SessionDataBase {

@@ -47,7 +47,7 @@ void RenderManager::BeginRendering(const Framebuffer* framebuffer,
     // Assigned after BeginRendering is called, so that EndRendering registers barriers properly.
     images = framebuffer->Images();
     aspects = framebuffer->Aspects();
-    shadow_rendering = framebuffer->shadow_rendering;
+    color_storage = framebuffer->color_storage;
 }
 
 void RenderManager::BeginRendering(const RenderPass& new_pass) {
@@ -77,7 +77,7 @@ void RenderManager::EndRendering() {
     }
 
     scheduler.Record([images = images, aspects = aspects,
-                      shadow_rendering = shadow_rendering](vk::CommandBuffer cmdbuf) {
+                      color_storage = color_storage](vk::CommandBuffer cmdbuf) {
         u32 num_barriers = 0;
         vk::PipelineStageFlags pipeline_flags{};
         vk::AccessFlags src_access_flags{};
@@ -88,11 +88,10 @@ void RenderManager::EndRendering() {
             }
             const bool is_color = static_cast<bool>(aspects[i] & vk::ImageAspectFlagBits::eColor);
             if (is_color) {
-                pipeline_flags |= shadow_rendering
-                                      ? vk::PipelineStageFlagBits::eFragmentShader
-                                      : vk::PipelineStageFlagBits::eColorAttachmentOutput;
-                src_access_flags = shadow_rendering ? vk::AccessFlagBits::eShaderWrite
-                                                    : vk::AccessFlagBits::eColorAttachmentWrite;
+                pipeline_flags |= color_storage ? vk::PipelineStageFlagBits::eFragmentShader
+                                                : vk::PipelineStageFlagBits::eColorAttachmentOutput;
+                src_access_flags = color_storage ? vk::AccessFlagBits::eShaderWrite
+                                                 : vk::AccessFlagBits::eColorAttachmentWrite;
             } else {
                 pipeline_flags |= vk::PipelineStageFlagBits::eEarlyFragmentTests |
                                   vk::PipelineStageFlagBits::eLateFragmentTests;
@@ -131,7 +130,7 @@ void RenderManager::EndRendering() {
     pass.render_pass = VK_NULL_HANDLE;
     images = {};
     aspects = {};
-    shadow_rendering = false;
+    color_storage = false;
 
     // The Mali guide recommends flushing at the end of each major renderpass
     // Testing has shown this has a significant effect on rendering performance

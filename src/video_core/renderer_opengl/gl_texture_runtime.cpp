@@ -727,7 +727,7 @@ Framebuffer::Framebuffer(TextureRuntime& runtime, const VideoCore::FramebufferPa
       res_scale{color ? color->res_scale : (depth ? depth->res_scale : 1u)},
       sample_count{color ? color->sample_count : (depth ? depth->sample_count : 1u)} {
 
-    if (shadow_rendering && !color) {
+    if (color_storage && !color) {
         return;
     }
 
@@ -753,7 +753,7 @@ Framebuffer::Framebuffer(TextureRuntime& runtime, const VideoCore::FramebufferPa
     state.draw.draw_framebuffer = framebuffer.handle;
     state.Apply();
 
-    if (shadow_rendering) {
+    if (color_storage) {
         glFramebufferParameteri(GL_DRAW_FRAMEBUFFER, GL_FRAMEBUFFER_DEFAULT_WIDTH,
                                 color->width * res_scale);
         glFramebufferParameteri(GL_DRAW_FRAMEBUFFER, GL_FRAMEBUFFER_DEFAULT_HEIGHT,
