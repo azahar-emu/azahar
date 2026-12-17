@@ -76,8 +76,6 @@ object SettingsFile {
                     val pair = parseLineToKeyValuePair(line) ?: continue
                     val (key, rawValue) = pair
                     val descriptor = findSettingByKey(key) ?: continue
-                    // ignore empty strings, do not load them at all
-                    if (rawValue.isEmpty()) continue
                     loadSettingInto(settings, descriptor, rawValue, isCustomGame)
                 }
             }
@@ -128,8 +126,9 @@ object SettingsFile {
         rawValue: String,
         isCustomGame: Boolean
     ) {
-        // empty strings should be left null regardless of setting interpretation
-        if (rawValue.isEmpty()) return
+        // Skip empty global values and empty non-input settings
+        // Empty per-app input mappings result in unbinding
+        if (rawValue.isEmpty() && (setting !is InputMappingSetting || !isCustomGame)) return
         val value = setting.valueFromString(rawValue) ?: return
         if (isCustomGame) {
             settings.setOverride(setting, value)
