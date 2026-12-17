@@ -22,8 +22,8 @@ void main() {
     ivec2 rect = ivec2(gl_NumWorkGroups.xy) * ivec2(8);
     ivec2 dst_coord = ivec2(gl_GlobalInvocationID.xy);
     ivec2 tex_icoord = src_offset + dst_coord;
-    highp vec2 tex_coord = vec2(tex_icoord) / vec2(extent);
-    highp uint depth_val = uint(texture(depth, tex_coord).x * (exp2(24.0) - 1.0));
+    highp vec2 tex_coord = (vec2(tex_icoord) + vec2(0.5)) / vec2(extent);
+    highp uint depth_val = uint(round(texture(depth, tex_coord).x * (exp2(24.0) - 1.0)));
     lowp uint stencil_val = texture(stencil, tex_coord).x;
     highp uint value = stencil_val | (depth_val << 8);
     staging.pixels[dst_coord.y * rect.x + dst_coord.x] = value;
