@@ -1,3 +1,7 @@
+// Copyright 2026 Citra Emulator Project / Azahar Emulator Project
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
+
 // Copyright 2022 yuzu Emulator Project
 // Licensed under GPLv2 or any later version
 // Refer to the misc/licenses/gplv2.txt file included.
@@ -338,14 +342,42 @@ private:
 
 namespace Common {
 
+template <typename Lock>
+struct StopWaitLock {
+    Lock& user;
+    std::mutex& stop;
+
+    void lock() {
+        user.lock();
+        stop.lock();
+    }
+    void unlock() {
+        stop.unlock();
+        user.unlock();
+    }
+};
+
 template <typename Condvar, typename Lock, typename Pred>
 void CondvarWait(Condvar& cv, Lock& lock, std::stop_token token, Pred pred) {
     if (token.stop_requested()) {
         return;
     }
 
-    std::stop_callback callback(token, [&] { cv.notify_all(); });
-    cv.wait(lock, [&] { return pred() || token.stop_requested(); });
+    // Hold stop_mutex across the stopped check and cv.wait so a stop notification isn't missed.
+    std::mutex stop_mutex;
+    bool stopped = false;
+    std::stop_callback callback(token, [&] {
+        {
+            std::scoped_lock stop_lock{stop_mutex};
+            stopped = true;
+        }
+        cv.notify_all();
+    });
+
+    StopWaitLock<Lock> both{lock, stop_mutex};
+    stop_mutex.lock();
+    cv.wait(both, [&] { return stopped || pred(); });
+    stop_mutex.unlock();
 }
 
 template <typename Rep, typename Period>
