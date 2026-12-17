@@ -4,6 +4,7 @@
 
 #include "common/archives.h"
 #include "common/common_types.h"
+#include "common/file_util.h"
 #include "common/logging/log.h"
 #include "common/string_util.h"
 #include "core/core.h"
@@ -35,10 +36,10 @@ u8 DLP_SRVR::GetSrvrState() {
     return static_cast<u32>(srvr_state);
 }
 
-void DLP_SRVR::InitializeSrvrCommon(u32 shared_mem_size, u8 max_clnts, u32 process_id,
-                                    DLP_Username uname,
-                                    std::shared_ptr<Kernel::SharedMemory> shared_mem,
-                                    std::shared_ptr<Kernel::Event> event) {
+Result DLP_SRVR::InitializeSrvrCommon(u32 shared_mem_size, u8 max_clnts, u32 process_id,
+                                      DLP_Username uname,
+                                      std::shared_ptr<Kernel::SharedMemory> shared_mem,
+                                      std::shared_ptr<Kernel::Event> event) {
     InitializeDlpBase(shared_mem_size, shared_mem, event, uname);
 
     // this gets our mac address, and we will be the host
@@ -54,14 +55,16 @@ void DLP_SRVR::InitializeSrvrCommon(u32 shared_mem_size, u8 max_clnts, u32 proce
     }
 
     if (!CacheContentFileInMemory(process_id)) {
-        LOG_WARNING(
-            Service_DLP,
-            "Unable to load cia file. You will not be able to perform content distribution!");
+        LOG_ERROR(Service_DLP,
+                  "Unable to load cia file. You will not be able to perform content distribution!");
+        FinalizeDlpBase();
+        return Result(8, ErrorModule::DLP, ErrorSummary::Internal, ErrorLevel::Permanent);
     }
 
     std::scoped_lock lock(srvr_state_mutex);
 
     srvr_state = DLP_Srvr_State::Initialized;
+    return ResultSuccess;
 }
 
 bool DLP_SRVR::CacheContentFileInMemory(u32 process_id) {
@@ -73,6 +76,10 @@ bool DLP_SRVR::CacheContentFileInMemory(u32 process_id) {
     }
 
     auto title_info = fs->GetProgramLaunchInfo(process_id);
+    if (title_info.Failed()) {
+        LOG_ERROR(Service_DLP, "Could not get process launch info");
+        return false;
+    }
 
     // get special content index. could have made a new
     // HLE func in FS, but this is so small that it
@@ -104,16 +111,29 @@ bool DLP_SRVR::CacheContentFileInMemory(u32 process_id) {
     const u32 open_attributes_none = 0;
     auto file_result = container.OpenFile(file_path, open_mode, open_attributes_none);
 
-    if (file_result.Failed()) {
-        LOG_ERROR(Service_DLP, "Could not open DLP child archive");
-        return false;
+    std::vector<u8> romfs_buffer;
+    if (file_result.Succeeded()) {
+        auto romfs = std::move(file_result).Unwrap();
+
+        romfs_buffer.resize(romfs->GetSize());
+        romfs->Read(0, romfs_buffer.size(), romfs_buffer.data());
+        romfs->Close();
+    } else {
+        // try to open the current loaded game's romfs as a fallback
+        // This is needed if someone launches a CCI game image without mounting it
+        // into the filesystem, HLE FS functions can't find the game data when looking
+        // for the TID
+        // This is a hack which attempts to load the current rom's DLP child if it can't
+        // find any mounted TID associated with the PID requesting this
+        auto dlp_child_ncch = FileSys::NCCHContainer(FileUtil::GetCurrentRomPath(), *index);
+        std::shared_ptr<FileSys::RomFSReader> romfs_reader;
+        if (dlp_child_ncch.ReadRomFS(romfs_reader) != Loader::ResultStatus::Success) {
+            LOG_ERROR(Service_DLP, "Could not open DLP child archive");
+            return false;
+        }
+        romfs_buffer.resize(romfs_reader->GetSize());
+        romfs_reader->ReadFile(0, romfs_buffer.size(), romfs_buffer.data());
     }
-
-    auto romfs = std::move(file_result).Unwrap();
-
-    std::vector<u8> romfs_buffer(romfs->GetSize());
-    romfs->Read(0, romfs_buffer.size(), romfs_buffer.data());
-    romfs->Close();
 
     u64 dlp_child_tid = (title_info->program_id & 0xFFFFFFFF) | DLP_CHILD_TID_HIGH;
     auto filename = fmt::format("{:016x}.cia", dlp_child_tid);
@@ -227,11 +247,12 @@ void DLP_SRVR::Initialize(Kernel::HLERequestContext& ctx) {
 
     auto [sharedmem, net_event] = rp.PopObjects<Kernel::SharedMemory, Kernel::Event>();
 
-    InitializeSrvrCommon(shared_mem_size, max_clients, process_id,
-                         String16AsDLPUsername(GetCFG()->GetUsername()), sharedmem, net_event);
+    auto result =
+        InitializeSrvrCommon(shared_mem_size, max_clients, process_id,
+                             String16AsDLPUsername(GetCFG()->GetUsername()), sharedmem, net_event);
 
     IPC::RequestBuilder rb = rp.MakeBuilder(1, 0);
-    rb.Push(ResultSuccess);
+    rb.Push(result);
 }
 
 void DLP_SRVR::InitializeWithName(Kernel::HLERequestContext& ctx) {
@@ -246,10 +267,11 @@ void DLP_SRVR::InitializeWithName(Kernel::HLERequestContext& ctx) {
 
     auto [sharedmem, net_event] = rp.PopObjects<Kernel::SharedMemory, Kernel::Event>();
 
-    InitializeSrvrCommon(shared_mem_size, max_clients, process_id, username, sharedmem, net_event);
+    auto result = InitializeSrvrCommon(shared_mem_size, max_clients, process_id, username,
+                                       sharedmem, net_event);
 
     IPC::RequestBuilder rb = rp.MakeBuilder(1, 0);
-    rb.Push(ResultSuccess);
+    rb.Push(result);
 }
 
 void DLP_SRVR::Finalize(Kernel::HLERequestContext& ctx) {
