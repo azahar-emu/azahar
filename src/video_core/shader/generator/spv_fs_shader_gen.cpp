@@ -852,13 +852,17 @@ void FragmentModule::DefineShadowHelpers() {
                             const Id shadow_bias_linear{GetShaderDataMember(f32_id, ConstS32(5))};
                             const Id ref_x{OpCompositeExtract(u32_id, ref_value, 0)};
 
-                            Id s{OpConvertFToU(
-                                u32_id,
-                                OpFDiv(f32_id, OpConvertUToF(f32_id, s_arg),
-                                       OpFAdd(f32_id, shadow_bias_constant,
-                                              OpFMul(f32_id, shadow_bias_linear,
-                                                     OpFDiv(f32_id, OpConvertUToF(f32_id, d_arg),
-                                                            OpConvertUToF(f32_id, ref_x))))))};
+                            const Id numerator{OpConvertUToF(f32_id, s_arg)};
+
+                            // shadow_bias_constant + shadow_bias_linear * (float(d)/float(ref.x))
+                            // ==
+                            // fma(shadow_bias_linear, float(d)/float(ref.x), shadow_bias_constant)
+                            const Id denominator{OpFma(f32_id, shadow_bias_linear,
+                                                       OpFDiv(f32_id, OpConvertUToF(f32_id, d_arg),
+                                                              OpConvertUToF(f32_id, ref_x)),
+                                                       shadow_bias_constant)};
+
+                            Id s{OpConvertFToU(u32_id, OpFDiv(f32_id, numerator, denominator))};
 
                             // ref.y = min(s, ref.y);
                             s = OpUMin(u32_id, s, OpCompositeExtract(u32_id, ref_value, 1));
