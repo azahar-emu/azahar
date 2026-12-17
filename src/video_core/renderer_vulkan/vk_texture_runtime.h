@@ -153,6 +153,13 @@ public:
     /// Attempts to reinterpret a rectangle of source to another rectangle of dest
     bool Reinterpret(Surface& source, Surface& dest, const VideoCore::TextureCopy& copy);
 
+    /// Returns true if CopyGuestWords can copy [start, end) between source and dest.
+    bool CanCopyGuestWords(const Surface& source, const Surface& dest, PAddr start,
+                           PAddr end) const;
+
+    /// Copies guest words in [start, end) from source to dest on the GPU.
+    void CopyGuestWords(Surface& source, Surface& dest, PAddr start, PAddr end);
+
     /// Fills the rectangle of the texture with the clear value provided
     bool ClearTexture(Surface& surface, const VideoCore::TextureClear& clear);
 

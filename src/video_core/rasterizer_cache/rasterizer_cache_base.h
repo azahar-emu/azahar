@@ -325,6 +325,11 @@ private:
     /// Update surface's texture for given region when necessary
     void ValidateSurface(SurfaceId surface, PAddr addr, u32 size);
 
+    /// Validates load_interval on the GPU from the surfaces that last wrote its memory,
+    /// leaving dirty ownership with those writers for later flushing.
+    bool ValidateFromWriters(SurfaceId surface_id, SurfaceInterval interval,
+                             SurfaceInterval load_interval);
+
     /// Copies pixel data in interval from the guest VRAM to the host GPU surface
     void UploadSurface(Surface& surface, SurfaceInterval interval);
 

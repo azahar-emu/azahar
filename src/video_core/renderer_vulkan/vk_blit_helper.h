@@ -28,6 +28,16 @@ class Scheduler;
 class Surface;
 class DescriptorUpdateQueue;
 
+/// Guest address range [start, end) and the corresponding host row spans to stage.
+struct GuestWordsCopy {
+    u32 start;
+    u32 end;
+    u32 src_first_row;
+    u32 src_rows;
+    u32 dst_first_row;
+    u32 dst_rows;
+};
+
 class BlitHelper {
     friend class TextureRuntime;
 
@@ -45,6 +55,14 @@ public:
 
     bool DepthToBuffer(Surface& source, vk::Buffer buffer,
                        const VideoCore::BufferTextureCopy& copy);
+
+    /// Copies guest words between two 32-bit surfaces (tiled or linear) via staged row
+    /// copies at buffer_offset.
+    void GuestWords(Surface& source, Surface& dest, vk::Buffer buffer, u32 buffer_offset,
+                    const GuestWordsCopy& copy);
+
+    /// Staging buffer size in bytes required by GuestWords.
+    static u32 GuestWordsStaging(const GuestWordsCopy& copy, u32 src_width, u32 dst_width);
 
     void ResolveTexture(Surface& surface);
 
@@ -123,6 +141,10 @@ private:
     vk::Pipeline depth_blit_pipeline;
     vk::Sampler linear_sampler;
     vk::Sampler nearest_sampler;
+
+    vk::PipelineLayout guest_words_pipeline_layout;
+    vk::ShaderModule guest_words_comp;
+    vk::Pipeline guest_words_pipeline;
 
     /// Cache of texture filter pipelines (keyed by shader+layout+format hash)
     std::unordered_map<std::uint64_t, vk::Pipeline> filter_pipeline_cache;

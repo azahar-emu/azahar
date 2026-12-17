@@ -77,6 +77,12 @@ public:
     /// Attempts to reinterpret a rectangle of source to another rectangle of dest
     bool Reinterpret(Surface& source, Surface& dest, const VideoCore::TextureCopy& copy);
 
+    bool CanCopyGuestWords(const Surface&, const Surface&, PAddr, PAddr) const {
+        return false;
+    }
+
+    void CopyGuestWords(Surface&, Surface&, PAddr, PAddr) {}
+
     /// Fills the rectangle of the texture with the clear value provided
     void ClearTexture(Surface& surface, const VideoCore::TextureClear& clear);
 
