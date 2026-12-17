@@ -21,6 +21,7 @@ FragmentModule::FragmentModule(const FSConfig& config_, const Profile& profile_)
     : Sirit::Module{SPIRV_VERSION_1_3}, config{config_}, profile{profile_},
       use_fragment_shader_barycentric{profile.has_fragment_shader_barycentric &&
                                       config.lighting.enable},
+      use_fragment_shader_interlock(profile.has_fragment_shader_interlock),
       use_float16{static_cast<bool>(profile.has_float16)} {
     config.ApplyProfile(profile_);
     DefineArithmeticTypes();
@@ -29,6 +30,7 @@ FragmentModule::FragmentModule(const FSConfig& config_, const Profile& profile_)
     for (u32 i = 0; i < NUM_TEX_UNITS; i++) {
         DefineTexSampler(i);
     }
+    DefineShadowHelpers();
     DefineEntryPoint();
 }
 
@@ -79,36 +81,44 @@ void FragmentModule::Generate() {
         break;
     }
 
-    Id color{Byteround(combiner_output, 4)};
-    if (config.framebuffer.truncate_color) {
-        color = ToF16(TruncateColor(ToF32(color, 4)), 4);
+    if (config.framebuffer.shadow_rendering) {
+        OpFunctionCall(TypeVoid(), write_shadow_func, depth,
+                       ToF32(OpCompositeExtract(f16_id, combiner_output, 1)));
+    } else {
+        OpStore(gl_frag_depth_id, depth);
+
+        Id color{Byteround(combiner_output, 4)};
+        if (config.framebuffer.truncate_color) {
+            color = ToF16(TruncateColor(ToF32(color, 4)), 4);
+        }
+
+        switch (config.framebuffer.logic_op) {
+        case FramebufferRegs::LogicOp::Clear:
+            color = ConstF16(0.f, 0.f, 0.f, 0.f);
+            break;
+        case FramebufferRegs::LogicOp::Set:
+            color = ConstF16(1.f, 1.f, 1.f, 1.f);
+            break;
+        case FramebufferRegs::LogicOp::Copy:
+            // Take the color output as-is
+            break;
+        case FramebufferRegs::LogicOp::CopyInverted:
+            // out += "color = ~color;\n";
+            break;
+        case FramebufferRegs::LogicOp::NoOp:
+            // We need to discard the color, but not necessarily the depth. This is not possible
+            // with fragment shader alone, so we emulate this behavior with the color mask.
+            break;
+        default:
+            LOG_CRITICAL(HW_GPU, "Unhandled logic_op {:x}",
+                         static_cast<u32>(config.framebuffer.logic_op.Value()));
+            UNIMPLEMENTED();
+        }
+
+        // Write output color
+        OpStore(color_id, ToF32(color, 4));
     }
 
-    switch (config.framebuffer.logic_op) {
-    case FramebufferRegs::LogicOp::Clear:
-        color = ConstF16(0.f, 0.f, 0.f, 0.f);
-        break;
-    case FramebufferRegs::LogicOp::Set:
-        color = ConstF16(1.f, 1.f, 1.f, 1.f);
-        break;
-    case FramebufferRegs::LogicOp::Copy:
-        // Take the color output as-is
-        break;
-    case FramebufferRegs::LogicOp::CopyInverted:
-        // out += "color = ~color;\n";
-        break;
-    case FramebufferRegs::LogicOp::NoOp:
-        // We need to discard the color, but not necessarily the depth. This is not possible
-        // with fragment shader alone, so we emulate this behavior with the color mask.
-        break;
-    default:
-        LOG_CRITICAL(HW_GPU, "Unhandled logic_op {:x}",
-                     static_cast<u32>(config.framebuffer.logic_op.Value()));
-        UNIMPLEMENTED();
-    }
-
-    // Write output color
-    OpStore(color_id, ToF32(color, 4));
     OpReturn();
     OpFunctionEnd();
 }
@@ -126,7 +136,6 @@ void FragmentModule::WriteDepth() {
             OpLoad(f32_id, OpAccessChain(input_pointer_id, gl_frag_coord_id, ConstU32(3u)))};
         depth = OpFDiv(f32_id, depth, gl_frag_coord_w);
     }
-    OpStore(gl_frag_depth_id, depth);
 }
 
 void FragmentModule::WriteScissor() {
@@ -806,9 +815,144 @@ void FragmentModule::WriteAlphaTestCondition(FramebufferRegs::CompareFunc func) 
     }
 }
 
+void FragmentModule::DefineShadowHelpers() {
+    if (config.framebuffer.shadow_rendering) {
+        // UpdateShadow
+        {
+            const Id update_shadow_type{TypeFunction(u32_id, u32_id, u32_id, u32_id)};
+            update_shadow_func =
+                Name(OpFunction(u32_id, spv::FunctionControlMask::MaskNone, update_shadow_type),
+                     "UpdateShadow");
+            const Id pixel_arg{OpFunctionParameter(u32_id)};
+            const Id d_arg{OpFunctionParameter(u32_id)};
+            const Id s_arg{OpFunctionParameter(u32_id)};
+            AddLabel(OpLabel());
+            const Id u32x2_ptr_id{TypePointer(spv::StorageClass::Function, u32vec_ids.Get(2))};
+            const Id ref{AddLocalVariable(u32x2_ptr_id, spv::StorageClass::Function)};
+            const Id ref_value{DecodeShadow(pixel_arg)};
+            OpStore(ref, ref_value);
+
+            // d < ref.x
+            If(
+                [&] {
+                    return OpULessThan(bool_id, d_arg, OpCompositeExtract(u32_id, ref_value, 0));
+                },
+                [&] {
+                    // s == 0u
+                    IfElse(
+                        [&] { return OpIEqual(bool_id, s_arg, ConstS32(0)); },
+                        [&] {
+                            // ref.x = d
+                            OpStore(ref, OpCompositeInsert(u32vec_ids.Get(2), d_arg, ref_value, 0));
+                        },
+                        [&] {
+                            //             s = uint(float(s) / (shadow_bias_constant +
+                            //             shadow_bias_linear * float(d) / float(ref.x)));
+                            const Id shadow_bias_constant{GetShaderDataMember(f32_id, ConstS32(4))};
+                            const Id shadow_bias_linear{GetShaderDataMember(f32_id, ConstS32(5))};
+                            const Id ref_x{OpCompositeExtract(u32_id, ref_value, 0)};
+
+                            const Id numerator{OpConvertUToF(f32_id, s_arg)};
+
+                            // shadow_bias_constant + shadow_bias_linear * (float(d)/float(ref.x))
+                            // ==
+                            // fma(shadow_bias_linear, float(d)/float(ref.x), shadow_bias_constant)
+                            const Id denominator{OpFma(f32_id, shadow_bias_linear,
+                                                       OpFDiv(f32_id, OpConvertUToF(f32_id, d_arg),
+                                                              OpConvertUToF(f32_id, ref_x)),
+                                                       shadow_bias_constant)};
+
+                            Id s{OpConvertFToU(u32_id, OpFDiv(f32_id, numerator, denominator))};
+
+                            // ref.y = min(s, ref.y);
+                            s = OpUMin(u32_id, s, OpCompositeExtract(u32_id, ref_value, 1));
+                            OpStore(ref, OpCompositeInsert(u32vec_ids.Get(2), s, ref_value, 1));
+                        });
+                });
+
+            OpReturnValue(EncodeShadow(OpLoad(u32vec_ids.Get(2), ref)));
+            OpFunctionEnd();
+        }
+
+        // WriteShadow
+        {
+            const Id write_shadow_type{TypeFunction(TypeVoid(), f32_id, f32_id)};
+            write_shadow_func =
+                Name(OpFunction(TypeVoid(), spv::FunctionControlMask::MaskNone, write_shadow_type),
+                     "WriteShadow");
+            const Id depth_arg{OpFunctionParameter(f32_id)};
+            const Id stencil_arg{OpFunctionParameter(f32_id)};
+            AddLabel(OpLabel());
+
+            if (use_fragment_shader_interlock && false) {
+                // TODO(wunk): spv::Op::OpBeginInvocationInterlockEXT
+            } else {
+                const Id u32_ptr_id{TypePointer(spv::StorageClass::Function, u32_id)};
+                const Id old{AddLocalVariable(u32_ptr_id, spv::StorageClass::Function)};
+                const Id new1{AddLocalVariable(u32_ptr_id, spv::StorageClass::Function)};
+                const Id old2{AddLocalVariable(u32_ptr_id, spv::StorageClass::Function)};
+
+                const Id d{OpConvertFToU(
+                    u32_id,
+                    OpFMul(f32_id, OpFClamp(f32_id, depth_arg, ConstF32(0.f), ConstF32(1.f)),
+                           ConstF32(16777215.0f)))};
+                const Id s{OpConvertFToU(u32_id, OpFMul(f32_id, stencil_arg, ConstF32(255.0f)))};
+
+                const Id gl_frag_coord{OpLoad(f32vec_ids.Get(4), gl_frag_coord_id)};
+                const Id gl_frag_coord_xy{
+                    OpVectorShuffle(f32vec_ids.Get(2), gl_frag_coord, gl_frag_coord, 0, 1)};
+                const Id image_coord{OpConvertFToS(i32vec_ids.Get(2), gl_frag_coord_xy)};
+
+                OpStore(old,
+                        OpCompositeExtract(u32_id,
+                                           OpImageRead(u32vec_ids.Get(4),
+                                                       OpLoad(shadow_buffer_u32_id, shadow_buffer),
+                                                       image_coord),
+                                           0));
+
+                const Id texel_ptr{
+                    OpImageTexelPointer(TypePointer(spv::StorageClass::Image, u32_id),
+                                        shadow_buffer, image_coord, ConstU32(0u))};
+
+                DoWhile(
+                    [&]() -> void {
+                        OpStore(old2, OpLoad(u32_id, old));
+                        OpStore(new1, OpFunctionCall(u32_id, update_shadow_func,
+                                                     OpLoad(u32_id, old), d, s));
+                    },
+                    [&]() -> Id {
+                        OpStore(old, OpAtomicCompareExchange(
+                                         u32_id, texel_ptr, ConstU32(1u), ConstU32(0u),
+                                         ConstU32(0u), OpLoad(u32_id, new1), OpLoad(u32_id, old)));
+
+                        return OpINotEqual(bool_id, OpLoad(u32_id, old), OpLoad(u32_id, old2));
+                    });
+            }
+
+            OpReturn();
+            OpFunctionEnd();
+        }
+    }
+}
+
+Id FragmentModule::EncodeShadow(Id pixel) {
+    const Id d24{OpCompositeExtract(u32_id, pixel, 0)};
+    const Id s8{OpCompositeExtract(u32_id, pixel, 1)};
+    return OpBitFieldInsert(u32_id, s8, d24, ConstU32(8u), ConstU32(24u));
+}
+
+Id FragmentModule::DecodeShadow(Id pixel) {
+    return OpCompositeConstruct(u32vec_ids.Get(2),
+                                // d24
+                                OpBitFieldUExtract(u32_id, pixel, ConstU32(8u), ConstU32(24u)),
+                                // s8
+                                OpBitFieldUExtract(u32_id, pixel, ConstU32(0u), ConstU32(8u)));
+}
+
 Id FragmentModule::CompareShadow(Id pixel, Id z) {
-    const Id pixel_d24{OpShiftRightLogical(u32_id, pixel, ConstS32(8))};
-    const Id pixel_s8{OpConvertUToF(f32_id, OpBitwiseAnd(u32_id, pixel, ConstU32(255u)))};
+    const Id p{DecodeShadow(pixel)};
+    const Id pixel_d24{OpCompositeExtract(u32_id, p, 0)};
+    const Id pixel_s8{OpConvertUToF(f32_id, OpCompositeExtract(u32_id, p, 1))};
     const Id s8_f32{OpFMul(f32_id, pixel_s8, ConstF32(1.f / 255.f))};
     const Id d24_leq_z{OpULessThanEqual(bool_id, pixel_d24, z)};
     return OpSelect(f16_id, d24_leq_z, ConstF16(0.f), ToF16(s8_f32));
@@ -1708,6 +1852,7 @@ void FragmentModule::DefineInterface() {
     image2d_id = TypeImage(f32_id, spv::Dim::Dim2D, 0, 0, 0, 1, spv::ImageFormat::Unknown);
     image_cube_id = TypeImage(f32_id, spv::Dim::Cube, 0, 0, 0, 1, spv::ImageFormat::Unknown);
     image2d_u32_id = TypeImage(u32_id, spv::Dim::Dim2D, 0, 0, 0, 1, spv::ImageFormat::Unknown);
+    shadow_buffer_u32_id = TypeImage(u32_id, spv::Dim::Dim2D, 0, 0, 0, 2, spv::ImageFormat::R32ui);
     sampler_id = TypeSampler();
 
     // Define lighting texture buffers
@@ -1726,6 +1871,11 @@ void FragmentModule::DefineInterface() {
     tex0_id = DefineUniformConst(TypeSampledImage(tex0_type), 1, 0);
     tex1_id = DefineUniformConst(TypeSampledImage(image2d_id), 1, 1);
     tex2_id = DefineUniformConst(TypeSampledImage(image2d_id), 1, 2);
+
+    // Utility textures
+    if (config.framebuffer.shadow_rendering) {
+        shadow_buffer = DefineUniformConst(shadow_buffer_u32_id, 2, 0);
+    }
 
     // Define built-ins
     gl_frag_coord_id = DefineVar(f32vec_ids.Get(4), spv::StorageClass::Input);
