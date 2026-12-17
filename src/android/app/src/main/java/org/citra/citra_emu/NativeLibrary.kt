@@ -884,6 +884,10 @@ object NativeLibrary {
 
     @Keep
     @JvmStatic
+    fun getApplicationId(): String = BuildConfig.APPLICATION_ID
+
+    @Keep
+    @JvmStatic
     fun isUsingAngleForOpenGL(): Boolean = GraphicsUtil.isUsingAngleForOpenGL()
 
     @Keep

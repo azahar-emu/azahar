@@ -199,6 +199,17 @@ std::string GetBuildFlavor() {
     return env->GetStringUTFChars(jflavor, nullptr);
 }
 
+std::string GetApplicationId() {
+    if (get_application_id == nullptr) {
+        throw std::runtime_error(
+            "Unable get application id: Function with ID 'get_application_id' is missing");
+    }
+    auto env = GetEnvForThread();
+    const auto japp =
+        (jstring)(env->CallStaticObjectMethod(native_library, get_application_id, nullptr));
+    return env->GetStringUTFChars(japp, nullptr);
+}
+
 bool IsPortraitMode() {
     auto env = GetEnvForThread();
     return (JNI_FALSE != env->CallStaticBooleanMethod(native_library, is_portrait_mode));
