@@ -183,10 +183,10 @@ class EmulationFragment :
         binding.inGameMenu.menu.findItem(R.id.menu_secondary_screen_layout).isVisible =
             emulationActivity.secondaryDisplayManager.availableDisplays.isNotEmpty()
         binding.inGameMenu.menu.findItem(R.id.menu_landscape_screen_layout).isVisible =
-            CitraApplication.appContext.resources.configuration.orientation !=
+            resources.configuration.orientation !=
             Configuration.ORIENTATION_PORTRAIT
         binding.inGameMenu.menu.findItem(R.id.menu_portrait_screen_layout).isVisible =
-            CitraApplication.appContext.resources.configuration.orientation ==
+            resources.configuration.orientation ==
             Configuration.ORIENTATION_PORTRAIT
         return binding.root
     }

@@ -369,10 +369,14 @@ object NativeLibrary {
 
     @Keep
     @JvmStatic
-    fun isPortraitMode(): Boolean = (
-        CitraApplication.appContext.resources.configuration.orientation ==
-            Configuration.ORIENTATION_PORTRAIT
-        )
+    fun isPortraitMode(): Boolean {
+        // Prefer the emulation window's configuration. On foldables and in multi-window mode the
+        // application-wide configuration can describe a different display than the one the game
+        // is actually being drawn on.
+        val configuration = sEmulationActivity.get()?.resources?.configuration
+            ?: CitraApplication.appContext.resources.configuration
+        return configuration.orientation == Configuration.ORIENTATION_PORTRAIT
+    }
 
     @Keep
     @JvmStatic

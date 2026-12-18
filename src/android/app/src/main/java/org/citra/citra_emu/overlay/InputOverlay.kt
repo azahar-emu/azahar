@@ -26,6 +26,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.preference.PreferenceManager
 import java.lang.NullPointerException
+import kotlin.math.max
 import kotlin.math.min
 import org.citra.citra_emu.CitraApplication
 import org.citra.citra_emu.NativeLibrary
@@ -82,6 +83,13 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
         // frame.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             requestUnbufferedDispatch(InputDevice.SOURCE_CLASS_JOYSTICK)
+        }
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        if (w > 0 && h > 0 && (w != oldw || h != oldh)) {
+            refreshControls()
         }
     }
 
@@ -654,6 +662,8 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
                 ""
             }
 
+        rescaleControlPositions(orientation)
+
         // Add all the enabled overlay items back to the HashSet.
         if (EmulationMenuSettings.showOverlay) {
             addOverlayControls(orientation)
@@ -662,9 +672,55 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
     }
 
     private fun saveControlPosition(sharedPrefsId: Int, x: Int, y: Int, orientation: String) {
-        preferences.edit()
+        val editor = preferences.edit()
             .putFloat("$sharedPrefsId$orientation-X", x.toFloat())
             .putFloat("$sharedPrefsId$orientation-Y", y.toFloat())
+        if (width > 0 && height > 0) {
+            editor.putFloat(refWidthKey(orientation), width.toFloat())
+                .putFloat(refHeightKey(orientation), height.toFloat())
+        }
+        editor.apply()
+    }
+
+    private fun refWidthKey(orientation: String) = "OverlayRefWidth$orientation"
+    private fun refHeightKey(orientation: String) = "OverlayRefHeight$orientation"
+
+    /**
+     * Control positions are stored in pixels, keyed only by orientation. Foldables and resizable
+     * windows can show the same orientation at very different sizes (e.g. a Pixel Fold's cover
+     * and inner displays are both portrait), which left controls bunched up or off-screen.
+     * Remember the overlay size the positions were laid out for, and rescale them proportionally
+     * when the overlay is shown at a different size.
+     */
+    private fun rescaleControlPositions(orientation: String) {
+        if (width <= 0 || height <= 0) {
+            return
+        }
+        val refWidth = preferences.getFloat(refWidthKey(orientation), 0f)
+        val refHeight = preferences.getFloat(refHeightKey(orientation), 0f)
+        // Layouts saved before reference sizes were recorded have an unknown size. Leave them
+        // untouched until the user edits or resets them.
+        if (refWidth <= 0f || refHeight <= 0f) {
+            return
+        }
+        if (refWidth == width.toFloat() && refHeight == height.toFloat()) {
+            return
+        }
+
+        val scaleX = width / refWidth
+        val scaleY = height / refHeight
+        val positionKey = Regex("^-?\\d+${Regex.escape(orientation)}-([XY])$")
+        val editor = preferences.edit()
+        preferences.all.forEach { (key, value) ->
+            val match = positionKey.matchEntire(key) ?: return@forEach
+            if (value !is Float) {
+                return@forEach
+            }
+            val scale = if (match.groupValues[1] == "X") scaleX else scaleY
+            editor.putFloat(key, value * scale)
+        }
+        editor.putFloat(refWidthKey(orientation), width.toFloat())
+            .putFloat(refHeightKey(orientation), height.toFloat())
             .apply()
     }
 
@@ -749,6 +805,8 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
         // Each value is a percent from max X/Y stored as an int. Have to bring that value down
         // to a decimal before multiplying by MAX X/Y.
         preferences.edit()
+            .putFloat(refWidthKey(""), maxX)
+            .putFloat(refHeightKey(""), maxY)
             .putFloat(
                 NativeLibrary.ButtonType.BUTTON_A.toString() + "-X",
                 resources.getInteger(R.integer.N3DS_BUTTON_A_X).toFloat() / 1000 * maxX
@@ -930,6 +988,8 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
         // Each value is a percent from max X/Y stored as an int. Have to bring that value down
         // to a decimal before multiplying by MAX X/Y.
         preferences.edit()
+            .putFloat(refWidthKey(portrait), maxX)
+            .putFloat(refHeightKey(portrait), maxY)
             .putFloat(
                 NativeLibrary.ButtonType.BUTTON_A.toString() + portrait + "-X",
                 resources.getInteger(R.integer.N3DS_BUTTON_A_PORTRAIT_X).toFloat() / 1000 * maxX
@@ -1118,8 +1178,14 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
         private fun resizeBitmap(context: Context, bitmap: Bitmap, scale: Float): Bitmap {
             // Determine the button size based on the smaller screen dimension.
             // This makes sure the buttons are the same size in both portrait and landscape.
+            // On screens squarer than 16:9 (tablets, foldable inner displays) size the buttons
+            // as if the screen were 16:9, otherwise they grow too large to fit the default
+            // layout and end up overlapping each other or running off the screen edge.
             val dm = context.resources.displayMetrics
-            val minDimension = min(dm.widthPixels, dm.heightPixels)
+            val minDimension = min(
+                min(dm.widthPixels, dm.heightPixels),
+                (max(dm.widthPixels, dm.heightPixels) * 9f / 16f).toInt()
+            )
             return Bitmap.createScaledBitmap(
                 bitmap,
                 (minDimension * scale).toInt(),
