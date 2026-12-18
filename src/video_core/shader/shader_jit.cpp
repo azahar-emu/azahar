@@ -53,7 +53,6 @@ void JitEngine::Run(const ShaderSetup& setup, ShaderUnit& state) const {
     shader->Run(setup, state, setup.entry_point);
 }
 
-#if CITRA_ARCH(x86_64)
 void JitEngine::RunBatch(const ShaderSetup& setup, ShaderUnit& state, const AttributeBuffer* inputs,
                          AttributeBuffer* outputs, u32 output_mask, u32 count) const {
     ASSERT(setup.cached_shader != nullptr);
@@ -63,7 +62,6 @@ void JitEngine::RunBatch(const ShaderSetup& setup, ShaderUnit& state, const Attr
     const JitShader* shader = static_cast<const JitShader*>(setup.cached_shader);
     shader->RunBatch(setup, state, setup.entry_point, inputs, outputs, output_mask, count);
 }
-#endif
 
 } // namespace Pica::Shader
 

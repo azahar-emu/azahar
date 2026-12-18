@@ -1,6 +1,6 @@
-// Copyright 2023-2024 Citra Emulator Project / Azahar Emulator Project
-// Licensed under GPLv2 or any later version
-// Refer to the misc/licenses/gplv2.txt file included.
+// Copyright 2023-2026 Citra Emulator Project / Azahar Emulator Project
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
 
 #pragma once
 
@@ -15,7 +15,7 @@
 namespace Common::A64 {
 
 constexpr std::size_t RegToIndex(const oaknut::Reg& reg) {
-    ASSERT(reg.index() != 31); // ZR not allowed
+    ASSERT(reg.is_vector() || reg.index() != 31); // ZR not allowed
     return reg.index() + (reg.is_vector() ? 32 : 0);
 }
 
