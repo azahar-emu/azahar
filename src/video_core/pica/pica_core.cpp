@@ -1110,22 +1110,27 @@ void PicaCore::LoadVertices(bool is_indexed) {
     const u16* index_address_16 = reinterpret_cast<const u16*>(index_address_8);
     const bool index_u16 = index_info.format != 0;
 
-    // Simple circular-replacement vertex cache
-    const std::size_t VERTEX_CACHE_SIZE = 64;
-    std::array<bool, VERTEX_CACHE_SIZE> vertex_cache_valid{};
-    std::array<u16, VERTEX_CACHE_SIZE> vertex_cache_ids;
-    std::array<AttributeBuffer, VERTEX_CACHE_SIZE> vertex_cache;
-    u32 vertex_cache_pos = 0;
-
     // Compile the vertex shader for this batch.
-    ShaderUnit shader_unit;
-    AttributeBuffer vs_output;
     shader_engine->SetupBatch(vs_setup, regs.internal.vs.main_offset);
 
     // Setup geometry pipeline in case we are using a geometry shader.
     geometry_pipeline.Reconfigure();
     geometry_pipeline.Setup(shader_engine.get());
     ASSERT(!geometry_pipeline.NeedIndexInput() || is_indexed);
+
+    if (pipeline.use_gs == PipelineRegs::UseGS::No && !debug_context) {
+        LoadVerticesBatched(loader, base_address, index_address_8, index_u16, is_indexed);
+        return;
+    }
+
+    // Simple circular-replacement vertex cache
+    std::array<bool, VERTEX_CACHE_SIZE> vertex_cache_valid{};
+    std::array<u16, VERTEX_CACHE_SIZE> vertex_cache_ids;
+    std::array<AttributeBuffer, VERTEX_CACHE_SIZE> vertex_cache;
+    u32 vertex_cache_pos = 0;
+
+    ShaderUnit shader_unit;
+    AttributeBuffer vs_output;
 
     for (u32 index = 0; index < pipeline.num_vertices; ++index) {
         // Indexed rendering doesn't use the start offset
@@ -1176,6 +1181,78 @@ void PicaCore::LoadVertices(bool is_indexed) {
 
         // Send to geometry pipeline
         geometry_pipeline.SubmitVertex(vs_output);
+    }
+}
+
+void PicaCore::LoadVerticesBatched(const VertexLoader& loader, PAddr base_address,
+                                   const u8* index_address_8, bool index_u16, bool is_indexed) {
+    const auto& pipeline = regs.internal.pipeline;
+    const auto& vs = regs.internal.vs;
+    const u16* index_address_16 = reinterpret_cast<const u16*>(index_address_8);
+
+    vertex_batch.inputs.resize(CHUNK_SIZE);
+    vertex_batch.outputs.resize(OUTPUT_RING_SIZE);
+    vertex_batch.refs.resize(CHUNK_SIZE);
+    if (is_indexed) {
+        vertex_batch.last_miss.resize(1 << 16);
+        if (++vertex_batch.draw_serial == 0) {
+            std::fill(vertex_batch.last_miss.begin(), vertex_batch.last_miss.end(), 0);
+            vertex_batch.draw_serial = 1;
+        }
+    }
+
+    const u32 max_attribute = vs.max_input_attribute_index;
+    std::array<u32, 16> attribute_registers;
+    for (u32 attr = 0; attr <= max_attribute; ++attr) {
+        attribute_registers[attr] = vs.GetRegisterForAttribute(attr);
+    }
+
+    ShaderUnit shader_unit;
+    AttributeBuffer attributes{};
+    u32 miss_count = 0;
+    for (u32 chunk_start = 0; chunk_start < pipeline.num_vertices; chunk_start += CHUNK_SIZE) {
+        const u32 chunk_end = std::min<u32>(chunk_start + CHUNK_SIZE, pipeline.num_vertices);
+        const u32 first_miss = miss_count;
+
+        for (u32 index = chunk_start; index < chunk_end; ++index) {
+            const u32 vertex = is_indexed
+                                   ? (index_u16 ? index_address_16[index] : index_address_8[index])
+                                   : (index + pipeline.vertex_offset);
+
+            if (is_indexed) {
+                u64& last_miss = vertex_batch.last_miss[vertex];
+                const u32 last_miss_index = static_cast<u32>(last_miss);
+                if ((last_miss >> 32) == vertex_batch.draw_serial &&
+                    miss_count - last_miss_index <= VERTEX_CACHE_SIZE) {
+                    vertex_batch.refs[index - chunk_start] = last_miss_index;
+                    continue;
+                }
+                last_miss = (static_cast<u64>(vertex_batch.draw_serial) << 32) | miss_count;
+            }
+
+            loader.LoadVertex(base_address, index, vertex, attributes, input_default_attributes);
+            AttributeBuffer& input = vertex_batch.inputs[miss_count - first_miss];
+            input = {};
+            for (u32 attr = 0; attr <= max_attribute; ++attr) {
+                input[attribute_registers[attr]] = attributes[attr];
+            }
+            vertex_batch.refs[index - chunk_start] = miss_count++;
+        }
+
+        // Run the vertex shader on the new vertices, split where the output ring wraps
+        for (u32 shaded = first_miss; shaded < miss_count;) {
+            const u32 slot = shaded % OUTPUT_RING_SIZE;
+            const u32 count = std::min(miss_count - shaded, OUTPUT_RING_SIZE - slot);
+            shader_engine->RunBatch(vs_setup, shader_unit,
+                                    &vertex_batch.inputs[shaded - first_miss],
+                                    &vertex_batch.outputs[slot], vs.output_mask, count);
+            shaded += count;
+        }
+
+        for (u32 index = chunk_start; index < chunk_end; ++index) {
+            const u32 ref = vertex_batch.refs[index - chunk_start];
+            geometry_pipeline.SubmitVertex(vertex_batch.outputs[ref % OUTPUT_RING_SIZE]);
+        }
     }
 }
 

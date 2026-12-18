@@ -1,6 +1,6 @@
 // Copyright 2016-2026 Citra Emulator Project / Azahar Emulator Project
-// Licensed under GPLv2 or any later version
-// Refer to the misc/licenses/gplv2.txt file included.
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
 
 #include "common/arch.h"
 #if CITRA_ARCH(x86_64)
@@ -124,6 +124,10 @@ constexpr Reg64 COND0 = r13;
 constexpr Reg64 COND1 = r14;
 /// Pointer to the ShaderUnit instance for the current VS unit
 constexpr Reg64 STATE = r15;
+/// Pointer to the input registers of the current vertex
+constexpr Reg64 INPUT_BASE = r8;
+/// Pointer to the output register bank in use
+constexpr Reg64 OUTPUT_BASE = rbp;
 /// SIMD scratch register
 constexpr Xmm SCRATCH = xmm0;
 /// Loaded with the first swizzled source register, otherwise can be used as a scratch register
@@ -145,6 +149,8 @@ static const std::bitset<32> persistent_regs = BuildRegSet({
     // Pointers to register blocks
     UNIFORMS,
     STATE,
+    INPUT_BASE,
+    OUTPUT_BASE,
     // Cached registers
     ADDROFFS_REG_0,
     ADDROFFS_REG_1,
@@ -158,6 +164,19 @@ static const std::bitset<32> persistent_regs = BuildRegSet({
     LOOPCOUNT,
     LOOPINC,
 });
+
+/// Stack frame of the compiled program, below the saved registers
+constexpr std::size_t FRAME_REMAINING = 0;
+/// Return offset seen by return checks in the main routine
+constexpr std::size_t FRAME_RETURN_OFFSET = 8;
+constexpr std::size_t FRAME_ENTRY = 16;
+constexpr std::size_t FRAME_OUTPUT = 24;
+constexpr std::size_t FRAME_OUTPUT_MASK = 32;
+constexpr std::size_t FRAME_COPY = 40;
+constexpr std::size_t FRAME_SIZE = 48;
+
+constexpr std::size_t REGISTER_SIZE = sizeof(Common::Vec4<f24>);
+constexpr std::size_t REGISTER_BANK_SIZE = sizeof(AttributeBuffer);
 
 /// Raw constant for the source register selector that indicates no swizzling is performed
 static const u8 NO_SRC_REG_SWIZZLE = 0x1b;
@@ -194,8 +213,8 @@ void JitShader::Compile_SwizzleSrc(Instruction instr, u32 src_num, SourceRegiste
         src_offset = Uniforms::GetFloatUniformOffset(src_reg.GetIndex());
         break;
     case RegisterType::Input:
-        src_ptr = STATE;
-        src_offset = ShaderUnit::InputOffset(src_reg.GetIndex());
+        src_ptr = INPUT_BASE;
+        src_offset = src_reg.GetIndex() * REGISTER_SIZE;
         break;
     case RegisterType::Temporary:
         src_ptr = STATE;
@@ -306,12 +325,15 @@ void JitShader::Compile_DestEnable(Instruction instr, Xmm src) {
 
     SwizzlePattern swiz = {(*swizzle_data)[operand_desc_id]};
 
+    Reg64 dest_ptr;
     std::size_t dest_offset_disp;
     switch (dest.GetRegisterType()) {
     case RegisterType::Output:
-        dest_offset_disp = ShaderUnit::OutputOffset(dest.GetIndex());
+        dest_ptr = OUTPUT_BASE;
+        dest_offset_disp = dest.GetIndex() * REGISTER_SIZE;
         break;
     case RegisterType::Temporary:
+        dest_ptr = STATE;
         dest_offset_disp = ShaderUnit::TemporaryOffset(dest.GetIndex());
         break;
     default:
@@ -320,34 +342,14 @@ void JitShader::Compile_DestEnable(Instruction instr, Xmm src) {
         break;
     }
 
-    constexpr int OutputBankShift = std::countr_zero(ShaderUnit::OutputBankSize);
+    const Xbyak::Address dest_memory = xword[dest_ptr + dest_offset_disp];
 
     // If all components are enabled, write the result to the destination register
     if (swiz.dest_mask == NO_DEST_REG_MASK) {
-        if (dest.GetRegisterType() == RegisterType::Output) {
-            lea(rax, ptr[STATE + dest_offset_disp]);
-
-            movzx(ecx, byte[STATE + ShaderUnit::OutputBankOffset()]);
-            shl(rcx, OutputBankShift);
-            add(rax, rcx);
-
-            movaps(xword[rax], src);
-        } else {
-            // Store dest back to memory
-            movaps(xword[STATE + dest_offset_disp], src);
-        }
+        movaps(dest_memory, src);
     } else {
         // Not all components are enabled, so mask the result when storing to the destination
         // register...
-
-        Xbyak::Address dest_memory = xword[STATE + dest_offset_disp];
-        if (dest.GetRegisterType() == RegisterType::Output) {
-            lea(rax, ptr[STATE + dest_offset_disp]);
-            movzx(ecx, byte[STATE + ShaderUnit::OutputBankOffset()]);
-            shl(rcx, OutputBankShift);
-            add(rax, rcx);
-            dest_memory = xword[rax];
-        }
         const u8 write_mask = ((swiz.dest_mask & 1) << 3) | ((swiz.dest_mask & 8) >> 3) |
                               ((swiz.dest_mask & 2) << 1) | ((swiz.dest_mask & 4) >> 1);
 
@@ -724,6 +726,55 @@ void JitShader::Compile_RSQ(Instruction instr) {
 void JitShader::Compile_NOP(Instruction instr) {}
 
 void JitShader::Compile_END(Instruction instr) {
+    jmp(end_handler, T_NEAR);
+}
+
+void JitShader::Compile_EndHandler() {
+    L(end_handler);
+
+    // END can be reached inside a subroutine or a nested loop, so restore the stack pointer
+    mov(rsp, qword[STATE + offsetof(ShaderUnit, jit_stack_pointer)]);
+
+    // Copy the output registers of output_mask to the next attributes of the vertex output
+    Label copy_loop, copy_done;
+    mov(rdx, qword[rsp + FRAME_OUTPUT]);
+    test(rdx, rdx);
+    jz(copy_done, T_NEAR);
+    jmp(qword[rsp + FRAME_COPY]);
+
+    // A mask without gaps (bits 0 to n-1) enters this copy at copy_dense[n]
+    for (s32 reg = 15; reg >= 0; --reg) {
+        L(copy_dense[reg + 1]);
+        movaps(SCRATCH, xword[OUTPUT_BASE + reg * REGISTER_SIZE]);
+        movaps(xword[rdx + reg * REGISTER_SIZE], SCRATCH);
+    }
+    L(copy_dense[0]);
+    jmp(copy_done, T_NEAR);
+
+    L(copy_sparse);
+    mov(eax, dword[rsp + FRAME_OUTPUT_MASK]);
+    test(eax, eax);
+    jz(copy_done);
+    L(copy_loop);
+    bsf(ecx, eax);
+    shl(ecx, 4);
+    movaps(SCRATCH, xword[OUTPUT_BASE + rcx]);
+    movaps(xword[rdx], SCRATCH);
+    add(rdx, REGISTER_SIZE);
+    lea(ecx, ptr[rax - 1]);
+    and_(eax, ecx);
+    jnz(copy_loop);
+    L(copy_done);
+
+    Label batch_done;
+    sub(qword[rsp + FRAME_REMAINING], 1);
+    jz(batch_done);
+    add(INPUT_BASE, REGISTER_BANK_SIZE);
+    add(qword[rsp + FRAME_OUTPUT], REGISTER_BANK_SIZE);
+    jmp(qword[rsp + FRAME_ENTRY]);
+
+    L(batch_done);
+
     // Save conditional code
     mov(byte[STATE + offsetof(ShaderUnit, conditional_code[0])], COND0.cvt8());
     mov(byte[STATE + offsetof(ShaderUnit, conditional_code[1])], COND1.cvt8());
@@ -733,8 +784,21 @@ void JitShader::Compile_END(Instruction instr) {
     mov(dword[STATE + offsetof(ShaderUnit, address_registers[1])], ADDROFFS_REG_1.cvt32());
     mov(dword[STATE + offsetof(ShaderUnit, address_registers[2])], LOOPCOUNT_REG);
 
-    ABI_PopRegistersAndAdjustStack(*this, ABI_ALL_CALLEE_SAVED, 8, 16);
+    ABI_PopRegistersAndAdjustStack(*this, ABI_ALL_CALLEE_SAVED, 8, FRAME_SIZE);
     ret();
+
+    align(8);
+    L(copy_dense_table);
+    for (const Label& entry : copy_dense) {
+        putL(entry);
+    }
+}
+
+void JitShader::Compile_LoadOutputBase() {
+    constexpr int OutputBankShift = std::countr_zero(ShaderUnit::OutputBankSize);
+    movzx(eax, byte[STATE + ShaderUnit::OutputBankOffset()]);
+    shl(eax, OutputBankShift);
+    lea(OUTPUT_BASE, ptr[STATE + rax + ShaderUnit::OutputOffset(0)]);
 }
 
 void JitShader::Compile_BREAKC(Instruction instr) {
@@ -949,6 +1013,7 @@ void JitShader::Compile_EMIT(Instruction instr) {
     mov(ABI_PARAM2, STATE);
     CallFarFunction(*this, Emit);
     ABI_PopRegistersAndAdjustStack(*this, PersistentCallerSavedRegs(), 0);
+    Compile_LoadOutputBase();
     L(end);
 }
 
@@ -1065,13 +1130,40 @@ void JitShader::Compile(const std::array<u32, MAX_PROGRAM_CODE_LENGTH>* program_
     FindReturnOffsets();
 
     // The stack pointer is 8 modulo 16 at the entry of a procedure
-    // We reserve 16 bytes and assign a dummy value to the first 8 bytes, to catch any potential
-    // return checks (see Compile_Return) that happen in shader main routine.
-    ABI_PushRegistersAndAdjustStack(*this, ABI_ALL_CALLEE_SAVED, 8, 16);
-    mov(qword[rsp + 8], 0xFFFFFFFFFFFFFFFFULL);
+    // The return offset slot gets a dummy value, to catch any potential return checks
+    // (see Compile_Return) that happen in shader main routine.
+    ABI_PushRegistersAndAdjustStack(*this, ABI_ALL_CALLEE_SAVED, 8, FRAME_SIZE);
+    mov(qword[rsp + FRAME_RETURN_OFFSET], -1);
 
+    mov(rax, ABI_PARAM3);
     mov(UNIFORMS, ABI_PARAM1);
     mov(STATE, ABI_PARAM2);
+    mov(rcx, qword[rax + offsetof(Batch, entry)]);
+    mov(qword[rsp + FRAME_ENTRY], rcx);
+    mov(rcx, qword[rax + offsetof(Batch, count)]);
+    mov(qword[rsp + FRAME_REMAINING], rcx);
+    mov(rcx, qword[rax + offsetof(Batch, output)]);
+    mov(qword[rsp + FRAME_OUTPUT], rcx);
+    mov(ecx, dword[rax + offsetof(Batch, output_mask)]);
+    mov(dword[rsp + FRAME_OUTPUT_MASK], ecx);
+    {
+        // A mask without gaps plus one is a power of two, 1 << n
+        Label sparse, store_copy;
+        lea(edx, ptr[rcx + 1]);
+        test(ecx, edx);
+        jnz(sparse);
+        bsf(edx, edx);
+        lea(rcx, ptr[rip + copy_dense_table]);
+        mov(rcx, qword[rcx + rdx * 8]);
+        jmp(store_copy);
+        L(sparse);
+        lea(rcx, ptr[rip + copy_sparse]);
+        L(store_copy);
+        mov(qword[rsp + FRAME_COPY], rcx);
+    }
+    mov(INPUT_BASE, qword[rax + offsetof(Batch, input)]);
+    mov(qword[STATE + offsetof(ShaderUnit, jit_stack_pointer)], rsp);
+    Compile_LoadOutputBase();
 
     // Load address/loop registers
     movsxd(ADDROFFS_REG_0, dword[STATE + offsetof(ShaderUnit, address_registers[0])]);
@@ -1093,10 +1185,12 @@ void JitShader::Compile(const std::array<u32, MAX_PROGRAM_CODE_LENGTH>* program_
     movaps(NEGBIT, xword[rax]);
 
     // Jump to start of the shader program
-    jmp(ABI_PARAM3);
+    jmp(qword[rsp + FRAME_ENTRY]);
 
     // Compile entire program
     Compile_Block(static_cast<u32>(program_code->size()));
+
+    Compile_EndHandler();
 
     // Compile utility functions
     if (log2_used) {
@@ -1119,6 +1213,33 @@ void JitShader::Compile(const std::array<u32, MAX_PROGRAM_CODE_LENGTH>* program_
 }
 
 JitShader::JitShader() : Xbyak::CodeGenerator(MAX_SHADER_SIZE) {}
+
+void JitShader::Run(const ShaderSetup& setup, ShaderUnit& state, u32 offset) const {
+    const Batch batch{
+        .entry = instruction_labels[offset].getAddress(),
+        .input = state.input.data(),
+        .output = nullptr,
+        .count = 1,
+        .output_mask = 0,
+    };
+    program(&setup.uniforms, &state, &batch);
+}
+
+void JitShader::RunBatch(const ShaderSetup& setup, ShaderUnit& state, u32 offset,
+                         const AttributeBuffer* inputs, AttributeBuffer* outputs, u32 output_mask,
+                         u32 count) const {
+    if (count == 0) {
+        return;
+    }
+    const Batch batch{
+        .entry = instruction_labels[offset].getAddress(),
+        .input = inputs,
+        .output = outputs,
+        .count = count,
+        .output_mask = output_mask,
+    };
+    program(&setup.uniforms, &state, &batch);
+}
 
 void JitShader::Compile_Log2(Xbyak::Label subroutine) {
     // SSE does not have a log instruction, thus we must approximate.

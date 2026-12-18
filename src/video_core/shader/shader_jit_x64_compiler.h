@@ -1,6 +1,6 @@
 // Copyright 2016-2026 Citra Emulator Project / Azahar Emulator Project
-// Licensed under GPLv2 or any later version
-// Refer to the misc/licenses/gplv2.txt file included.
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
 
 #pragma once
 
@@ -14,6 +14,7 @@
 #include <nihstro/shader_bytecode.h>
 #include <xbyak/xbyak.h>
 #include "common/common_types.h"
+#include "video_core/pica/output_vertex.h"
 #include "video_core/pica/shader_setup.h"
 
 using nihstro::Instruction;
@@ -38,9 +39,23 @@ class JitShader : public Xbyak::CodeGenerator {
 public:
     JitShader();
 
-    void Run(const ShaderSetup& setup, ShaderUnit& state, u32 offset) const {
-        program(&setup.uniforms, &state, instruction_labels[offset].getAddress());
-    }
+    /// Vertices run by one call of the compiled program, each with its own input and output
+    /// registers
+    struct Batch {
+        const u8* entry;
+        const void* input;
+        void* output;
+        u64 count;
+        u32 output_mask;
+    };
+
+    void Run(const ShaderSetup& setup, ShaderUnit& state, u32 offset) const;
+
+    /// Runs count vertices, reading input registers from inputs and writing the output registers of
+    /// output_mask (in order) to outputs
+    void RunBatch(const ShaderSetup& setup, ShaderUnit& state, u32 offset,
+                  const AttributeBuffer* inputs, AttributeBuffer* outputs, u32 output_mask,
+                  u32 count) const;
 
     void Compile(const std::array<u32, MAX_PROGRAM_CODE_LENGTH>* program_code,
                  const std::array<u32, MAX_SWIZZLE_DATA_LENGTH>* swizzle_data);
@@ -97,6 +112,12 @@ private:
      */
     void Compile_Return();
 
+    /// Emits the code that END jumps to, which starts the next vertex of the batch or returns
+    void Compile_EndHandler();
+
+    /// Points the output base register at the output bank in use
+    void Compile_LoadOutputBase();
+
     std::bitset<32> PersistentCallerSavedRegs();
 
     /**
@@ -134,7 +155,7 @@ private:
     u32 program_counter = 0; ///< Offset of the next instruction to decode
     u8 loop_depth = 0;       ///< Depth of the (nested) loops currently compiled
 
-    using CompiledShader = void(const void* setup, void* state, const u8* start_addr);
+    using CompiledShader = void(const void* setup, void* state, const Batch* batch);
     CompiledShader* program = nullptr;
 
     /// Library functions, emitted as used
@@ -143,6 +164,10 @@ private:
 
     Xbyak::Label log2_subroutine;
     Xbyak::Label exp2_subroutine;
+    Xbyak::Label end_handler;
+    std::array<Xbyak::Label, 17> copy_dense;
+    Xbyak::Label copy_dense_table;
+    Xbyak::Label copy_sparse;
 };
 
 } // namespace Pica::Shader
