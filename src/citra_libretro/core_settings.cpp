@@ -261,7 +261,7 @@ static constexpr retro_core_option_v2_definition option_definitions[] = {
             { "Simplified Chinese", "Simplified Chinese" },
             { nullptr, nullptr }
         },
-        "english"
+        "English"
     },
 
     // Audio Category
