@@ -471,7 +471,15 @@ typename T::Sampler& RasterizerCache<T>::GetSampler(
     const Pica::TexturingRegs::TextureConfig& config) {
     using TextureFilter = Pica::TexturingRegs::TextureConfig::TextureFilter;
 
-    const auto get_filter = [](TextureFilter filter) {
+    const auto get_filter = [shadow = config.shadow](TextureFilter filter) {
+        if (shadow) {
+            // Shadow sampling uses Opconfig.shadowImageFetch/imageLoad and does not use any
+            // filtering. Always
+            // use nearest-filtering for shadow textures. This also avoids unsupported filtering
+            // modes on hardware that do not support
+            // 'VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT' for 'R32_UINT'
+            return TextureFilter::Nearest;
+        }
         switch (Settings::values.texture_sampling.GetValue()) {
         case Settings::TextureSampling::GameControlled:
             return filter;
