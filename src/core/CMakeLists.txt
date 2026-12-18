@@ -3,6 +3,8 @@ add_library(citra_core STATIC EXCLUDE_FROM_ALL
     arm/arm_interface.h
     arm/exception_handler.cpp
     arm/exception_handler.h
+    arm/dynarmic/arm_tick_counts.cpp
+    arm/dynarmic/arm_tick_counts.h
     arm/dyncom/arm_dyncom.cpp
     arm/dyncom/arm_dyncom.h
     arm/dyncom/arm_dyncom_dec.cpp
@@ -559,8 +561,6 @@ if ("x86_64" IN_LIST ARCHITECTURE OR "arm64" IN_LIST ARCHITECTURE)
         arm/dynarmic/arm_dynarmic_cp15.h
         arm/dynarmic/arm_exclusive_monitor.cpp
         arm/dynarmic/arm_exclusive_monitor.h
-        arm/dynarmic/arm_tick_counts.cpp
-        arm/dynarmic/arm_tick_counts.h
     )
     target_link_libraries(citra_core PRIVATE dynarmic)
 endif()
