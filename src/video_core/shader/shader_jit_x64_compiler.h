@@ -10,6 +10,7 @@
 #include <array>
 #include <bitset>
 #include <cstddef>
+#include <optional>
 #include <vector>
 #include <nihstro/shader_bytecode.h>
 #include <xbyak/xbyak.h>
@@ -118,6 +119,12 @@ private:
     /// Points the output base register at the output bank in use
     void Compile_LoadOutputBase();
 
+    /// Assigns host registers to the most used temporary registers of the program
+    void AllocateTemporaries();
+    std::optional<Xbyak::Xmm> TemporaryReg(u32 index) const;
+    void Compile_LoadTemporaries();
+    void Compile_StoreTemporaries();
+
     std::bitset<32> PersistentCallerSavedRegs();
 
     /**
@@ -151,6 +158,10 @@ private:
 
     /// Offsets in code where a return needs to be inserted
     std::vector<u32> return_offsets;
+
+    /// Index in TEMPORARY_REGS of each temporary register, or -1 when it stays in memory
+    std::array<s8, 16> temporary_regs{};
+    std::vector<u32> allocated_temporaries;
 
     u32 program_counter = 0; ///< Offset of the next instruction to decode
     u8 loop_depth = 0;       ///< Depth of the (nested) loops currently compiled
