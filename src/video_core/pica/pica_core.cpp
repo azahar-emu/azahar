@@ -79,8 +79,7 @@ PicaCore::PicaCore(Memory::MemorySystem& memory_, std::shared_ptr<DebugContext> 
                                          const OutputVertex& v2) {
             rasterizer->AddTriangle(v0, v1, v2);
         };
-        const auto vertex = OutputVertex(regs.internal.rasterizer, buffer);
-        primitive_assembler.SubmitVertex(vertex, add_triangle);
+        primitive_assembler.SubmitVertex(output_map.Make(buffer), add_triangle);
     };
 
     gs_unit.SetVertexHandlers(submit_vertex, [this]() { primitive_assembler.SetWinding(); });
@@ -1031,6 +1030,7 @@ void PicaCore::DrawImmediate() {
     // Send to geometry pipeline.
     ASSERT(!geometry_pipeline.NeedIndexInput());
     geometry_pipeline.Setup(shader_engine.get());
+    output_map = OutputVertexMap(regs.internal.rasterizer);
     geometry_pipeline.SubmitVertex(output);
 
     // Flush the immediate triangle.
@@ -1096,8 +1096,9 @@ void PicaCore::LoadVertices(bool is_indexed) {
     // Read and validate vertex information from the loaders
     const auto& pipeline = regs.internal.pipeline;
     const PAddr base_address = pipeline.vertex_attributes.GetPhysicalBaseAddress();
-    const auto loader = VertexLoader(memory, pipeline);
+    auto loader = VertexLoader(memory, pipeline);
     regs.internal.rasterizer.ValidateSemantics();
+    output_map = OutputVertexMap(regs.internal.rasterizer);
 
     // Locate index buffer.
     const auto& index_info = pipeline.index_array;
@@ -1184,14 +1185,20 @@ void PicaCore::LoadVertices(bool is_indexed) {
     }
 }
 
-void PicaCore::LoadVerticesBatched(const VertexLoader& loader, PAddr base_address,
+void PicaCore::LoadVerticesBatched(VertexLoader& loader, PAddr base_address,
                                    const u8* index_address_8, bool index_u16, bool is_indexed) {
     const auto& pipeline = regs.internal.pipeline;
     const auto& vs = regs.internal.vs;
     const u16* index_address_16 = reinterpret_cast<const u16*>(index_address_8);
+    const auto get_vertex = [&](u32 index) -> u32 {
+        // Indexed rendering doesn't use the start offset
+        return is_indexed ? (index_u16 ? index_address_16[index] : index_address_8[index])
+                          : (index + pipeline.vertex_offset);
+    };
 
     vertex_batch.inputs.resize(CHUNK_SIZE);
-    vertex_batch.outputs.resize(OUTPUT_RING_SIZE);
+    vertex_batch.outputs.resize(CHUNK_SIZE);
+    vertex_batch.vertices.resize(VERTEX_RING_SIZE);
     vertex_batch.refs.resize(CHUNK_SIZE);
     if (is_indexed) {
         vertex_batch.last_miss.resize(1 << 16);
@@ -1201,23 +1208,60 @@ void PicaCore::LoadVerticesBatched(const VertexLoader& loader, PAddr base_addres
         }
     }
 
+    if (pipeline.num_vertices == 0) {
+        return;
+    }
+    u32 vertex_min = get_vertex(0);
+    u32 vertex_max = vertex_min;
+    if (is_indexed) {
+        for (u32 index = 1; index < pipeline.num_vertices; ++index) {
+            const u32 vertex = get_vertex(index);
+            vertex_min = std::min(vertex_min, vertex);
+            vertex_max = std::max(vertex_max, vertex);
+        }
+    } else {
+        vertex_max = get_vertex(pipeline.num_vertices - 1);
+    }
+    // Without host pointers for the whole draw, every attribute is looked up for every vertex
+    const bool load_to_registers = loader.PrepareLoadToRegisters(
+        base_address, vertex_min, vertex_max, vs, input_default_attributes);
     const u32 max_attribute = vs.max_input_attribute_index;
     std::array<u32, 16> attribute_registers;
+    u32 loaded_registers = 0;
     for (u32 attr = 0; attr <= max_attribute; ++attr) {
         attribute_registers[attr] = vs.GetRegisterForAttribute(attr);
+        loaded_registers |= 1u << attribute_registers[attr];
     }
+    // Every vertex overwrites the loaded registers. The others must read as zero, as in a new
+    // ShaderUnit, so that only those left over from an earlier draw are cleared.
+    const u32 used_inputs = std::min<u32>(pipeline.num_vertices, CHUNK_SIZE);
+    for (u32 reg = 0; reg < vertex_batch.written_inputs.size(); ++reg) {
+        u32& written = vertex_batch.written_inputs[reg];
+        if (loaded_registers & (1u << reg)) {
+            written = std::max(written, used_inputs);
+            continue;
+        }
+        for (u32 i = 0; i < written; ++i) {
+            vertex_batch.inputs[i][reg] = {};
+        }
+        written = 0;
+    }
+
+    const auto add_triangle = [this](const OutputVertex& v0, const OutputVertex& v1,
+                                     const OutputVertex& v2) {
+        rasterizer->AddTriangle(v0, v1, v2);
+    };
 
     ShaderUnit shader_unit;
     AttributeBuffer attributes{};
     u32 miss_count = 0;
+    u32 constants_loaded = 0;
     for (u32 chunk_start = 0; chunk_start < pipeline.num_vertices; chunk_start += CHUNK_SIZE) {
         const u32 chunk_end = std::min<u32>(chunk_start + CHUNK_SIZE, pipeline.num_vertices);
         const u32 first_miss = miss_count;
 
         for (u32 index = chunk_start; index < chunk_end; ++index) {
-            const u32 vertex = is_indexed
-                                   ? (index_u16 ? index_address_16[index] : index_address_8[index])
-                                   : (index + pipeline.vertex_offset);
+            const u32 vertex = get_vertex(index);
 
             if (is_indexed) {
                 u64& last_miss = vertex_batch.last_miss[vertex];
@@ -1230,28 +1274,38 @@ void PicaCore::LoadVerticesBatched(const VertexLoader& loader, PAddr base_addres
                 last_miss = (static_cast<u64>(vertex_batch.draw_serial) << 32) | miss_count;
             }
 
-            loader.LoadVertex(base_address, index, vertex, attributes, input_default_attributes);
             AttributeBuffer& input = vertex_batch.inputs[miss_count - first_miss];
-            input = {};
-            for (u32 attr = 0; attr <= max_attribute; ++attr) {
-                input[attribute_registers[attr]] = attributes[attr];
+            if (load_to_registers) {
+                loader.LoadVertexToRegisters(vertex, input);
+            } else {
+                loader.LoadVertex(base_address, index, vertex, attributes,
+                                  input_default_attributes);
+                for (u32 attr = 0; attr <= max_attribute; ++attr) {
+                    input[attribute_registers[attr]] = attributes[attr];
+                }
             }
             vertex_batch.refs[index - chunk_start] = miss_count++;
         }
 
-        // Run the vertex shader on the new vertices, split where the output ring wraps
-        for (u32 shaded = first_miss; shaded < miss_count;) {
-            const u32 slot = shaded % OUTPUT_RING_SIZE;
-            const u32 count = std::min(miss_count - shaded, OUTPUT_RING_SIZE - slot);
-            shader_engine->RunBatch(vs_setup, shader_unit,
-                                    &vertex_batch.inputs[shaded - first_miss],
-                                    &vertex_batch.outputs[slot], vs.output_mask, count);
-            shaded += count;
+        const u32 new_vertices = miss_count - first_miss;
+        if (load_to_registers && new_vertices > constants_loaded) {
+            loader.LoadConstantsToRegisters(&vertex_batch.inputs[constants_loaded],
+                                            new_vertices - constants_loaded);
+            constants_loaded = new_vertices;
+        }
+        if (new_vertices > 0) {
+            shader_engine->RunBatch(vs_setup, shader_unit, vertex_batch.inputs.data(),
+                                    vertex_batch.outputs.data(), vs.output_mask, new_vertices);
+        }
+        for (u32 i = 0; i < new_vertices; ++i) {
+            output_map.Make(vertex_batch.outputs[i],
+                            vertex_batch.vertices[(first_miss + i) % VERTEX_RING_SIZE]);
         }
 
         for (u32 index = chunk_start; index < chunk_end; ++index) {
-            const u32 ref = vertex_batch.refs[index - chunk_start];
-            geometry_pipeline.SubmitVertex(vertex_batch.outputs[ref % OUTPUT_RING_SIZE]);
+            const OutputVertex& vertex =
+                vertex_batch.vertices[vertex_batch.refs[index - chunk_start] % VERTEX_RING_SIZE];
+            primitive_assembler.SubmitVertex(vertex, add_triangle);
         }
     }
 }

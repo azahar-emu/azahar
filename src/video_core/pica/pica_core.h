@@ -180,20 +180,22 @@ private:
     void LoadVertices(bool is_indexed);
 
     /// Loads and runs the shader for the vertices of a draw without geometry shader in batches
-    void LoadVerticesBatched(const VertexLoader& loader, PAddr base_address,
-                             const u8* index_address_8, bool index_u16, bool is_indexed);
+    void LoadVerticesBatched(VertexLoader& loader, PAddr base_address, const u8* index_address_8,
+                             bool index_u16, bool is_indexed);
 
     static constexpr u32 VERTEX_CACHE_SIZE = 64;
     static constexpr u32 CHUNK_SIZE = 256;
-    static constexpr u32 OUTPUT_RING_SIZE = 512;
-    static_assert(OUTPUT_RING_SIZE >= CHUNK_SIZE + VERTEX_CACHE_SIZE);
+    static constexpr u32 VERTEX_RING_SIZE = 512;
+    static_assert(VERTEX_RING_SIZE >= CHUNK_SIZE + VERTEX_CACHE_SIZE);
 
     struct VertexBatch {
         std::vector<AttributeBuffer> inputs;
         std::vector<AttributeBuffer> outputs;
+        std::vector<OutputVertex> vertices;
         std::vector<u32> refs;
         std::vector<u64> last_miss;
         u32 draw_serial = 0;
+        std::array<u32, 16> written_inputs{};
     } vertex_batch;
 
 public:
@@ -456,6 +458,7 @@ private:
     Service::GSP::InterruptHandler signal_interrupt;
     GeometryPipeline geometry_pipeline;
     PrimitiveAssembler primitive_assembler;
+    OutputVertexMap output_map;
     CommandList cmd_list;
     std::unique_ptr<ShaderEngine> shader_engine;
 };

@@ -1,13 +1,13 @@
-// Copyright 2014-2024 Citra Emulator Project / Azahar Emulator Project
-// Licensed under GPLv2 or any later version
-// Refer to the misc/licenses/gplv2.txt file included.
+// Copyright 2014-2026 Citra Emulator Project / Azahar Emulator Project
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
 
 #pragma once
 
 #include <array>
-#include <functional>
 #include <boost/serialization/access.hpp>
 #include <boost/serialization/array.hpp>
+#include "common/logging/log.h"
 #include "video_core/pica/output_vertex.h"
 #include "video_core/pica/regs_pipeline.h"
 
@@ -18,9 +18,6 @@ namespace Pica {
  * according to a given triangle topology.
  */
 struct PrimitiveAssembler {
-    using TriangleHandler =
-        std::function<void(const OutputVertex&, const OutputVertex&, const OutputVertex&)>;
-
     explicit PrimitiveAssembler(
         PipelineRegs::TriangleTopology topology = PipelineRegs::TriangleTopology::List);
 
@@ -30,7 +27,45 @@ struct PrimitiveAssembler {
      * NOTE: We could specify the triangle handler in the constructor, but this way we can
      * keep event and handler code next to each other.
      */
-    void SubmitVertex(const OutputVertex& vtx, const TriangleHandler& triangle_handler);
+    template <typename TriangleHandler>
+    void SubmitVertex(const OutputVertex& vtx, TriangleHandler&& triangle_handler) {
+        switch (topology) {
+        case PipelineRegs::TriangleTopology::List:
+        case PipelineRegs::TriangleTopology::Shader:
+            if (buffer_index < 2) {
+                buffer[buffer_index++] = vtx;
+            } else {
+                buffer_index = 0;
+                if (topology == PipelineRegs::TriangleTopology::Shader && winding) {
+                    triangle_handler(buffer[1], buffer[0], vtx);
+                    winding = false;
+                } else {
+                    triangle_handler(buffer[0], buffer[1], vtx);
+                }
+            }
+            break;
+
+        case PipelineRegs::TriangleTopology::Strip:
+        case PipelineRegs::TriangleTopology::Fan:
+            if (strip_ready) {
+                triangle_handler(buffer[0], buffer[1], vtx);
+            }
+
+            buffer[buffer_index] = vtx;
+            strip_ready |= (buffer_index == 1);
+
+            if (topology == PipelineRegs::TriangleTopology::Strip) {
+                buffer_index = !buffer_index;
+            } else if (topology == PipelineRegs::TriangleTopology::Fan) {
+                buffer_index = 1;
+            }
+            break;
+
+        default:
+            LOG_ERROR(HW_GPU, "Unknown triangle topology {:x}:", (int)topology);
+            break;
+        }
+    }
 
     /**
      * Invert the vertex order of the next triangle. Called by geometry shader emitter.
