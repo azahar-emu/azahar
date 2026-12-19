@@ -293,8 +293,9 @@ void JitShader::Compile_SwizzleSrc(Instruction instr, u32 src_num, SourceRegiste
         address_register_index = instr.common.address_register_index;
     }
 
-    if (src_reg.GetRegisterType() == RegisterType::FloatUniform && src_num == offset_src &&
-        address_register_index != 0) {
+    const bool indexed = src_reg.GetRegisterType() == RegisterType::FloatUniform &&
+                         src_num == offset_src && address_register_index != 0;
+    if (indexed) {
         Xbyak::Reg64 address_reg;
         switch (address_register_index) {
         case 1:
@@ -329,14 +330,18 @@ void JitShader::Compile_SwizzleSrc(Instruction instr, u32 src_num, SourceRegiste
         and_(ebx, 0x7f);
 
         shl(ebx, 4);
-        movaps(dest, xword[src_ptr + rbx + Uniforms::GetFloatUniformOffset(0)]);
-    } else {
-        // Load the source
-        movaps(dest, xword[src_ptr + src_offset_disp]);
     }
+    const Xbyak::Address src_memory =
+        indexed ? xword[src_ptr + rbx + Uniforms::GetFloatUniformOffset(0)]
+                : xword[src_ptr + src_offset_disp];
 
-    // Generate instructions for source register swizzling as needed
-    if (swizzled) {
+    // Load the source, swizzled as needed
+    if (!swizzled) {
+        movaps(dest, src_memory);
+    } else if (host_caps.has(Cpu::tAVX)) {
+        vpermilps(dest, src_memory, sel);
+    } else {
+        movaps(dest, src_memory);
         shufps(dest, dest, sel);
     }
 
@@ -434,14 +439,6 @@ void JitShader::Compile_DestEnable(Instruction instr, Xmm src) {
             mov(cx, write_mask);
             kmovb(k1, ecx);
             vmovaps(dest_memory | k1, src);
-            return;
-        }
-
-        if (host_caps.has(Cpu::tAVX)) {
-            // Masked write
-            xorps(SCRATCH, SCRATCH);
-            vblendps(SCRATCH, SCRATCH, NEGBIT, write_mask);
-            vmaskmovps(dest_memory, SCRATCH, src);
             return;
         }
 
