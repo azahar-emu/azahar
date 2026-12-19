@@ -104,6 +104,9 @@ private:
     /// Sets VSCRATCH2 to a mask of the enabled destination components
     void Compile_DestMask(SwizzlePattern swiz);
 
+    /// Sets an address register to 0 when it is outside -128 to 127
+    void Compile_ClampAddressRegister(oaknut::XReg reg);
+
     /**
      * Compiles a `MUL src1, src2` operation, properly handling the PICA semantics when multiplying
      * zero by inf. Clobbers `src2` and `scratch`.

@@ -256,25 +256,25 @@ void JitShader::Compile_SwizzleSrc(Instruction instr, u32 src_num, SourceRegiste
         // s32 offset = address_reg >= -128 && address_reg <= 127 ? address_reg : 0;
         // u32 index = (src_reg.GetIndex() + offset) & 0x7f;
 
-        // First we add 128 to address_reg so the first comparison is turned to
-        // address_reg >= 0 && address_reg < 256
+        if (address_register_index == 3) {
+            // First we add 128 to address_reg so the first comparison is turned to
+            // address_reg >= 0 && address_reg < 256
 
-        // offset = ((address_reg + 128) < 256) ? address_reg : 0
-        ADD(XSCRATCH1.toW(), address_reg.toW(), 128);
-        CMP(XSCRATCH1.toW(), 256);
-        CSEL(XSCRATCH0.toW(), address_reg.toW(), WZR, Cond::LO);
+            // offset = ((address_reg + 128) < 256) ? address_reg : 0
+            ADD(XSCRATCH1.toW(), address_reg.toW(), 128);
+            CMP(XSCRATCH1.toW(), 256);
+            CSEL(XSCRATCH0.toW(), address_reg.toW(), WZR, Cond::LO);
 
-        // index = (src_reg.GetIndex() + offset) & 0x7f;
-        ADD(XSCRATCH0.toW(), XSCRATCH0.toW(), src_reg.GetIndex());
+            // index = (src_reg.GetIndex() + offset) & 0x7f;
+            ADD(XSCRATCH0.toW(), XSCRATCH0.toW(), src_reg.GetIndex());
+        } else {
+            // MOVA and the prologue keep a0 and a1 within the range
+            ADD(XSCRATCH0.toW(), address_reg.toW(), src_reg.GetIndex());
+        }
         AND(XSCRATCH0.toW(), XSCRATCH0.toW(), 0x7f);
 
-        // index > 95 ? vec4(1.0) : uniforms.f[index];
-        MOV(dest.B16(), ONE.B16());
-        CMP(XSCRATCH0.toW(), 95);
-        Label load_end;
-        B(Cond::GT, load_end);
+        static_assert(offsetof(Uniforms, f) == 0);
         LDR(dest, src_ptr, XSCRATCH0, IndexExt::LSL, 4);
-        l(load_end);
     } else {
         // Load the source
         LDR(dest, src_ptr, src_offset_disp);
@@ -668,11 +668,20 @@ void JitShader::Compile_MOVA(Instruction instr) {
     if (swiz.DestComponentEnabled(0)) {
         // Move and sign-extend low 32 bits
         SXTW(ADDROFFS_REG_0, XSCRATCH0.toW());
+        Compile_ClampAddressRegister(ADDROFFS_REG_0);
     }
     if (swiz.DestComponentEnabled(1)) {
         // Move and sign-extend high 32 bits
         ASR(ADDROFFS_REG_1, XSCRATCH0, 32);
+        Compile_ClampAddressRegister(ADDROFFS_REG_1);
     }
+}
+
+void JitShader::Compile_ClampAddressRegister(XReg reg) {
+    // An offset outside -128 to 127 reads as 0.
+    ADD(XSCRATCH1.toW(), reg.toW(), 128);
+    CMP(XSCRATCH1.toW(), 256);
+    CSEL(reg, reg, XZR, Cond::LO);
 }
 
 void JitShader::Compile_MOV(Instruction instr) {
@@ -1145,6 +1154,8 @@ void JitShader::Compile(const std::array<u32, MAX_PROGRAM_CODE_LENGTH>* program_
     LDP(ADDROFFS_REG_0.toW(), ADDROFFS_REG_1.toW(), STATE,
         u32(offsetof(ShaderUnit, address_registers)));
     LDR(LOOPCOUNT_REG.toW(), STATE, u32(offsetof(ShaderUnit, address_registers[2])));
+    Compile_ClampAddressRegister(ADDROFFS_REG_0);
+    Compile_ClampAddressRegister(ADDROFFS_REG_1);
 
     //// Load conditional code
     LDRB(COND0.toW(), STATE, u32(offsetof(ShaderUnit, conditional_code[0])));

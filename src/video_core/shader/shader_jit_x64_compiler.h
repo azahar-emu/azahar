@@ -99,6 +99,9 @@ private:
                             Xbyak::Xmm dest);
     void Compile_DestEnable(Instruction instr, Xbyak::Xmm dest);
 
+    /// Sets an address register to 0 when it is outside -128 to 127
+    void Compile_ClampAddressRegister(Xbyak::Reg64 reg);
+
     /**
      * Compiles a `MUL src1, src2` operation, properly handling the PICA semantics when multiplying
      * zero by inf. Clobbers `src2` and `scratch`.

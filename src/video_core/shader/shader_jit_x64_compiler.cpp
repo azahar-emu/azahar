@@ -310,26 +310,24 @@ void JitShader::Compile_SwizzleSrc(Instruction instr, u32 src_num, SourceRegiste
         }
         // s32 offset = address_reg >= -128 && address_reg <= 127 ? address_reg : 0;
         // u32 index = (src_reg.GetIndex() + offset) & 0x7f;
-
-        // First we add 128 to address_reg so the first comparison is turned to
-        // address_reg >= 0 && address_reg < 256 which can be performed with
-        // a single u32 comparison (cmovb)
-        lea(eax, ptr[address_reg + 128]);
-        mov(ebx, src_reg.GetIndex());
-        mov(ecx, address_reg.cvt32());
-        add(ecx, ebx);
-        cmp(eax, 256);
-        cmovb(ebx, ecx);
+        if (address_register_index == 3) {
+            // First we add 128 to address_reg so the first comparison is turned to
+            // address_reg >= 0 && address_reg < 256 which can be performed with
+            // a single u32 comparison (cmovb)
+            lea(eax, ptr[address_reg + 128]);
+            mov(ebx, src_reg.GetIndex());
+            mov(ecx, address_reg.cvt32());
+            add(ecx, ebx);
+            cmp(eax, 256);
+            cmovb(ebx, ecx);
+        } else {
+            // MOVA and the prologue keep a0 and a1 within the range
+            lea(ebx, ptr[address_reg + src_reg.GetIndex()]);
+        }
         and_(ebx, 0x7f);
 
-        // index > 95 ? vec4(1.0) : uniforms.f[index];
-        movaps(dest, ONE);
-        cmp(ebx, 95);
-        Label load_end;
-        jg(load_end);
-        shl(rbx, 4);
-        movaps(dest, xword[src_ptr + rbx]);
-        L(load_end);
+        shl(ebx, 4);
+        movaps(dest, xword[src_ptr + rbx + Uniforms::GetFloatUniformOffset(0)]);
     } else {
         // Load the source
         movaps(dest, xword[src_ptr + src_offset_disp]);
@@ -740,16 +738,28 @@ void JitShader::Compile_MOVA(Instruction instr) {
         // Move and sign-extend high 32 bits
         shr(rax, 32);
         movsxd(ADDROFFS_REG_1, eax);
+        Compile_ClampAddressRegister(ADDROFFS_REG_0);
+        Compile_ClampAddressRegister(ADDROFFS_REG_1);
     } else {
         if (swiz.DestComponentEnabled(0)) {
             // Move and sign-extend low 32 bits
             movsxd(ADDROFFS_REG_0, eax);
+            Compile_ClampAddressRegister(ADDROFFS_REG_0);
         } else if (swiz.DestComponentEnabled(1)) {
             // Move and sign-extend high 32 bits
             shr(rax, 32);
             movsxd(ADDROFFS_REG_1, eax);
+            Compile_ClampAddressRegister(ADDROFFS_REG_1);
         }
     }
+}
+
+void JitShader::Compile_ClampAddressRegister(Reg64 reg) {
+    // An offset outside -128 to 127 reads as 0
+    lea(ecx, ptr[reg + 128]);
+    xor_(ebx, ebx);
+    cmp(ecx, 256);
+    cmovae(reg, rbx);
 }
 
 void JitShader::Compile_MOV(Instruction instr) {
@@ -1298,6 +1308,8 @@ void JitShader::Compile(const std::array<u32, MAX_PROGRAM_CODE_LENGTH>* program_
     movsxd(ADDROFFS_REG_0, dword[STATE + offsetof(ShaderUnit, address_registers[0])]);
     movsxd(ADDROFFS_REG_1, dword[STATE + offsetof(ShaderUnit, address_registers[1])]);
     mov(LOOPCOUNT_REG, dword[STATE + offsetof(ShaderUnit, address_registers[2])]);
+    Compile_ClampAddressRegister(ADDROFFS_REG_0);
+    Compile_ClampAddressRegister(ADDROFFS_REG_1);
 
     // Load conditional code
     movzx(COND0, byte[STATE + offsetof(ShaderUnit, conditional_code[0])]);
