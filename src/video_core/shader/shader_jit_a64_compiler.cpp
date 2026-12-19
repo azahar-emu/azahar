@@ -20,6 +20,7 @@
 #include "video_core/pica/shader_unit.h"
 #include "video_core/pica_types.h"
 #include "video_core/shader/shader_jit_a64_compiler.h"
+#include "video_core/shader/shader_jit_swizzle.h"
 
 using namespace Common::A64;
 using namespace oaknut;
@@ -169,8 +170,6 @@ constexpr std::size_t FRAME_OUTPUT_MASK = 56;
 constexpr std::size_t REGISTER_SIZE = sizeof(Common::Vec4<f24>);
 constexpr std::size_t REGISTER_BANK_SIZE = sizeof(AttributeBuffer);
 
-/// Raw constant for the source register selector that indicates no swizzling is performed
-static const u8 NO_SRC_REG_SWIZZLE = 0x1b;
 /// Raw constant for the destination register enable mask that indicates all components are enabled
 static const u8 NO_DEST_REG_MASK = 0xf;
 
@@ -284,44 +283,67 @@ void JitShader::Compile_SwizzleSrc(Instruction instr, u32 src_num, SourceRegiste
 
     // Generate instructions for source register swizzling as needed
     const bool in_place = src.index() == dest.index();
-    u8 sel = swiz.GetRawSelector(src_num);
-    switch (sel) {
-    case NO_SRC_REG_SWIZZLE:
+    const u32 lanes = SourceLanesUsed(instr, src_num, swiz);
+    const u8 sel = swiz.GetRawSelector(src_num);
+    const auto matches = [&](u32 x, u32 y, u32 z, u32 w) {
+        return SelectorMatches(sel, MakeSelector(x, y, z, w), lanes);
+    };
+    u32 lanes_moved = 0;
+    for (u32 i = 0; i < 4; ++i) {
+        lanes_moved += ((lanes >> i) & 1) && SelectorLane(sel, i) != i;
+    }
+    if (lanes_moved == 0) {
         if (!in_place) {
             MOV(dest.B16(), src.B16());
         }
-        break;
-    case 0b00'00'00'00:
+    } else if (matches(0, 0, 0, 0)) {
         DUP(dest.S4(), src.Selem()[0]);
-        break;
-    case 0b01'01'01'01:
+    } else if (matches(1, 1, 1, 1)) {
         DUP(dest.S4(), src.Selem()[1]);
-        break;
-    case 0b10'10'10'10:
+    } else if (matches(2, 2, 2, 2)) {
         DUP(dest.S4(), src.Selem()[2]);
-        break;
-    case 0b11'11'11'11:
+    } else if (matches(3, 3, 3, 3)) {
         DUP(dest.S4(), src.Selem()[3]);
-        break;
-    default: {
-        const int table[] = {
-            ((sel & 0b11'00'00'00) >> 6),
-            ((sel & 0b00'11'00'00) >> 4),
-            ((sel & 0b00'00'11'00) >> 2),
-            ((sel & 0b00'00'00'11) >> 0),
-        };
-        const QReg from = in_place ? VSCRATCH0 : src;
-        MOV(in_place ? VSCRATCH0.B16() : dest.B16(), src.B16());
-        if (table[0] != 0)
-            MOV(dest.Selem()[0], from.Selem()[table[0]]);
-        if (table[1] != 1)
-            MOV(dest.Selem()[1], from.Selem()[table[1]]);
-        if (table[2] != 2)
-            MOV(dest.Selem()[2], from.Selem()[table[2]]);
-        if (table[3] != 3)
-            MOV(dest.Selem()[3], from.Selem()[table[3]]);
-        break;
-    }
+    } else if (matches(0, 1, 0, 1)) {
+        DUP(dest.D2(), src.Delem()[0]);
+    } else if (matches(2, 3, 2, 3)) {
+        DUP(dest.D2(), src.Delem()[1]);
+    } else if (matches(1, 0, 3, 2)) {
+        REV64(dest.S4(), src.S4());
+    } else if (matches(1, 2, 3, 0)) {
+        EXT(dest.B16(), src.B16(), src.B16(), 4);
+    } else if (matches(2, 3, 0, 1)) {
+        EXT(dest.B16(), src.B16(), src.B16(), 8);
+    } else if (matches(3, 0, 1, 2)) {
+        EXT(dest.B16(), src.B16(), src.B16(), 12);
+    } else if (matches(0, 0, 1, 1)) {
+        ZIP1(dest.S4(), src.S4(), src.S4());
+    } else if (matches(2, 2, 3, 3)) {
+        ZIP2(dest.S4(), src.S4(), src.S4());
+    } else if (matches(0, 2, 0, 2)) {
+        UZP1(dest.S4(), src.S4(), src.S4());
+    } else if (matches(1, 3, 1, 3)) {
+        UZP2(dest.S4(), src.S4(), src.S4());
+    } else if (matches(0, 0, 2, 2)) {
+        TRN1(dest.S4(), src.S4(), src.S4());
+    } else if (matches(1, 1, 3, 3)) {
+        TRN2(dest.S4(), src.S4(), src.S4());
+    } else if (lanes_moved == 1) {
+        if (!in_place) {
+            MOV(dest.B16(), src.B16());
+        }
+        for (u32 i = 0; i < 4; ++i) {
+            if (((lanes >> i) & 1) && SelectorLane(sel, i) != i) {
+                MOV(dest.Selem()[i], src.Selem()[SelectorLane(sel, i)]);
+            }
+        }
+    } else {
+        u8 key = 0;
+        for (u32 i = 0; i < 4; ++i) {
+            key |= static_cast<u8>(((lanes >> i) & 1 ? SelectorLane(sel, i) : i) << (6 - 2 * i));
+        }
+        LDR(VSCRATCH0, swizzle_tables[key]);
+        TBL(dest.B16(), List{src.B16()}, VSCRATCH0.B16());
     }
 
     // If the source register should be negated, flip the negative bit using XOR
@@ -1180,6 +1202,17 @@ void JitShader::Compile(const std::array<u32, MAX_PROGRAM_CODE_LENGTH>* program_
     if (exp2_used) {
         Compile_Exp2(exp2_subroutine);
     }
+
+    while (code_vec.size() % 4 != 0) {
+        dw(0);
+    }
+    for (auto& [selector, label] : swizzle_tables) {
+        l(label);
+        for (u32 i = 0; i < 4; ++i) {
+            dw(0x03020100u + 0x04040404u * SelectorLane(selector, i));
+        }
+    }
+    swizzle_tables.clear();
 
     // Free memory that's no longer needed
     program_code = nullptr;

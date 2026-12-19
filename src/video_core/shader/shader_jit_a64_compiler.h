@@ -10,6 +10,7 @@
 #include <array>
 #include <bitset>
 #include <cstddef>
+#include <map>
 #include <optional>
 #include <utility>
 #include <vector>
@@ -177,6 +178,8 @@ private:
     /// Library functions, emitted as used
     bool log2_used : 1 = false;
     bool exp2_used : 1 = false;
+
+    std::map<u8, oaknut::Label> swizzle_tables;
 
     oaknut::Label log2_subroutine;
     oaknut::Label exp2_subroutine;

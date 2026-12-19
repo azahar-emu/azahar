@@ -90,6 +90,7 @@ add_library(video_core STATIC EXCLUDE_FROM_ALL
     shader/shader_jit.h
     shader/shader_jit_a64_compiler.cpp
     shader/shader_jit_a64_compiler.h
+    shader/shader_jit_swizzle.h
     shader/shader_jit_x64_compiler.cpp
     shader/shader_jit_x64_compiler.h
     texture/etc1.cpp

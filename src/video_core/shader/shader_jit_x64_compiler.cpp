@@ -20,6 +20,7 @@
 #include "common/x64/xbyak_util.h"
 #include "video_core/pica/shader_unit.h"
 #include "video_core/pica_types.h"
+#include "video_core/shader/shader_jit_swizzle.h"
 #include "video_core/shader/shader_jit_x64_compiler.h"
 
 using namespace Common::X64;
@@ -256,7 +257,8 @@ void JitShader::Compile_SwizzleSrc(Instruction instr, u32 src_num, SourceRegiste
 
     // Selector component order needs to be reversed for the SHUFPS instruction
     u8 sel = swiz.GetRawSelector(src_num);
-    const bool swizzled = sel != NO_SRC_REG_SWIZZLE;
+    const bool swizzled =
+        !SelectorMatches(sel, NO_SRC_REG_SWIZZLE, SourceLanesUsed(instr, src_num, swiz));
     sel = ((sel & 0xc0) >> 6) | ((sel & 3) << 6) | ((sel & 0xc) << 2) | ((sel & 0x30) >> 2);
 
     if (src_reg.GetRegisterType() == RegisterType::Temporary) {
