@@ -926,6 +926,8 @@ void GMainWindow::InitializeHotkeys() {
     link_action_shortcut(ui->action_Debug_Unschedule_All, QStringLiteral("Debug Unschedule All"));
     link_action_shortcut(ui->action_Debug_Schedule_All, QStringLiteral("Debug Schedule All"));
     link_action_shortcut(ui->action_Screen_Layout_Swap_Screens, QStringLiteral("Swap Screens"));
+    link_action_shortcut(ui->action_Screen_Layout_Picture_In_Picture,
+                         QStringLiteral("Toggle Picture-in-Picture"));
     link_action_shortcut(ui->action_Screen_Layout_Upright_Screens,
                          QStringLiteral("Rotate Screens Upright"));
     link_action_shortcut(ui->action_Advance_Frame, QStringLiteral("Advance Frame"));
@@ -1288,6 +1290,8 @@ void GMainWindow::ConnectMenuEvents() {
     connect_menu(ui->action_Screen_Layout_Separate_Windows, &GMainWindow::ChangeScreenLayout);
     connect_menu(ui->action_Screen_Layout_Custom_Layout, &GMainWindow::ChangeScreenLayout);
     connect_menu(ui->action_Screen_Layout_Swap_Screens, &GMainWindow::OnSwapScreens);
+    connect_menu(ui->action_Screen_Layout_Picture_In_Picture,
+                 &GMainWindow::OnTogglePictureInPicture);
     connect_menu(ui->action_Screen_Layout_Upright_Screens, &GMainWindow::OnRotateScreens);
     connect_menu(ui->action_Small_Screen_TopRight, &GMainWindow::ChangeSmallScreenPosition);
     connect_menu(ui->action_Small_Screen_MiddleRight, &GMainWindow::ChangeSmallScreenPosition);
@@ -3081,6 +3085,11 @@ void GMainWindow::OnSwapScreens() {
     system.ApplySettings();
 }
 
+void GMainWindow::OnTogglePictureInPicture() {
+    Settings::values.pip_enabled = ui->action_Screen_Layout_Picture_In_Picture->isChecked();
+    system.ApplySettings();
+}
+
 void GMainWindow::OnRotateScreens() {
     Settings::values.upright_screen = ui->action_Screen_Layout_Upright_Screens->isChecked();
     system.ApplySettings();
@@ -4699,6 +4708,8 @@ void GMainWindow::SyncMenuUISettings() {
     ui->action_Screen_Layout_Custom_Layout->setChecked(Settings::values.layout_option.GetValue() ==
                                                        Settings::LayoutOption::CustomLayout);
     ui->action_Screen_Layout_Swap_Screens->setChecked(Settings::values.swap_screen.GetValue());
+    ui->action_Screen_Layout_Picture_In_Picture->setChecked(
+        Settings::values.pip_enabled.GetValue());
     ui->action_Screen_Layout_Upright_Screens->setChecked(
         Settings::values.upright_screen.GetValue());
 

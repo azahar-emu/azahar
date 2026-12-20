@@ -49,6 +49,14 @@ ConfigureLayout::ConfigureLayout(QWidget* parent)
                     (currentIndex == (uint)(Settings::LayoutOption::SeparateWindows)));
             });
 
+    ui->pip_group->setEnabled(Settings::values.layout_option.GetValue() ==
+                              Settings::LayoutOption::SingleScreen);
+    connect(
+        ui->layout_combobox, static_cast<void (QComboBox::*)(int)>(&QComboBox::currentIndexChanged),
+        this, [this](int currentIndex) {
+            ui->pip_group->setEnabled(currentIndex == (uint)(Settings::LayoutOption::SingleScreen));
+        });
+
     ui->custom_layout_group->setEnabled(
         (Settings::values.layout_option.GetValue() == Settings::LayoutOption::CustomLayout));
     connect(ui->layout_combobox,
@@ -150,6 +158,12 @@ void ConfigureLayout::SetConfiguration() {
     ui->custom_second_layer_opacity->setValue(
         Settings::values.custom_second_layer_opacity.GetValue());
 
+    ui->pip_enabled->setChecked(Settings::values.pip_enabled.GetValue());
+    ui->pip_position_combobox->setCurrentIndex(
+        static_cast<int>(Settings::values.pip_position.GetValue()));
+    ui->pip_size->setValue(Settings::values.pip_size.GetValue());
+    ui->pip_opacity->setValue(Settings::values.pip_opacity.GetValue());
+
     ui->screen_top_stretch->setChecked(Settings::values.screen_top_stretch.GetValue());
     ui->screen_top_leftright_padding->setValue(
         Settings::values.screen_top_leftright_padding.GetValue());
@@ -188,6 +202,12 @@ void ConfigureLayout::ApplyConfiguration() {
     Settings::values.custom_bottom_height = ui->custom_bottom_height->value();
     Settings::values.custom_second_layer_opacity = ui->custom_second_layer_opacity->value();
 
+    Settings::values.pip_enabled = ui->pip_enabled->isChecked();
+    Settings::values.pip_position =
+        static_cast<Settings::PipPosition>(ui->pip_position_combobox->currentIndex());
+    Settings::values.pip_size = ui->pip_size->value();
+    Settings::values.pip_opacity = ui->pip_opacity->value();
+
     Settings::values.screen_top_stretch = ui->screen_top_stretch->checkState();
     Settings::values.screen_top_leftright_padding = ui->screen_top_leftright_padding->value();
     Settings::values.screen_top_topbottom_padding = ui->screen_top_topbottom_padding->value();
@@ -215,6 +235,8 @@ void ConfigureLayout::SetupPerGameUI() {
     }
 
     ui->bg_color_group->setVisible(false);
+    // Picture-in-picture settings are global only
+    ui->pip_group->setVisible(false);
 
     ConfigurationShared::SetColoredTristate(ui->toggle_swap_screen, Settings::values.swap_screen,
                                             swap_screen);

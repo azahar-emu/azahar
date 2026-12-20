@@ -99,6 +99,7 @@ const std::vector<UISettings::Shortcut> QtConfig::default_hotkeys{ {
      {QStringLiteral("Toggle Custom Textures"),   QStringLiteral("Main Window"), {QStringLiteral("F7"),     QStringLiteral(""), Qt::ApplicationShortcut}},
      {QStringLiteral("Toggle Filter Bar"),        QStringLiteral("Main Window"), {QStringLiteral("Ctrl+F"), QStringLiteral(""), Qt::ApplicationShortcut}},
      {QStringLiteral("Toggle Per-Application Speed"),  QStringLiteral("Main Window"), {QStringLiteral("Ctrl+Z"), QStringLiteral(""), Qt::ApplicationShortcut}},
+     {QStringLiteral("Toggle Picture-in-Picture"), QStringLiteral("Main Window"), {QStringLiteral(""),       QStringLiteral(""), Qt::ApplicationShortcut}},
      {QStringLiteral("Toggle Screen Layout"),     QStringLiteral("Main Window"), {QStringLiteral("F10"),    QStringLiteral(""), Qt::ApplicationShortcut}},
      {QStringLiteral("Toggle Status Bar"),        QStringLiteral("Main Window"), {QStringLiteral("Ctrl+S"), QStringLiteral(""), Qt::ApplicationShortcut}},
      {QStringLiteral("Toggle Texture Dumping"),   QStringLiteral("Main Window"), {QStringLiteral(""),       QStringLiteral(""), Qt::ApplicationShortcut}},
@@ -575,6 +576,10 @@ void QtConfig::ReadLayoutValues() {
         ReadBasicSetting(Settings::values.custom_bottom_width);
         ReadBasicSetting(Settings::values.custom_bottom_height);
         ReadBasicSetting(Settings::values.custom_second_layer_opacity);
+        ReadBasicSetting(Settings::values.pip_enabled);
+        ReadBasicSetting(Settings::values.pip_position);
+        ReadBasicSetting(Settings::values.pip_size);
+        ReadBasicSetting(Settings::values.pip_opacity);
 
         ReadBasicSetting(Settings::values.screen_top_stretch);
         ReadBasicSetting(Settings::values.screen_top_leftright_padding);
@@ -1176,6 +1181,10 @@ void QtConfig::SaveLayoutValues() {
         WriteBasicSetting(Settings::values.custom_bottom_width);
         WriteBasicSetting(Settings::values.custom_bottom_height);
         WriteBasicSetting(Settings::values.custom_second_layer_opacity);
+        WriteBasicSetting(Settings::values.pip_enabled);
+        WriteBasicSetting(Settings::values.pip_position);
+        WriteBasicSetting(Settings::values.pip_size);
+        WriteBasicSetting(Settings::values.pip_opacity);
 
         WriteBasicSetting(Settings::values.screen_top_stretch);
         WriteBasicSetting(Settings::values.screen_top_leftright_padding);
