@@ -66,11 +66,17 @@ VertexInputState MakeVertexInputState(const Instance& instance, const VertexLayo
     const u32 stride_alignment = instance.GetMinVertexStrideAlignment();
     for (u32 i = 0; i < layout.binding_count; i++) {
         const auto& binding = layout.bindings[i];
+        // Fixed binding has stride zero so that every vertex reads the same attribute.
+        // Do not change this to eInstance input rate as it breaks ARM drivers (driver bug).
+        // NOTE: This is technically against the spec as it needs to respect
+        // minVertexStrideAlignment, but some drivers (like MoltenVK) treat stride zero as a special
+        // case intentionally.
         state.bindings[i] = vk::VertexInputBindingDescription2EXT{
             .binding = binding.binding,
-            .stride = Common::AlignUp(binding.byte_count.Value(), stride_alignment),
-            .inputRate = binding.fixed.Value() ? vk::VertexInputRate::eInstance
-                                               : vk::VertexInputRate::eVertex,
+            .stride = binding.fixed.Value()
+                          ? 0u
+                          : Common::AlignUp(binding.byte_count.Value(), stride_alignment),
+            .inputRate = vk::VertexInputRate::eVertex,
             .divisor = 1,
         };
     }
