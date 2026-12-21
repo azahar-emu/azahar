@@ -473,11 +473,13 @@ typename T::Sampler& RasterizerCache<T>::GetSampler(
 
     const auto get_filter = [shadow = config.shadow](TextureFilter filter) {
         if (shadow) {
-            // Shadow sampling uses Opconfig.shadowImageFetch/imageLoad and does not use any
-            // filtering. Always
-            // use nearest-filtering for shadow textures. This also avoids unsupported filtering
-            // modes on hardware that do not support
-            // 'VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT' for 'R32_UINT'
+            // Shadow-texture "sampling" is done by using a Percentage-Closer Filtering
+            // implementation using OpImageFetch/imageLoad operations within the shader-generators.
+            // The sampling-filter used here doesn't actually matter in the case of shadow sampling.
+            // But, some hardware does not support linear-filtering on R32_UINT images. Vulkan in
+            // particular may not support VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT for
+            // R32_UINT. In the case of shadows, force the sampler to use nearest-filtering to avoid
+            // creating a sampler that may not be supported by the hardware.
             return TextureFilter::Nearest;
         }
         switch (Settings::values.texture_sampling.GetValue()) {
