@@ -51,20 +51,23 @@ struct FSUniformData {
     int proctex_diff_lut_offset;
     float proctex_bias;
     int shadow_texture_bias;
-    alignas(16) Common::Vec4i lighting_lut_offset[LightingRegs::NumLightingSampler / 4];
+    alignas(16) std::array<Common::Vec4i, LightingRegs::NumLightingSampler / 4> lighting_lut_offset;
     alignas(16) Common::Vec3f fog_color;
     alignas(8) Common::Vec2f proctex_noise_f;
     alignas(8) Common::Vec2f proctex_noise_a;
     alignas(8) Common::Vec2f proctex_noise_p;
     alignas(16) Common::Vec3f lighting_global_ambient;
-    LightSrc light_src[8];
-    alignas(16) Common::Vec4f const_color[6]; // A vec4 color for each of the six tev stages
+    std::array<LightSrc, 8> light_src;
+    // A vec4 color for each of the six tev stages
+    alignas(16) std::array<Common::Vec4f, 6> const_color;
     alignas(16) Common::Vec4f tev_combiner_buffer_color;
     alignas(16) Common::Vec3f tex_lod_bias;
-    alignas(16) Common::Vec4f tex_border_color[3];
+    alignas(16) std::array<Common::Vec4f, 3> tex_border_color;
     alignas(16) Common::Vec4f blend_color;
-    alignas(16) Common::Vec4f lighting_lut_scale[2]; // d0, d1, sp, fr, rr, rg, rb
-    alignas(16) Common::Vec4f tev_scale[3]; // Color and alpha multipliers of stages 2i and 2i+1
+    // d0, d1, sp, fr, rr, rg, rb
+    alignas(16) std::array<Common::Vec4f, 2> lighting_lut_scale;
+    // Color+alpha multipliers of stages 2i and 2i+1
+    alignas(16) std::array<Common::Vec4f, 3> tev_scale;
 };
 
 static_assert(sizeof(FSUniformData) == 0x580,
