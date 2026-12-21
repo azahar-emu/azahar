@@ -2,8 +2,10 @@
 // Licensed under GPLv3 or any later version
 // Refer to the LICENSE.txt file included.
 
+#include <cstddef>
 #include <boost/container/small_vector.hpp>
 #include "video_core/shader/generator/pica_fs_config.h"
+#include "video_core/shader/generator/shader_uniforms.h"
 #include "video_core/shader/generator/spv_fs_shader_gen.h"
 
 namespace Pica::Shader::Generator::SPIRV {
@@ -1642,37 +1644,119 @@ void FragmentModule::DefineEntryPoint() {
 }
 
 void FragmentModule::DefineUniformStructs() {
-    const Id light_src_struct_id{TypeStruct(f32vec_ids.Get(3), f32vec_ids.Get(3), f32vec_ids.Get(3),
-                                            f32vec_ids.Get(3), f32vec_ids.Get(3), f32vec_ids.Get(3),
-                                            f32_id, f32_id, i32_id)};
+    const Id light_src_struct_id{TypeStruct( //
+        f32vec_ids.Get(3),                   // specular_0
+        f32vec_ids.Get(3),                   // specular_1
+        f32vec_ids.Get(3),                   // diffuse
+        f32vec_ids.Get(3),                   // ambient
+        f32vec_ids.Get(3),                   // position
+        f32vec_ids.Get(3),                   // spot_direction
+        f32_id,                              // dist_atten_bias
+        f32_id,                              // dist_atten_scale
+        i32_id                               // spot_atten_enable
+        )};
 
-    const Id light_src_array_id{TypeArray(light_src_struct_id, ConstU32(NUM_LIGHTS))};
+    const Id light_src_array_id{
+        TypeArray(light_src_struct_id, // light_src
+                  ConstU32(u32(std::tuple_size_v<decltype(FSUniformData::light_src)>)))};
     const Id lighting_lut_array_id{
-        TypeArray(i32vec_ids.Get(4), ConstU32(NUM_LIGHTING_SAMPLERS / 4))};
-    const Id const_color_array_id{TypeArray(f32vec_ids.Get(4), ConstU32(NUM_TEV_STAGES))};
-    const Id border_color_array_id{TypeArray(f32vec_ids.Get(4), ConstU32(NUM_NON_PROC_TEX_UNITS))};
-    const Id lut_scale_array_id{TypeArray(f32vec_ids.Get(4), ConstU32(2u))};
-    const Id tev_scale_array_id{TypeArray(f32vec_ids.Get(4), ConstU32(3u))};
+        TypeArray(i32vec_ids.Get(4), // lighting_lut_offset
+                  ConstU32(u32(std::tuple_size_v<decltype(FSUniformData::lighting_lut_offset)>)))};
+    const Id const_color_array_id{
+        TypeArray(f32vec_ids.Get(4), // const_color
+                  ConstU32(u32(std::tuple_size_v<decltype(FSUniformData::const_color)>)))};
+    const Id border_color_array_id{
+        TypeArray(f32vec_ids.Get(4), // tex_border_color
+                  ConstU32(u32(std::tuple_size_v<decltype(FSUniformData::tex_border_color)>)))};
+    const Id lut_scale_array_id{
+        TypeArray(f32vec_ids.Get(4), // lighting_lut_scale
+                  ConstU32(u32(std::tuple_size_v<decltype(FSUniformData::lighting_lut_scale)>)))};
+    const Id tev_scale_array_id{
+        TypeArray(f32vec_ids.Get(4), // tev_scale
+                  ConstU32(u32(std::tuple_size_v<decltype(FSUniformData::tev_scale)>)))};
 
-    const Id shader_data_struct_id{
-        TypeStruct(i32_id, i32_id, f32_id, f32_id, f32_id, f32_id, i32_id, i32_id, i32_id, i32_id,
-                   i32_id, i32_id, i32_id, i32_id, i32_id, i32_id, f32_id, i32_id,
-                   lighting_lut_array_id, f32vec_ids.Get(3), f32vec_ids.Get(2), f32vec_ids.Get(2),
-                   f32vec_ids.Get(2), f32vec_ids.Get(3), light_src_array_id, const_color_array_id,
-                   f32vec_ids.Get(4), f32vec_ids.Get(3), border_color_array_id, f32vec_ids.Get(4),
-                   lut_scale_array_id, tev_scale_array_id)};
+    const Id shader_data_struct_id{TypeStruct( //
+        i32_id,                                // framebuffer_scale
+        i32_id,                                // alphatest_ref
+        f32_id,                                // depth_scale
+        f32_id,                                // depth_offset
+        f32_id,                                // shadow_bias_constant
+        f32_id,                                // shadow_bias_linear
+        i32_id,                                // scissor_x1
+        i32_id,                                // scissor_y1
+        i32_id,                                // scissor_x2
+        i32_id,                                // scissor_y2
+        i32_id,                                // fog_lut_offset
+        i32_id,                                // proctex_noise_lut_offset
+        i32_id,                                // proctex_color_map_offset
+        i32_id,                                // proctex_alpha_map_offset
+        i32_id,                                // proctex_lut_offset
+        i32_id,                                // proctex_diff_lut_offset
+        f32_id,                                // proctex_bias
+        i32_id,                                // shadow_texture_bias
+        lighting_lut_array_id,                 // lighting_lut_offset
+        f32vec_ids.Get(3),                     // fog_color
+        f32vec_ids.Get(2),                     // proctex_noise_f
+        f32vec_ids.Get(2),                     // proctex_noise_a
+        f32vec_ids.Get(2),                     // proctex_noise_p
+        f32vec_ids.Get(3),                     // lighting_global_ambient
+        light_src_array_id,                    // light_src
+        const_color_array_id,                  // const_color
+        f32vec_ids.Get(4),                     // tev_combiner_buffer_color
+        f32vec_ids.Get(3),                     // tex_lod_bias
+        border_color_array_id,                 // tex_border_color
+        f32vec_ids.Get(4),                     // blend_color
+        lut_scale_array_id,                    // lighting_lut_scale
+        tev_scale_array_id                     // tev_scale
+        )};
 
-    constexpr std::array light_src_offsets{0u, 16u, 32u, 48u, 64u, 80u, 92u, 96u, 100u};
-    constexpr std::array shader_data_offsets{0u,   4u,    8u,    12u,   16u,   20u,   24u,   28u,
-                                             32u,  36u,   40u,   44u,   48u,   52u,   56u,   60u,
-                                             64u,  68u,   80u,   176u,  192u,  200u,  208u,  224u,
-                                             240u, 1136u, 1232u, 1248u, 1264u, 1312u, 1328u, 1360u};
+    constexpr std::array<u32, 9> light_src_offsets{
+        offsetof(LightSrc, specular_0),        offsetof(LightSrc, specular_1),
+        offsetof(LightSrc, diffuse),           offsetof(LightSrc, ambient),
+        offsetof(LightSrc, position),          offsetof(LightSrc, spot_direction),
+        offsetof(LightSrc, dist_atten_bias),   offsetof(LightSrc, dist_atten_scale),
+        offsetof(LightSrc, spot_atten_enable),
+    };
+    constexpr std::array<u32, 32> shader_data_offsets{
+        offsetof(FSUniformData, framebuffer_scale),
+        offsetof(FSUniformData, alphatest_ref),
+        offsetof(FSUniformData, depth_scale),
+        offsetof(FSUniformData, depth_offset),
+        offsetof(FSUniformData, shadow_bias_constant),
+        offsetof(FSUniformData, shadow_bias_linear),
+        offsetof(FSUniformData, scissor_x1),
+        offsetof(FSUniformData, scissor_y1),
+        offsetof(FSUniformData, scissor_x2),
+        offsetof(FSUniformData, scissor_y2),
+        offsetof(FSUniformData, fog_lut_offset),
+        offsetof(FSUniformData, proctex_noise_lut_offset),
+        offsetof(FSUniformData, proctex_color_map_offset),
+        offsetof(FSUniformData, proctex_alpha_map_offset),
+        offsetof(FSUniformData, proctex_lut_offset),
+        offsetof(FSUniformData, proctex_diff_lut_offset),
+        offsetof(FSUniformData, proctex_bias),
+        offsetof(FSUniformData, shadow_texture_bias),
+        offsetof(FSUniformData, lighting_lut_offset),
+        offsetof(FSUniformData, fog_color),
+        offsetof(FSUniformData, proctex_noise_f),
+        offsetof(FSUniformData, proctex_noise_a),
+        offsetof(FSUniformData, proctex_noise_p),
+        offsetof(FSUniformData, lighting_global_ambient),
+        offsetof(FSUniformData, light_src),
+        offsetof(FSUniformData, const_color),
+        offsetof(FSUniformData, tev_combiner_buffer_color),
+        offsetof(FSUniformData, tex_lod_bias),
+        offsetof(FSUniformData, tex_border_color),
+        offsetof(FSUniformData, blend_color),
+        offsetof(FSUniformData, lighting_lut_scale),
+        offsetof(FSUniformData, tev_scale),
+    };
 
-    Decorate(lighting_lut_array_id, spv::Decoration::ArrayStride, 16u);
-    Decorate(light_src_array_id, spv::Decoration::ArrayStride, 112u);
-    Decorate(const_color_array_id, spv::Decoration::ArrayStride, 16u);
-    Decorate(border_color_array_id, spv::Decoration::ArrayStride, 16u);
-    Decorate(lut_scale_array_id, spv::Decoration::ArrayStride, 16u);
+    Decorate(lighting_lut_array_id, spv::Decoration::ArrayStride, u32(sizeof(Common::Vec4i)));
+    Decorate(light_src_array_id, spv::Decoration::ArrayStride, u32(sizeof(LightSrc)));
+    Decorate(const_color_array_id, spv::Decoration::ArrayStride, u32(sizeof(Common::Vec4f)));
+    Decorate(border_color_array_id, spv::Decoration::ArrayStride, u32(sizeof(Common::Vec4f)));
+    Decorate(lut_scale_array_id, spv::Decoration::ArrayStride, u32(sizeof(Common::Vec4f)));
     for (u32 i = 0; i < static_cast<u32>(light_src_offsets.size()); i++) {
         MemberDecorate(light_src_struct_id, i, spv::Decoration::Offset, light_src_offsets[i]);
     }
