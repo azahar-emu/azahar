@@ -1,6 +1,6 @@
-// Copyright 2015-2025 Citra Emulator Project / Azahar Emulator Project
-// Licensed under GPLv2 or any later version
-// Refer to the misc/licenses/gplv2.txt file included.
+// Copyright 2015-2026 Citra Emulator Project / Azahar Emulator Project
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
 
 // Copyright 2014 Tony Wasserka
 // All rights reserved.
@@ -33,6 +33,10 @@
 
 #ifdef __ARM_NEON
 #include <arm_neon.h>
+#endif
+
+#if defined(CITRA_HAS_SSE42)
+#include <smmintrin.h>
 #endif
 
 #include <cmath>
@@ -689,7 +693,7 @@ template <typename T>
 
 template <>
 [[nodiscard]] inline float Dot(const Vec4<float>& a, const Vec4<float>& b) {
-#ifdef __ARM_NEON
+#if defined(__ARM_NEON)
     float32x4_t va = vld1q_f32(a.AsArray());
     float32x4_t vb = vld1q_f32(b.AsArray());
     float32x4_t result = vmulq_f32(va, vb);
@@ -699,6 +703,11 @@ template <>
     float32x2_t sum2 = vadd_f32(vget_high_f32(result), vget_low_f32(result));
     return vget_lane_f32(vpadd_f32(sum2, sum2), 0);
 #endif
+#elif defined(CITRA_HAS_SSE42) || defined(__SSE4_1__)
+    const __m128 va = _mm_loadu_ps(a.AsArray());
+    const __m128 vb = _mm_loadu_ps(b.AsArray());
+    const __m128 dp = _mm_dp_ps(va, vb, 0b1111'0001);
+    return _mm_cvtss_f32(dp);
 #else
     return a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w;
 #endif
