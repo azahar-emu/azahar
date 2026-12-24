@@ -1,6 +1,6 @@
-// Copyright 2023-2025 Citra Emulator Project / Azahar Emulator Project
-// Licensed under GPLv2 or any later version
-// Refer to the misc/licenses/gplv2.txt file included.
+// Copyright 2023-2026 Citra Emulator Project / Azahar Emulator Project
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
 
 #pragma once
 
@@ -24,6 +24,10 @@ public:
     explicit RendererSoftware(Core::System& system, Pica::PicaCore& pica,
                               Frontend::EmuWindow& window);
     ~RendererSoftware() override;
+
+    VideoCore::RendererID GetRendererID() override {
+        return VideoCore::RendererID::Software;
+    }
 
     [[nodiscard]] VideoCore::RasterizerInterface* Rasterizer() override {
         return &rasterizer;
