@@ -2,6 +2,7 @@
 // Licensed under GPLv3 or any later version
 // Refer to the LICENSE.txt file included.
 
+#include <bit>
 #include <SDL.h>
 #include "sdl_joystick.h"
 
@@ -110,6 +111,41 @@ bool SDLJoystick::GetHatDirection(int hat, Uint8 direction) const {
     return (direction & current_dir) == direction;
 }
 
+void SDLJoystick::RecordButtonPress(int button, bool isController) {
+    std::lock_guard lock{mutex};
+    ++(isController ? press_counts.controller_buttons : press_counts.joystick_buttons)[button];
+}
+
+void SDLJoystick::RecordHatMotion(int hat, uint8_t value) {
+    std::lock_guard lock{mutex};
+    uint8_t& previous = press_counts.hat_values[hat];
+    const uint8_t pressed = value & ~previous;
+    auto& counts = press_counts.hat_directions[hat];
+    for (std::size_t i = 0; i < counts.size(); ++i) {
+        if (pressed & (1u << i)) {
+            ++counts[i];
+        }
+    }
+    previous = value;
+}
+
+u64 SDLJoystick::GetButtonPressCount(int button, bool isController) const {
+    std::lock_guard lock{mutex};
+    const auto& counts =
+        isController ? press_counts.controller_buttons : press_counts.joystick_buttons;
+    const auto it = counts.find(button);
+    return it != counts.end() ? it->second : 0;
+}
+
+u64 SDLJoystick::GetHatPressCount(int hat, uint8_t direction) const {
+    if (!std::has_single_bit(direction) || direction > SDL_HAT_LEFT) {
+        return 0;
+    }
+    std::lock_guard lock{mutex};
+    const auto it = press_counts.hat_directions.find(hat);
+    return it != press_counts.hat_directions.end() ? it->second[std::countr_zero(direction)] : 0;
+}
+
 void SDLJoystick::SetTouchpad(float x, float y, int touchpad, bool down) {
     std::lock_guard lock{mutex};
     state.touchpad[touchpad] = std::make_tuple(x, y, down);
@@ -165,6 +201,10 @@ SDL_GameController* SDLJoystick::GetSDLGameController() const {
 void SDLJoystick::SetSDLJoystick(SDL_Joystick* joystick, SDL_GameController* controller) {
     sdl_joystick.reset(joystick);
     sdl_controller.reset(controller);
+    {
+        std::lock_guard lock{mutex};
+        press_counts.hat_values.clear(); // A new device starts centred
+    }
     has_accel = false;
     has_gyro = false;
     // A reconnected device needs the same setup as the constructor does.
