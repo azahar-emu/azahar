@@ -1,10 +1,11 @@
 // Copyright 2023-2026 Citra Emulator Project / Azahar Emulator Project
-// Licensed under GPLv2 or any later version
-// Refer to the misc/licenses/gplv2.txt file included.
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
 
 #pragma once
 
 #include <optional>
+#include <unordered_map>
 #include "common/vector_math.h"
 #include "video_core/pica/packed_attribute.h"
 #include "video_core/pica_types.h"
@@ -54,6 +55,11 @@ struct ShaderSetup {
 private:
     void MakeProgramCodeDirty() {
         program_code_hash_dirty = true;
+        if (has_masked_bool_cache) {
+            masked_bool_cache.clear();
+            last_masked_bool_valid = false;
+            has_masked_bool_cache = false;
+        }
         // program_code_pending_fixup = true;
         // has_fixup = false;
     }
@@ -83,6 +89,8 @@ public:
 
     u64 GetSwizzleDataHash();
 
+    u16 MaskBoolUniforms(u32 main_offset, u16 bool_uniforms);
+
     void DoProgramCodeFixup();
 
     inline void UpdateProgramCode(size_t offset, u32 value) {
@@ -93,7 +101,7 @@ public:
             return;
 
         inst = value;
-        if (!program_code_hash_dirty) {
+        if (!program_code_hash_dirty || has_masked_bool_cache) {
             MakeProgramCodeDirty();
         }
         if ((offset + 1) > biggest_program_size) {
@@ -173,6 +181,11 @@ private:
     u32 biggest_swizzle_size = 0;
     u64 program_code_hash{0};
     u64 swizzle_data_hash{0};
+    std::unordered_map<u32, u16> masked_bool_cache;
+    u32 last_masked_bool_key{0};
+    u16 last_masked_bool_value{0};
+    bool last_masked_bool_valid{false};
+    bool has_masked_bool_cache{false};
 
     // ProgramCode program_code_fixup{};
     // bool program_code_pending_fixup{true};
@@ -197,6 +210,9 @@ private:
         // ar & has_fixup;
         if (Archive::is_loading::value) {
             uniforms_dirty = true;
+            masked_bool_cache.clear();
+            last_masked_bool_valid = false;
+            has_masked_bool_cache = false;
         }
     }
 };

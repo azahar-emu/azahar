@@ -1,6 +1,6 @@
-// Copyright 2023-2025 Citra Emulator Project / Azahar Emulator Project
-// Licensed under GPLv2 or any later version
-// Refer to the misc/licenses/gplv2.txt file included.
+// Copyright 2023-2026 Citra Emulator Project / Azahar Emulator Project
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
 
 #include "video_core/pica/shader_setup.h"
 #include "video_core/shader/generator/shader_uniforms.h"
@@ -8,10 +8,6 @@
 namespace Pica::Shader::Generator {
 
 void VSPicaUniformData::SetFromRegs(const Pica::ShaderSetup& setup) {
-    b = 0;
-    for (u32 j = 0; j < setup.uniforms.b.size(); j++) {
-        b |= setup.uniforms.b[j] << j;
-    }
     for (u32 j = 0; j < setup.uniforms.i.size(); j++) {
         const auto& value = setup.uniforms.i[j];
         i[j] = Common::MakeVec<u32>(value.x, value.y, value.z, value.w);
