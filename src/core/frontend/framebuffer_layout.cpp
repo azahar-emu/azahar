@@ -2,6 +2,7 @@
 // Licensed under GPLv3 or any later version
 // Refer to the LICENSE.txt file included.
 
+#include <algorithm>
 #include <cmath>
 
 #include "common/assert.h"
@@ -119,7 +120,48 @@ FramebufferLayout PortraitOriginalLayout(u32 width, u32 height, bool swapped, bo
     return res;
 }
 
-FramebufferLayout SingleFrameLayout(u32 width, u32 height, bool swapped, bool upright) {
+// Overlays the screen that isn't being shown in a corner of the one that is (picture-in-picture)
+static void ApplyPictureInPicture(FramebufferLayout& res, bool swapped) {
+    const Common::Rectangle<u32>& main_screen = swapped ? res.bottom_screen : res.top_screen;
+    const u32 native_width = swapped ? Core::kScreenTopWidth : Core::kScreenBottomWidth;
+    const u32 native_height = swapped ? Core::kScreenTopHeight : Core::kScreenBottomHeight;
+
+    const u32 size_percent = std::clamp<u32>(Settings::values.pip_size.GetValue(), 10, 60);
+    const u32 margin = main_screen.GetHeight() / 50;
+    u32 pip_height = main_screen.GetHeight() * size_percent / 100;
+    u32 pip_width = pip_height * native_width / native_height;
+    // A wide top screen over a narrower bottom screen could otherwise spill outside of it
+    const u32 max_width = main_screen.GetWidth() - 2 * margin;
+    if (pip_width > max_width) {
+        pip_width = max_width;
+        pip_height = pip_width * native_height / native_width;
+    }
+
+    const auto position = Settings::values.pip_position.GetValue();
+    const bool left =
+        position == Settings::PipPosition::TopLeft || position == Settings::PipPosition::BottomLeft;
+    const bool top =
+        position == Settings::PipPosition::TopLeft || position == Settings::PipPosition::TopRight;
+    const u32 pip_x = left ? main_screen.left + margin : main_screen.right - margin - pip_width;
+    const u32 pip_y = top ? main_screen.top + margin : main_screen.bottom - margin - pip_height;
+    const Common::Rectangle<u32> pip_screen{pip_x, pip_y, pip_x + pip_width, pip_y + pip_height};
+
+    // The renderers draw the screen that isn't the main one last, so the PiP ends up on top
+    const float opacity =
+        std::clamp<u32>(Settings::values.pip_opacity.GetValue(), 10, 100) / 100.0f;
+    res.top_screen_enabled = true;
+    res.bottom_screen_enabled = true;
+    if (swapped) {
+        res.top_screen = pip_screen;
+        res.top_opacity = opacity;
+    } else {
+        res.bottom_screen = pip_screen;
+        res.bottom_opacity = opacity;
+    }
+}
+
+FramebufferLayout SingleFrameLayout(u32 width, u32 height, bool swapped, bool upright,
+                                    bool allow_pip) {
     ASSERT(width > 0);
     ASSERT(height > 0);
     // The drawing code needs at least somewhat valid values for both screens
@@ -175,6 +217,9 @@ FramebufferLayout SingleFrameLayout(u32 width, u32 height, bool swapped, bool up
 
     res.top_screen = top_screen;
     res.bottom_screen = bot_screen;
+    if (allow_pip && Settings::values.pip_enabled.GetValue()) {
+        ApplyPictureInPicture(res, swapped);
+    }
     if (upright) {
         return reverseLayout(res);
     } else {
