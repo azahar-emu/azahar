@@ -1,6 +1,6 @@
 // Copyright 2026 Citra Emulator Project / Azahar Emulator Project
-// Licensed under GPLv2 or any later version
-// Refer to the misc/licenses/gplv2.txt file included.
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
 
 #ifdef ANDROID
 #include <boost/algorithm/string/replace.hpp>
@@ -197,6 +197,17 @@ std::string GetBuildFlavor() {
     const auto jflavor =
         (jstring)(env->CallStaticObjectMethod(native_library, get_build_flavor, nullptr));
     return env->GetStringUTFChars(jflavor, nullptr);
+}
+
+std::string GetApplicationId() {
+    if (get_application_id == nullptr) {
+        throw std::runtime_error(
+            "Unable get application id: Function with ID 'get_application_id' is missing");
+    }
+    auto env = GetEnvForThread();
+    const auto japp =
+        (jstring)(env->CallStaticObjectMethod(native_library, get_application_id, nullptr));
+    return env->GetStringUTFChars(japp, nullptr);
 }
 
 bool IsPortraitMode() {
