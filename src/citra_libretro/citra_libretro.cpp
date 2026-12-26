@@ -44,6 +44,8 @@
 #include "common/logging/filter.h"
 #include "common/settings.h"
 #include "common/string_util.h"
+#include "core/cheats/cheats.h"
+#include "core/cheats/gateway_cheat.h"
 #include "core/core.h"
 #include "core/frontend/applets/default_applets.h"
 #include "core/frontend/image_interface.h"
@@ -842,6 +844,23 @@ size_t retro_get_memory_size(unsigned id) {
     return 0;
 }
 
-void retro_cheat_reset() {}
+void retro_cheat_reset() {
+    // The cheat file is the source of truth. Reading it again lets a frontend change it while the
+    // game runs.
+    Core::System::GetInstance().CheatEngine().ReloadCheatFile();
+}
 
-void retro_cheat_set(unsigned index, bool enabled, const char* code) {}
+void retro_cheat_set(unsigned index, bool enabled, const char* code) {
+    if (!code) {
+        return;
+    }
+
+    // Only switches cheats of the cheat file, until it is read again. They are looked up by their
+    // code, because the index of the frontend says nothing about their place in the file.
+    const Cheats::GatewayCheat wanted("", Common::ReplaceAll(code, "+", "\n"), "");
+    for (const auto& cheat : Core::System::GetInstance().CheatEngine().GetCheats()) {
+        if (cheat->GetCode() == wanted.GetCode()) {
+            cheat->SetEnabled(enabled);
+        }
+    }
+}

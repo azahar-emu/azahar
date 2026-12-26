@@ -1,9 +1,10 @@
 // Copyright 2018-2026 Citra Emulator Project / Azahar Emulator Project
-// Licensed under GPLv2 or any later version
-// Refer to the misc/licenses/gplv2.txt file included.
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
 
 #include <fstream>
 #include <functional>
+#include <utility>
 #include <fmt/format.h>
 #include "common/file_util.h"
 #include "core/cheats/cheats.h"
@@ -100,6 +101,17 @@ void CheatEngine::LoadCheatFile(u64 title_id) {
         std::unique_lock lock{cheats_list_mutex};
         loaded_title_id = title_id;
         cheats_list = std::move(gateway_cheats);
+    }
+}
+
+void CheatEngine::ReloadCheatFile() {
+    std::optional<u64> title_id;
+    {
+        std::unique_lock lock{cheats_list_mutex};
+        title_id = std::exchange(loaded_title_id, std::nullopt);
+    }
+    if (title_id) {
+        LoadCheatFile(*title_id);
     }
 }
 
