@@ -818,122 +818,128 @@ void FragmentModule::WriteAlphaTestCondition(FramebufferRegs::CompareFunc func) 
 }
 
 void FragmentModule::DefineShadowHelpers() {
-    if (config.framebuffer.shadow_rendering) {
-        // UpdateShadow
-        {
-            const Id update_shadow_type{TypeFunction(u32_id, u32_id, u32_id, u32_id)};
-            update_shadow_func =
-                Name(OpFunction(u32_id, spv::FunctionControlMask::MaskNone, update_shadow_type),
-                     "UpdateShadow");
-            const Id pixel_arg{OpFunctionParameter(u32_id)};
-            const Id d_arg{OpFunctionParameter(u32_id)};
-            const Id s_arg{OpFunctionParameter(u32_id)};
-            AddLabel(OpLabel());
-            const Id u32x2_ptr_id{TypePointer(spv::StorageClass::Function, u32vec_ids.Get(2))};
-            const Id ref{AddLocalVariable(u32x2_ptr_id, spv::StorageClass::Function)};
-            const Id ref_value{DecodeShadow(pixel_arg)};
-            OpStore(ref, ref_value);
+    if (!config.framebuffer.shadow_rendering) {
+        return;
+    }
 
-            // d < ref.x
-            If(
-                [&] {
-                    return OpULessThan(bool_id, d_arg, OpCompositeExtract(u32_id, ref_value, 0));
-                },
-                [&] {
-                    // s == 0u
-                    IfElse(
-                        [&] { return OpIEqual(bool_id, s_arg, ConstS32(0)); },
-                        [&] {
-                            // ref.x = d
-                            OpStore(ref, OpCompositeInsert(u32vec_ids.Get(2), d_arg, ref_value, 0));
-                        },
-                        [&] {
-                            //             s = uint(float(s) / (shadow_bias_constant +
-                            //             shadow_bias_linear * float(d) / float(ref.x)));
-                            const Id shadow_bias_constant{GetShaderDataMember(f32_id, ConstS32(4))};
-                            const Id shadow_bias_linear{GetShaderDataMember(f32_id, ConstS32(5))};
-                            const Id ref_x{OpCompositeExtract(u32_id, ref_value, 0)};
+    // UpdateShadow
+    {
+        const Id update_shadow_type{TypeFunction(u32_id, u32_id, u32_id, u32_id)};
+        update_shadow_func =
+            Name(OpFunction(u32_id, spv::FunctionControlMask::MaskNone, update_shadow_type),
+                 "UpdateShadow");
+        const Id pixel_arg{OpFunctionParameter(u32_id)};
+        const Id d_arg{OpFunctionParameter(u32_id)};
+        const Id s_arg{OpFunctionParameter(u32_id)};
+        AddLabel(OpLabel());
+        const Id u32x2_ptr_id{TypePointer(spv::StorageClass::Function, u32vec_ids.Get(2))};
+        const Id ref{AddLocalVariable(u32x2_ptr_id, spv::StorageClass::Function)};
+        const Id ref_value{DecodeShadow(pixel_arg)};
+        OpStore(ref, ref_value);
 
-                            const Id numerator{OpConvertUToF(f32_id, s_arg)};
+        // d < ref.x
+        If(
+            [&]() -> Id {
+                return OpULessThan(bool_id, d_arg, OpCompositeExtract(u32_id, ref_value, 0));
+            },
+            [&]() -> void {
+                // s == 0u
+                IfElse([&]() -> Id { return OpIEqual(bool_id, s_arg, ConstS32(0)); },
+                       [&]() -> void {
+                           // ref.x = d
+                           OpStore(ref, OpCompositeInsert(u32vec_ids.Get(2), d_arg, ref_value, 0));
+                       },
+                       [&]() -> void {
+                           // s = uint(float(s) / (shadow_bias_constant +
+                           // shadow_bias_linear * float(d) / float(ref.x)));
+                           const Id shadow_bias_constant{GetShaderDataMember(f32_id, ConstS32(4))};
+                           const Id shadow_bias_linear{GetShaderDataMember(f32_id, ConstS32(5))};
+                           const Id ref_x{OpCompositeExtract(u32_id, ref_value, 0)};
 
-                            // shadow_bias_constant + shadow_bias_linear * (float(d)/float(ref.x))
-                            // ==
-                            // fma(shadow_bias_linear, float(d)/float(ref.x), shadow_bias_constant)
-                            const Id denominator{OpFma(f32_id, shadow_bias_linear,
-                                                       OpFDiv(f32_id, OpConvertUToF(f32_id, d_arg),
-                                                              OpConvertUToF(f32_id, ref_x)),
-                                                       shadow_bias_constant)};
+                           const Id numerator{OpConvertUToF(f32_id, s_arg)};
 
-                            Id s{OpConvertFToU(u32_id, OpFDiv(f32_id, numerator, denominator))};
+                           // shadow_bias_constant + shadow_bias_linear * (float(d)/float(ref.x))
+                           // ==
+                           // fma(shadow_bias_linear, float(d)/float(ref.x), shadow_bias_constant)
+                           const Id denominator{OpFma(f32_id, shadow_bias_linear,
+                                                      OpFDiv(f32_id, OpConvertUToF(f32_id, d_arg),
+                                                             OpConvertUToF(f32_id, ref_x)),
+                                                      shadow_bias_constant)};
 
-                            // ref.y = min(s, ref.y);
-                            s = OpUMin(u32_id, s, OpCompositeExtract(u32_id, ref_value, 1));
-                            OpStore(ref, OpCompositeInsert(u32vec_ids.Get(2), s, ref_value, 1));
-                        });
-                });
+                           Id s{OpConvertFToU(u32_id, OpFDiv(f32_id, numerator, denominator))};
 
-            OpReturnValue(EncodeShadow(OpLoad(u32vec_ids.Get(2), ref)));
-            OpFunctionEnd();
-        }
+                           // ref.y = min(s, ref.y);
+                           s = OpUMin(u32_id, s, OpCompositeExtract(u32_id, ref_value, 1));
+                           OpStore(ref, OpCompositeInsert(u32vec_ids.Get(2), s, ref_value, 1));
+                       });
+            });
 
-        // WriteShadow
-        {
-            const Id write_shadow_type{TypeFunction(TypeVoid(), f32_id, f32_id)};
-            write_shadow_func =
-                Name(OpFunction(TypeVoid(), spv::FunctionControlMask::MaskNone, write_shadow_type),
-                     "WriteShadow");
-            const Id depth_arg{OpFunctionParameter(f32_id)};
-            const Id stencil_arg{OpFunctionParameter(f32_id)};
-            AddLabel(OpLabel());
+        OpReturnValue(EncodeShadow(OpLoad(u32vec_ids.Get(2), ref)));
+        OpFunctionEnd();
+    }
 
-            if (use_fragment_shader_interlock && false) {
-                // TODO(wunk): spv::Op::OpBeginInvocationInterlockEXT
-            } else {
-                const Id u32_ptr_id{TypePointer(spv::StorageClass::Function, u32_id)};
-                const Id old{AddLocalVariable(u32_ptr_id, spv::StorageClass::Function)};
-                const Id new1{AddLocalVariable(u32_ptr_id, spv::StorageClass::Function)};
-                const Id old2{AddLocalVariable(u32_ptr_id, spv::StorageClass::Function)};
+    // WriteShadow
+    {
+        const Id write_shadow_type{TypeFunction(TypeVoid(), f32_id, f32_id)};
+        write_shadow_func =
+            Name(OpFunction(TypeVoid(), spv::FunctionControlMask::MaskNone, write_shadow_type),
+                 "WriteShadow");
+        const Id depth_arg{OpFunctionParameter(f32_id)};
+        const Id stencil_arg{OpFunctionParameter(f32_id)};
+        AddLabel(OpLabel());
+        const Id u32_ptr_id{TypePointer(spv::StorageClass::Function, u32_id)};
+        const Id old{AddLocalVariable(u32_ptr_id, spv::StorageClass::Function)};
+        const Id new1{AddLocalVariable(u32_ptr_id, spv::StorageClass::Function)};
+        const Id old2{AddLocalVariable(u32_ptr_id, spv::StorageClass::Function)};
 
-                const Id d{OpConvertFToU(
-                    u32_id,
-                    OpFMul(f32_id, OpFClamp(f32_id, depth_arg, ConstF32(0.f), ConstF32(1.f)),
+        const Id gl_frag_coord{OpLoad(f32vec_ids.Get(4), gl_frag_coord_id)};
+        const Id gl_frag_coord_xy{
+            OpVectorShuffle(f32vec_ids.Get(2), gl_frag_coord, gl_frag_coord, 0, 1)};
+        const Id image_coord{OpConvertFToS(i32vec_ids.Get(2), gl_frag_coord_xy)};
+
+        // [0.0, 1.0] -> [0x0, 0xFFFFFF]
+        const Id d{OpConvertFToU(
+            u32_id, OpFMul(f32_id, OpFClamp(f32_id, depth_arg, ConstF32(0.f), ConstF32(1.f)),
                            ConstF32(16777215.0f)))};
-                const Id s{OpConvertFToU(u32_id, OpFMul(f32_id, stencil_arg, ConstF32(255.0f)))};
+        // [0.0, 1.0] -> [0x0, 0xFF]
+        const Id s{OpConvertFToU(u32_id, OpFMul(f32_id, stencil_arg, ConstF32(255.0f)))};
 
-                const Id gl_frag_coord{OpLoad(f32vec_ids.Get(4), gl_frag_coord_id)};
-                const Id gl_frag_coord_xy{
-                    OpVectorShuffle(f32vec_ids.Get(2), gl_frag_coord, gl_frag_coord, 0, 1)};
-                const Id image_coord{OpConvertFToS(i32vec_ids.Get(2), gl_frag_coord_xy)};
+        const Id shadow_buffer_image{OpLoad(shadow_buffer_u32_id, shadow_buffer)};
 
-                OpStore(old,
-                        OpCompositeExtract(u32_id,
-                                           OpImageRead(u32vec_ids.Get(4),
-                                                       OpLoad(shadow_buffer_u32_id, shadow_buffer),
-                                                       image_coord),
-                                           0));
+        if (use_fragment_shader_interlock) {
+            // Critical section
+            OpBeginInvocationInterlockEXT();
+            const Id old_shadow{OpCompositeExtract(
+                u32_id, OpImageRead(u32vec_ids.Get(4), shadow_buffer_image, image_coord), 0)};
+            const Id new_shadow{OpFunctionCall(u32_id, update_shadow_func, old_shadow, d, s)};
+            OpImageWrite(shadow_buffer_image, image_coord, new_shadow);
+            OpEndInvocationInterlockEXT();
+        } else {
+            OpStore(old, OpCompositeExtract(
+                             u32_id,
+                             OpImageRead(u32vec_ids.Get(4), shadow_buffer_image, image_coord), 0));
 
-                const Id texel_ptr{
-                    OpImageTexelPointer(TypePointer(spv::StorageClass::Image, u32_id),
-                                        shadow_buffer, image_coord, ConstU32(0u))};
+            const Id texel_ptr{OpImageTexelPointer(TypePointer(spv::StorageClass::Image, u32_id),
+                                                   shadow_buffer, image_coord, ConstU32(0u))};
 
-                DoWhile(
-                    [&]() -> void {
-                        OpStore(old2, OpLoad(u32_id, old));
-                        OpStore(new1, OpFunctionCall(u32_id, update_shadow_func,
-                                                     OpLoad(u32_id, old), d, s));
-                    },
-                    [&]() -> Id {
-                        OpStore(old, OpAtomicCompareExchange(
-                                         u32_id, texel_ptr, ConstU32(1u), ConstU32(0u),
-                                         ConstU32(0u), OpLoad(u32_id, new1), OpLoad(u32_id, old)));
+            // Atomic Compare-and-Swap loop the depth value
+            DoWhile(
+                [&]() -> void {
+                    OpStore(old2, OpLoad(u32_id, old));
+                    OpStore(new1,
+                            OpFunctionCall(u32_id, update_shadow_func, OpLoad(u32_id, old), d, s));
+                },
+                [&]() -> Id {
+                    OpStore(old, OpAtomicCompareExchange(
+                                     u32_id, texel_ptr, ConstU32(1u), ConstU32(0u), ConstU32(0u),
+                                     OpLoad(u32_id, new1), OpLoad(u32_id, old)));
 
-                        return OpINotEqual(bool_id, OpLoad(u32_id, old), OpLoad(u32_id, old2));
-                    });
-            }
-
-            OpReturn();
-            OpFunctionEnd();
+                    return OpINotEqual(bool_id, OpLoad(u32_id, old), OpLoad(u32_id, old2));
+                });
         }
+
+        OpReturn();
+        OpFunctionEnd();
     }
 }
 
@@ -1762,6 +1768,11 @@ void FragmentModule::DefineEntryPoint() {
     AddCapability(spv::Capability::Shader);
     AddCapability(spv::Capability::SampledBuffer);
     AddCapability(spv::Capability::ImageQuery);
+    if (use_fragment_shader_interlock) {
+        AddCapability(spv::Capability::FragmentShaderPixelInterlockEXT);
+        AddExtension("SPV_EXT_fragment_shader_interlock");
+    }
+
     if (use_float16) {
         AddCapability(spv::Capability::Float16);
     }
