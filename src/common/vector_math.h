@@ -35,7 +35,7 @@
 #include <arm_neon.h>
 #endif
 
-#if defined(CITRA_HAS_SSE42)
+#if defined(CITRA_HAS_SSE42) || defined(__SSE4_1__)
 #include <smmintrin.h>
 #endif
 
