@@ -1,6 +1,6 @@
 // Copyright 2023-2026 Citra Emulator Project / Azahar Emulator Project
-// Licensed under GPLv2 or any later version
-// Refer to the misc/licenses/gplv2.txt file included.
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
 
 #include "common/arch.h"
 #if CITRA_ARCH(arm64)
@@ -20,6 +20,7 @@
 #include "video_core/pica/shader_unit.h"
 #include "video_core/pica_types.h"
 #include "video_core/shader/shader_jit_a64_compiler.h"
+#include "video_core/shader/shader_jit_swizzle.h"
 
 using namespace Common::A64;
 using namespace oaknut;
@@ -117,6 +118,13 @@ constexpr XReg COND0 = X13;
 constexpr XReg COND1 = X14;
 /// Pointer to the UnitState instance for the current VS unit
 constexpr XReg STATE = X15;
+/// Pointer to the input registers of the current vertex
+constexpr XReg INPUT_BASE = X19;
+/// Pointer to the output register bank in use
+constexpr XReg OUTPUT_BASE = X20;
+/// Host registers of the temporary registers r0 to r15
+constexpr std::array<QReg, 16> TEMPORARY_REGS = {Q16, Q17, Q18, Q19, Q20, Q21, Q22, Q23,
+                                                 Q24, Q25, Q26, Q27, Q28, Q29, Q30, Q31};
 /// Scratch registers
 constexpr XReg XSCRATCH0 = X4;
 constexpr XReg XSCRATCH1 = X5;
@@ -136,7 +144,9 @@ constexpr QReg ONE = Q14;
 // Scratch registers, e.g., SRC1 and VSCRATCH0, have to be saved on the side if needed
 static const std::bitset<64> persistent_regs =
     BuildRegSet({// Pointers to register blocks
-                 UNIFORMS, STATE,
+                 UNIFORMS, STATE, INPUT_BASE, OUTPUT_BASE,
+                 // Temporary registers
+                 Q16, Q17, Q18, Q19, Q20, Q21, Q22, Q23, Q24, Q25, Q26, Q27, Q28, Q29, Q30, Q31,
                  // Cached registers
                  ADDROFFS_REG_0, ADDROFFS_REG_1, LOOPCOUNT_REG, COND0, COND1,
                  // Constants
@@ -146,8 +156,20 @@ static const std::bitset<64> persistent_regs =
                  // Link Register
                  X30});
 
-/// Raw constant for the source register selector that indicates no swizzling is performed
-static const u8 NO_SRC_REG_SWIZZLE = 0x1b;
+/// Stack frame of the compiled program. The slot at SP is left free for post-indexed pushes.
+constexpr std::size_t FRAME_SIZE = 64;
+/// Return offset seen by return checks in the main routine
+constexpr std::size_t FRAME_RETURN_OFFSET = 16;
+
+constexpr std::size_t FRAME_COPY = 24;
+constexpr std::size_t FRAME_REMAINING = 32;
+constexpr std::size_t FRAME_ENTRY = 40;
+constexpr std::size_t FRAME_OUTPUT = 48;
+constexpr std::size_t FRAME_OUTPUT_MASK = 56;
+
+constexpr std::size_t REGISTER_SIZE = sizeof(Common::Vec4<f24>);
+constexpr std::size_t REGISTER_BANK_SIZE = sizeof(AttributeBuffer);
+
 /// Raw constant for the destination register enable mask that indicates all components are enabled
 static const u8 NO_DEST_REG_MASK = 0xf;
 
@@ -174,8 +196,8 @@ void JitShader::Compile_SwizzleSrc(Instruction instr, u32 src_num, SourceRegiste
         src_offset = Uniforms::GetFloatUniformOffset(src_reg.GetIndex());
         break;
     case RegisterType::Input:
-        src_ptr = STATE;
-        src_offset = ShaderUnit::InputOffset(src_reg.GetIndex());
+        src_ptr = INPUT_BASE;
+        src_offset = src_reg.GetIndex() * REGISTER_SIZE;
         break;
     case RegisterType::Temporary:
         src_ptr = STATE;
@@ -209,8 +231,11 @@ void JitShader::Compile_SwizzleSrc(Instruction instr, u32 src_num, SourceRegiste
         address_register_index = instr.common.address_register_index;
     }
 
-    if (src_reg.GetRegisterType() == RegisterType::FloatUniform && src_num == offset_src &&
-        address_register_index != 0) {
+    QReg src = dest;
+    if (src_reg.GetRegisterType() == RegisterType::Temporary) {
+        src = TEMPORARY_REGS[src_reg.GetIndex()];
+    } else if (src_reg.GetRegisterType() == RegisterType::FloatUniform && src_num == offset_src &&
+               address_register_index != 0) {
         XReg address_reg = XZR;
         switch (address_register_index) {
         case 1:
@@ -230,25 +255,25 @@ void JitShader::Compile_SwizzleSrc(Instruction instr, u32 src_num, SourceRegiste
         // s32 offset = address_reg >= -128 && address_reg <= 127 ? address_reg : 0;
         // u32 index = (src_reg.GetIndex() + offset) & 0x7f;
 
-        // First we add 128 to address_reg so the first comparison is turned to
-        // address_reg >= 0 && address_reg < 256
+        if (address_register_index == 3) {
+            // First we add 128 to address_reg so the first comparison is turned to
+            // address_reg >= 0 && address_reg < 256
 
-        // offset = ((address_reg + 128) < 256) ? address_reg : 0
-        ADD(XSCRATCH1.toW(), address_reg.toW(), 128);
-        CMP(XSCRATCH1.toW(), 256);
-        CSEL(XSCRATCH0.toW(), address_reg.toW(), WZR, Cond::LO);
+            // offset = ((address_reg + 128) < 256) ? address_reg : 0
+            ADD(XSCRATCH1.toW(), address_reg.toW(), 128);
+            CMP(XSCRATCH1.toW(), 256);
+            CSEL(XSCRATCH0.toW(), address_reg.toW(), WZR, Cond::LO);
 
-        // index = (src_reg.GetIndex() + offset) & 0x7f;
-        ADD(XSCRATCH0.toW(), XSCRATCH0.toW(), src_reg.GetIndex());
+            // index = (src_reg.GetIndex() + offset) & 0x7f;
+            ADD(XSCRATCH0.toW(), XSCRATCH0.toW(), src_reg.GetIndex());
+        } else {
+            // MOVA and the prologue keep a0 and a1 within the range
+            ADD(XSCRATCH0.toW(), address_reg.toW(), src_reg.GetIndex());
+        }
         AND(XSCRATCH0.toW(), XSCRATCH0.toW(), 0x7f);
 
-        // index > 95 ? vec4(1.0) : uniforms.f[index];
-        MOV(dest.B16(), ONE.B16());
-        CMP(XSCRATCH0.toW(), 95);
-        Label load_end;
-        B(Cond::GT, load_end);
+        static_assert(offsetof(Uniforms, f) == 0);
         LDR(dest, src_ptr, XSCRATCH0, IndexExt::LSL, 4);
-        l(load_end);
     } else {
         // Load the source
         LDR(dest, src_ptr, src_offset_disp);
@@ -257,41 +282,68 @@ void JitShader::Compile_SwizzleSrc(Instruction instr, u32 src_num, SourceRegiste
     const SwizzlePattern swiz = {(*swizzle_data)[operand_desc_id]};
 
     // Generate instructions for source register swizzling as needed
-    u8 sel = swiz.GetRawSelector(src_num);
-    switch (sel) {
-    case NO_SRC_REG_SWIZZLE:
-        // NOP
-        break;
-    case 0b00'00'00'00:
-        DUP(dest.S4(), dest.Selem()[0]);
-        break;
-    case 0b01'01'01'01:
-        DUP(dest.S4(), dest.Selem()[1]);
-        break;
-    case 0b10'10'10'10:
-        DUP(dest.S4(), dest.Selem()[2]);
-        break;
-    case 0b11'11'11'11:
-        DUP(dest.S4(), dest.Selem()[3]);
-        break;
-    default: {
-        const int table[] = {
-            ((sel & 0b11'00'00'00) >> 6),
-            ((sel & 0b00'11'00'00) >> 4),
-            ((sel & 0b00'00'11'00) >> 2),
-            ((sel & 0b00'00'00'11) >> 0),
-        };
-        MOV(VSCRATCH0.B16(), dest.B16());
-        if (table[0] != 0)
-            MOV(dest.Selem()[0], VSCRATCH0.Selem()[table[0]]);
-        if (table[1] != 1)
-            MOV(dest.Selem()[1], VSCRATCH0.Selem()[table[1]]);
-        if (table[2] != 2)
-            MOV(dest.Selem()[2], VSCRATCH0.Selem()[table[2]]);
-        if (table[3] != 3)
-            MOV(dest.Selem()[3], VSCRATCH0.Selem()[table[3]]);
-        break;
+    const bool in_place = src.index() == dest.index();
+    const u32 lanes = SourceLanesUsed(instr, src_num, swiz);
+    const u8 sel = swiz.GetRawSelector(src_num);
+    const auto matches = [&](u32 x, u32 y, u32 z, u32 w) {
+        return SelectorMatches(sel, MakeSelector(x, y, z, w), lanes);
+    };
+    u32 lanes_moved = 0;
+    for (u32 i = 0; i < 4; ++i) {
+        lanes_moved += ((lanes >> i) & 1) && SelectorLane(sel, i) != i;
     }
+    if (lanes_moved == 0) {
+        if (!in_place) {
+            MOV(dest.B16(), src.B16());
+        }
+    } else if (matches(0, 0, 0, 0)) {
+        DUP(dest.S4(), src.Selem()[0]);
+    } else if (matches(1, 1, 1, 1)) {
+        DUP(dest.S4(), src.Selem()[1]);
+    } else if (matches(2, 2, 2, 2)) {
+        DUP(dest.S4(), src.Selem()[2]);
+    } else if (matches(3, 3, 3, 3)) {
+        DUP(dest.S4(), src.Selem()[3]);
+    } else if (matches(0, 1, 0, 1)) {
+        DUP(dest.D2(), src.Delem()[0]);
+    } else if (matches(2, 3, 2, 3)) {
+        DUP(dest.D2(), src.Delem()[1]);
+    } else if (matches(1, 0, 3, 2)) {
+        REV64(dest.S4(), src.S4());
+    } else if (matches(1, 2, 3, 0)) {
+        EXT(dest.B16(), src.B16(), src.B16(), 4);
+    } else if (matches(2, 3, 0, 1)) {
+        EXT(dest.B16(), src.B16(), src.B16(), 8);
+    } else if (matches(3, 0, 1, 2)) {
+        EXT(dest.B16(), src.B16(), src.B16(), 12);
+    } else if (matches(0, 0, 1, 1)) {
+        ZIP1(dest.S4(), src.S4(), src.S4());
+    } else if (matches(2, 2, 3, 3)) {
+        ZIP2(dest.S4(), src.S4(), src.S4());
+    } else if (matches(0, 2, 0, 2)) {
+        UZP1(dest.S4(), src.S4(), src.S4());
+    } else if (matches(1, 3, 1, 3)) {
+        UZP2(dest.S4(), src.S4(), src.S4());
+    } else if (matches(0, 0, 2, 2)) {
+        TRN1(dest.S4(), src.S4(), src.S4());
+    } else if (matches(1, 1, 3, 3)) {
+        TRN2(dest.S4(), src.S4(), src.S4());
+    } else if (lanes_moved == 1) {
+        if (!in_place) {
+            MOV(dest.B16(), src.B16());
+        }
+        for (u32 i = 0; i < 4; ++i) {
+            if (((lanes >> i) & 1) && SelectorLane(sel, i) != i) {
+                MOV(dest.Selem()[i], src.Selem()[SelectorLane(sel, i)]);
+            }
+        }
+    } else {
+        u8 key = 0;
+        for (u32 i = 0; i < 4; ++i) {
+            key |= static_cast<u8>(((lanes >> i) & 1 ? SelectorLane(sel, i) : i) << (6 - 2 * i));
+        }
+        LDR(VSCRATCH0, swizzle_tables[key]);
+        TBL(dest.B16(), List{src.B16()}, VSCRATCH0.B16());
     }
 
     // If the source register should be negated, flip the negative bit using XOR
@@ -315,48 +367,39 @@ void JitShader::Compile_DestEnable(Instruction instr, QReg src) {
 
     SwizzlePattern swiz = {(*swizzle_data)[operand_desc_id]};
 
-    std::size_t dest_offset_disp;
-    switch (dest.GetRegisterType()) {
-    case RegisterType::Output:
-        dest_offset_disp = ShaderUnit::OutputOffset(dest.GetIndex());
-        break;
-    case RegisterType::Temporary:
-        dest_offset_disp = ShaderUnit::TemporaryOffset(dest.GetIndex());
-        break;
-    default:
-        UNREACHABLE_MSG("Encountered unknown destination register type: {}",
-                        dest.GetRegisterType());
-        break;
+    if (dest.GetRegisterType() == RegisterType::Temporary) {
+        const QReg reg = TEMPORARY_REGS[dest.GetIndex()];
+        if (swiz.dest_mask == NO_DEST_REG_MASK) {
+            MOV(reg.B16(), src.B16());
+            return;
+        }
+        const int enabled = std::popcount(static_cast<u32>(swiz.dest_mask.Value()));
+        if (enabled <= 2) {
+            for (int i = 0; i < 4; ++i) {
+                if (swiz.DestComponentEnabled(i)) {
+                    MOV(reg.Selem()[i], src.Selem()[i]);
+                }
+            }
+            return;
+        }
+        Compile_DestMask(swiz);
+        BIT(reg.B16(), src.B16(), VSCRATCH2.B16());
+        return;
     }
 
-    constexpr int OutputBankShift = std::countr_zero(ShaderUnit::OutputBankSize);
+    if (dest.GetRegisterType() != RegisterType::Output) {
+        UNREACHABLE_MSG("Encountered unknown destination register type: {}",
+                        dest.GetRegisterType());
+    }
+    const std::size_t dest_offset_disp = dest.GetIndex() * REGISTER_SIZE;
 
     // If all components are enabled, write the result to the destination register
     if (swiz.dest_mask == NO_DEST_REG_MASK) {
-        // Store dest back to memory
-        if (dest.GetRegisterType() == RegisterType::Output) {
-            ADD(XSCRATCH0, STATE, dest_offset_disp);
-
-            LDRB(XSCRATCH1.toW(), STATE, ShaderUnit::OutputBankOffset());
-            LSL(XSCRATCH1, XSCRATCH1, OutputBankShift);
-            ADD(XSCRATCH0, XSCRATCH0, XSCRATCH1);
-
-            STR(src, XSCRATCH0);
-        } else {
-            STR(src, STATE, dest_offset_disp);
-        }
-
+        STR(src, OUTPUT_BASE, dest_offset_disp);
     } else {
         // Not all components are enabled, so mask the result when storing to the destination
         // register...
-        if (dest.GetRegisterType() == RegisterType::Output) {
-            ADD(XSCRATCH0, STATE, dest_offset_disp);
-            LDRB(XSCRATCH1.toW(), STATE, ShaderUnit::OutputBankOffset());
-            LSL(XSCRATCH1, XSCRATCH1, OutputBankShift);
-            ADD(XSCRATCH0, XSCRATCH0, XSCRATCH1);
-        } else {
-            ADD(XSCRATCH0, STATE, dest_offset_disp);
-        }
+        ADD(XSCRATCH0, OUTPUT_BASE, dest_offset_disp);
 
         // Special case masked-write of contiguous elements
         if (swiz.dest_mask == 0b1000) {
@@ -372,6 +415,18 @@ void JitShader::Compile_DestEnable(Instruction instr, QReg src) {
         }
 
         LDR(VSCRATCH0, XSCRATCH0);
+        Compile_DestMask(swiz);
+
+        // Select between src and dst using mask
+        BSL(VSCRATCH2.B16(), src.B16(), VSCRATCH0.B16());
+
+        // Store dest back to memory
+        STR(VSCRATCH2, XSCRATCH0);
+    }
+}
+
+void JitShader::Compile_DestMask(SwizzlePattern swiz) {
+    {
         // MOVI encodes a 64-bit value into an 8-bit immidiate by replicating bits
         // The 8-bit immediate "a:b:c:d:e:f:g:h" maps to the 64-bit value:
         // "aaaaaaaabbbbbbbbccccccccddddddddeeeeeeeeffffffffgggggggghhhhhhhh"
@@ -400,12 +455,6 @@ void JitShader::Compile_DestEnable(Instruction instr, QReg src) {
             // Widen 16->32
             ZIP1(VSCRATCH2.H8(), VSCRATCH2.H8(), VSCRATCH2.H8());
         }
-
-        // Select between src and dst using mask
-        BSL(VSCRATCH2.B16(), src.B16(), VSCRATCH0.B16());
-
-        // Store dest back to memory
-        STR(VSCRATCH2, XSCRATCH0);
     }
 }
 
@@ -641,11 +690,20 @@ void JitShader::Compile_MOVA(Instruction instr) {
     if (swiz.DestComponentEnabled(0)) {
         // Move and sign-extend low 32 bits
         SXTW(ADDROFFS_REG_0, XSCRATCH0.toW());
+        Compile_ClampAddressRegister(ADDROFFS_REG_0);
     }
     if (swiz.DestComponentEnabled(1)) {
         // Move and sign-extend high 32 bits
         ASR(ADDROFFS_REG_1, XSCRATCH0, 32);
+        Compile_ClampAddressRegister(ADDROFFS_REG_1);
     }
+}
+
+void JitShader::Compile_ClampAddressRegister(XReg reg) {
+    // An offset outside -128 to 127 reads as 0.
+    ADD(XSCRATCH1.toW(), reg.toW(), 128);
+    CMP(XSCRATCH1.toW(), 256);
+    CSEL(reg, reg, XZR, Cond::LO);
 }
 
 void JitShader::Compile_MOV(Instruction instr) {
@@ -683,6 +741,62 @@ void JitShader::Compile_RSQ(Instruction instr) {
 void JitShader::Compile_NOP(Instruction instr) {}
 
 void JitShader::Compile_END(Instruction instr) {
+    B(end_handler);
+}
+
+void JitShader::Compile_EndHandler() {
+    l(end_handler);
+
+    // END can be reached inside a subroutine or a nested loop, so restore the stack pointer
+    LDR(XSCRATCH0, STATE, u32(offsetof(ShaderUnit, jit_stack_pointer)));
+    ADD(SP, XSCRATCH0, 0);
+
+    // Copy the output registers of output_mask to the next attributes of the vertex output
+    Label copy_done;
+    LDR(X2, SP, FRAME_OUTPUT);
+    CBZ(X2, copy_done);
+    LDR(X1, SP, FRAME_COPY);
+    BR(X1);
+
+    // A mask without gaps (bits 0 to n-1) enters this copy at register n-1
+    for (s32 reg = 15; reg >= 0; --reg) {
+        if (reg == 15) {
+            l(copy_dense);
+        }
+        LDR(VSCRATCH0, OUTPUT_BASE, reg * REGISTER_SIZE);
+        STR(VSCRATCH0, X2, reg * REGISTER_SIZE);
+    }
+    B(copy_done);
+
+    l(copy_sparse);
+    Label copy_loop;
+    LDR(W0, SP, FRAME_OUTPUT_MASK);
+    l(copy_loop);
+    RBIT(W1, W0);
+    CLZ(W1, W1);
+    LDR(VSCRATCH0, OUTPUT_BASE, X1, IndexExt::LSL, 4);
+    STR(VSCRATCH0, X2, POST_INDEXED, REGISTER_SIZE);
+    SUB(W1, W0, 1);
+    AND(W0, W0, W1);
+    CBNZ(W0, copy_loop);
+    l(copy_done);
+
+    Label batch_done;
+    LDR(X0, SP, FRAME_REMAINING);
+    SUBS(X0, X0, 1);
+    STR(X0, SP, FRAME_REMAINING);
+    B(Cond::EQ, batch_done);
+    ADD(INPUT_BASE, INPUT_BASE, REGISTER_BANK_SIZE);
+    LDR(X0, SP, FRAME_OUTPUT);
+    ADD(X0, X0, REGISTER_BANK_SIZE);
+    STR(X0, SP, FRAME_OUTPUT);
+    LDR(X0, SP, FRAME_ENTRY);
+    BR(X0);
+
+    l(batch_done);
+
+    Compile_StoreTemporaries();
+
     // Save conditional code
     STRB(COND0.toW(), STATE, u32(offsetof(ShaderUnit, conditional_code[0])));
     STRB(COND1.toW(), STATE, u32(offsetof(ShaderUnit, conditional_code[1])));
@@ -692,8 +806,27 @@ void JitShader::Compile_END(Instruction instr) {
         u32(offsetof(ShaderUnit, address_registers)));
     STR(LOOPCOUNT_REG.toW(), STATE, u32(offsetof(ShaderUnit, address_registers[2])));
 
-    ABI_PopRegisters(*this, ABI_ALL_CALLEE_SAVED, 16);
+    ABI_PopRegisters(*this, ABI_ALL_CALLEE_SAVED, FRAME_SIZE);
     RET();
+}
+
+void JitShader::Compile_LoadOutputBase() {
+    LDRB(XSCRATCH0.toW(), STATE, ShaderUnit::OutputBankOffset());
+    ADD(OUTPUT_BASE, STATE, ShaderUnit::OutputOffset(0));
+    ADD(OUTPUT_BASE, OUTPUT_BASE, XSCRATCH0, AddSubShift::LSL,
+        std::countr_zero(ShaderUnit::OutputBankSize));
+}
+
+void JitShader::Compile_LoadTemporaries() {
+    for (u32 i = 0; i < TEMPORARY_REGS.size(); i += 2) {
+        LDP(TEMPORARY_REGS[i], TEMPORARY_REGS[i + 1], STATE, ShaderUnit::TemporaryOffset(i));
+    }
+}
+
+void JitShader::Compile_StoreTemporaries() {
+    for (u32 i = 0; i < TEMPORARY_REGS.size(); i += 2) {
+        STP(TEMPORARY_REGS[i], TEMPORARY_REGS[i + 1], STATE, ShaderUnit::TemporaryOffset(i));
+    }
 }
 
 void JitShader::Compile_BREAKC(Instruction instr) {
@@ -883,6 +1016,7 @@ void JitShader::Compile_EMIT(Instruction instr) {
     MOV(ABI_PARAM2, STATE);
     CallFarFunction(*this, Emit);
     ABI_PopRegisters(*this, PersistentCallerSavedRegs());
+    Compile_LoadOutputBase();
     l(end);
 }
 
@@ -1002,20 +1136,48 @@ void JitShader::Compile(const std::array<u32, MAX_PROGRAM_CODE_LENGTH>* program_
     // Find all `CALL` instructions and identify return locations
     FindReturnOffsets();
 
-    // The stack pointer is 8 modulo 16 at the entry of a procedure
-    // We reserve 16 bytes and assign a dummy value to the first 8 bytes, to catch any potential
-    // return checks (see Compile_Return) that happen in shader main routine.
-    ABI_PushRegisters(*this, ABI_ALL_CALLEE_SAVED, 16);
+    // The return offset slot gets a dummy value, to catch any potential return checks
+    // (see Compile_Return) that happen in shader main routine.
+    ABI_PushRegisters(*this, ABI_ALL_CALLEE_SAVED, FRAME_SIZE);
     MVN(XSCRATCH0, XZR);
-    STR(XSCRATCH0, SP, 8);
+    STR(XSCRATCH0, SP, FRAME_RETURN_OFFSET);
 
     MOV(UNIFORMS, ABI_PARAM1);
     MOV(STATE, ABI_PARAM2);
+    LDR(X0, ABI_PARAM3, offsetof(Batch, entry));
+    STR(X0, SP, FRAME_ENTRY);
+    LDR(X0, ABI_PARAM3, offsetof(Batch, count));
+    STR(X0, SP, FRAME_REMAINING);
+    LDR(X0, ABI_PARAM3, offsetof(Batch, output));
+    STR(X0, SP, FRAME_OUTPUT);
+    LDR(W0, ABI_PARAM3, offsetof(Batch, output_mask));
+    STR(W0, SP, FRAME_OUTPUT_MASK);
+    {
+        // Each register of the dense copy is a load and a store, 8 bytes of code
+        Label store_copy;
+        ADR(X3, copy_sparse);
+        ADD(W1, W0, 1);
+        TST(W0, W1);
+        B(Cond::NE, store_copy);
+        CLZ(W1, W0);
+        SUB(W1, W1, 16);
+        ADR(X3, copy_dense);
+        ADD(X3, X3, X1, AddSubShift::LSL, 3);
+        l(store_copy);
+        STR(X3, SP, FRAME_COPY);
+    }
+    LDR(INPUT_BASE, ABI_PARAM3, offsetof(Batch, input));
+    ADD(XSCRATCH0, SP, 0);
+    STR(XSCRATCH0, STATE, u32(offsetof(ShaderUnit, jit_stack_pointer)));
+    Compile_LoadOutputBase();
+    Compile_LoadTemporaries();
 
     // Load address/loop registers
     LDP(ADDROFFS_REG_0.toW(), ADDROFFS_REG_1.toW(), STATE,
         u32(offsetof(ShaderUnit, address_registers)));
     LDR(LOOPCOUNT_REG.toW(), STATE, u32(offsetof(ShaderUnit, address_registers[2])));
+    Compile_ClampAddressRegister(ADDROFFS_REG_0);
+    Compile_ClampAddressRegister(ADDROFFS_REG_1);
 
     //// Load conditional code
     LDRB(COND0.toW(), STATE, u32(offsetof(ShaderUnit, conditional_code[0])));
@@ -1025,10 +1187,13 @@ void JitShader::Compile(const std::array<u32, MAX_PROGRAM_CODE_LENGTH>* program_
     FMOV(ONE.S4(), FImm8(false, 7, 0));
 
     // Jump to start of the shader program
-    BR(ABI_PARAM3);
+    LDR(X0, SP, FRAME_ENTRY);
+    BR(X0);
 
     // Compile entire program
     Compile_Block(static_cast<u32>(program_code->size()));
+
+    Compile_EndHandler();
 
     // Compile utility functions
     if (log2_used) {
@@ -1037,6 +1202,17 @@ void JitShader::Compile(const std::array<u32, MAX_PROGRAM_CODE_LENGTH>* program_
     if (exp2_used) {
         Compile_Exp2(exp2_subroutine);
     }
+
+    while (code_vec.size() % 4 != 0) {
+        dw(0);
+    }
+    for (auto& [selector, label] : swizzle_tables) {
+        l(label);
+        for (u32 i = 0; i < 4; ++i) {
+            dw(0x03020100u + 0x04040404u * SelectorLane(selector, i));
+        }
+    }
+    swizzle_tables.clear();
 
     // Free memory that's no longer needed
     program_code = nullptr;
@@ -1066,6 +1242,35 @@ void JitShader::Compile(const std::array<u32, MAX_PROGRAM_CODE_LENGTH>* program_
 }
 
 JitShader::JitShader() : oaknut::VectorCodeGenerator(code_vec) {}
+
+void JitShader::Run(const ShaderSetup& setup, ShaderUnit& state, u32 offset) const {
+    const Batch batch{
+        .entry = reinterpret_cast<const std::byte*>(code_mem->ptr()) +
+                 instruction_labels[offset].offset(),
+        .input = state.input.data(),
+        .output = nullptr,
+        .count = 1,
+        .output_mask = 0,
+    };
+    program(&setup.uniforms, &state, &batch);
+}
+
+void JitShader::RunBatch(const ShaderSetup& setup, ShaderUnit& state, u32 offset,
+                         const AttributeBuffer* inputs, AttributeBuffer* outputs, u32 output_mask,
+                         u32 count) const {
+    if (count == 0) {
+        return;
+    }
+    const Batch batch{
+        .entry = reinterpret_cast<const std::byte*>(code_mem->ptr()) +
+                 instruction_labels[offset].offset(),
+        .input = inputs,
+        .output = outputs,
+        .count = count,
+        .output_mask = output_mask,
+    };
+    program(&setup.uniforms, &state, &batch);
+}
 
 void JitShader::Compile_Log2(Label subroutine) {
     // We perform this approximation by first performing a range reduction into the range

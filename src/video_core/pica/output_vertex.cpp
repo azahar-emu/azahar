@@ -1,34 +1,68 @@
-// Copyright 2023 Citra Emulator Project
-// Licensed under GPLv2 or any later version
-// Refer to the misc/licenses/gplv2.txt file included.
+// Copyright 2023-2026 Citra Emulator Project / Azahar Emulator Project
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
 
+#include <cstring>
 #include "video_core/pica/output_vertex.h"
 #include "video_core/pica/regs_rasterizer.h"
 
 namespace Pica {
 
-OutputVertex::OutputVertex(const RasterizerRegs& regs, const AttributeBuffer& output) {
+OutputVertexMap::OutputVertexMap(const RasterizerRegs& regs) {
+    constexpr u8 SOURCE_ONE = 0xFF;
+
     // Attributes can be used without being set in GPUREG_SH_OUTMAP_Oi
     // Hardware tests have shown that they are initialized to 1 in this case.
-    std::array<f24, 32> vertex_slots_overflow;
-    vertex_slots_overflow.fill(f24::One());
+    std::array<u8, 32> sources;
+    sources.fill(SOURCE_ONE);
 
     const u32 num_attributes = regs.vs_output_total & 7;
-    for (std::size_t attrib = 0; attrib < num_attributes; ++attrib) {
+    for (u32 attrib = 0; attrib < num_attributes; ++attrib) {
         const auto output_register_map = regs.vs_output_attributes[attrib];
-        vertex_slots_overflow[output_register_map.map_x] = output[attrib][0];
-        vertex_slots_overflow[output_register_map.map_y] = output[attrib][1];
-        vertex_slots_overflow[output_register_map.map_z] = output[attrib][2];
-        vertex_slots_overflow[output_register_map.map_w] = output[attrib][3];
+        sources[output_register_map.map_x] = static_cast<u8>(attrib * 4 + 0);
+        sources[output_register_map.map_y] = static_cast<u8>(attrib * 4 + 1);
+        sources[output_register_map.map_z] = static_cast<u8>(attrib * 4 + 2);
+        sources[output_register_map.map_w] = static_cast<u8>(attrib * 4 + 3);
     }
 
-    // Copy to result
-    std::memcpy(this, vertex_slots_overflow.data(), sizeof(OutputVertex));
+    for (u32 group = 0; group < NUM_COMPONENTS / 4; ++group) {
+        const u8* group_sources = &sources[group * 4];
+        const u8 first = group_sources[0];
+        if (first != SOURCE_ONE && first % 4 == 0 && group_sources[1] == first + 1 &&
+            group_sources[2] == first + 2 && group_sources[3] == first + 3) {
+            register_copies[num_register_copies++] = {static_cast<u8>(group),
+                                                      static_cast<u8>(first / 4)};
+            continue;
+        }
+        for (u32 i = 0; i < 4; ++i) {
+            const u8 source = group_sources[i];
+            if (source != SOURCE_ONE) {
+                component_copies[num_component_copies++] = {static_cast<u8>(group * 4 + i), source};
+            }
+        }
+    }
+}
+
+void OutputVertexMap::Make(const AttributeBuffer& output, OutputVertex& vertex) const {
+    std::array<Common::Vec4<f24>, NUM_COMPONENTS / 4> groups;
+    groups.fill(Common::Vec4<f24>{f24::One(), f24::One(), f24::One(), f24::One()});
+    for (u32 i = 0; i < num_register_copies; ++i) {
+        groups[register_copies[i].group] = output[register_copies[i].output_register];
+    }
+
+    f24* const components = &groups[0][0];
+    const f24* const output_components = &output[0][0];
+    for (u32 i = 0; i < num_component_copies; ++i) {
+        components[component_copies[i].component] =
+            output_components[component_copies[i].output_component];
+    }
+
+    std::memcpy(&vertex, groups.data(), sizeof(OutputVertex));
 
     // The hardware takes the absolute and saturates vertex colors, *before* doing interpolation
     for (u32 i = 0; i < 4; ++i) {
-        const f32 c = std::fabs(color[i].ToFloat32());
-        color[i] = f24::FromFloat32(c < 1.0f ? c : 1.0f);
+        const f32 c = std::fabs(vertex.color[i].ToFloat32());
+        vertex.color[i] = f24::FromFloat32(c < 1.0f ? c : 1.0f);
     }
 }
 

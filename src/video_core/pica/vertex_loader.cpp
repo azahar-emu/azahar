@@ -1,7 +1,8 @@
-// Copyright 2023 Citra Emulator Project
-// Licensed under GPLv2 or any later version
-// Refer to the misc/licenses/gplv2.txt file included.
+// Copyright 2023-2026 Citra Emulator Project / Azahar Emulator Project
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
 
+#include <cstring>
 #include "common/alignment.h"
 #include "common/logging/log.h"
 #include "video_core/pica/vertex_loader.h"
@@ -61,6 +62,123 @@ VertexLoader::VertexLoader(Memory::MemorySystem& memory_, const PipelineRegs& re
 
 VertexLoader::~VertexLoader() = default;
 
+namespace {
+
+template <typename T, u32 Elements>
+void LoadElements(const u8* source, Common::Vec4<f24>& out) {
+    for (u32 comp = 0; comp < Elements; ++comp) {
+        T value;
+        std::memcpy(&value, source + comp * sizeof(T), sizeof(T));
+        out[comp] = f24::FromFloat32(value);
+    }
+    for (u32 comp = Elements; comp < 4; ++comp) {
+        out[comp] = comp == 3 ? f24::One() : f24::Zero();
+    }
+}
+
+void CopyVector(const u8* source, Common::Vec4<f24>& out) {
+    std::memcpy(out.AsArray(), source, sizeof(out));
+}
+
+template <typename T>
+constexpr std::array<void (*)(const u8*, Common::Vec4<f24>&), 4> ElementLoaders = {
+    LoadElements<T, 1>, LoadElements<T, 2>, LoadElements<T, 3>, LoadElements<T, 4>};
+
+const Common::Vec4<f24> zero_vector{};
+
+} // Anonymous namespace
+
+bool VertexLoader::PrepareLoadToRegisters(PAddr base_address, u32 vertex_min, u32 vertex_max,
+                                          const ShaderRegs& vs,
+                                          const AttributeBuffer& default_attributes) {
+    num_register_loads = 0;
+    num_constant_loads = 0;
+    first_vertex = vertex_min;
+    u32 used_registers = 0;
+    u32 shared_registers = 0;
+    const u32 max_attribute = vs.max_input_attribute_index;
+    for (u32 i = 0; i <= max_attribute; ++i) {
+        RegisterLoad& load = register_loads[num_register_loads++];
+        load.input_register = vs.GetRegisterForAttribute(i);
+        load.stride = 0;
+        load.function = CopyVector;
+        shared_registers |= used_registers & (1u << load.input_register);
+        used_registers |= 1u << load.input_register;
+        if (i >= static_cast<u32>(num_total_attributes)) {
+            load.data = reinterpret_cast<const u8*>(&zero_vector);
+            ++num_constant_loads;
+            continue;
+        }
+        if (vertex_attribute_is_default[i]) {
+            load.data = reinterpret_cast<const u8*>(&default_attributes[i]);
+            ++num_constant_loads;
+            continue;
+        }
+        const u32 elements = vertex_attribute_elements[i];
+        if (elements == 0) {
+            LOG_ERROR(HW_GPU, "Vertex retention unimplemented");
+            load.data = reinterpret_cast<const u8*>(&zero_vector);
+            ++num_constant_loads;
+            continue;
+        }
+
+        const auto format = vertex_attribute_formats[i];
+        u32 element_size = 4;
+        switch (format) {
+        case PipelineRegs::VertexAttributeFormat::BYTE:
+            load.function = ElementLoaders<s8>[elements - 1];
+            element_size = 1;
+            break;
+        case PipelineRegs::VertexAttributeFormat::UBYTE:
+            load.function = ElementLoaders<u8>[elements - 1];
+            element_size = 1;
+            break;
+        case PipelineRegs::VertexAttributeFormat::SHORT:
+            load.function = ElementLoaders<s16>[elements - 1];
+            element_size = 2;
+            break;
+        case PipelineRegs::VertexAttributeFormat::FLOAT:
+            load.function = ElementLoaders<f32>[elements - 1];
+            break;
+        }
+
+        const u32 stride = vertex_attribute_strides[i];
+        const u64 first =
+            u64{base_address} + vertex_attribute_sources[i] + u64{stride} * vertex_min;
+        const u64 end = u64{base_address} + vertex_attribute_sources[i] + u64{stride} * vertex_max +
+                        elements * element_size;
+        if (end > 0xFFFFFFFF) {
+            return false;
+        }
+        auto ref = memory.GetPhysicalRef(static_cast<PAddr>(first));
+        if (!ref || end - first > ref.GetSize()) {
+            return false;
+        }
+        load.data = ref.GetPtr();
+        load.stride = stride;
+    }
+
+    if (num_constant_loads == 0) {
+        return true;
+    }
+
+    // An attribute that is the same for every vertex is loaded once per input buffer, unless
+    // another attribute goes to the same register
+    num_constant_loads = 0;
+    u32 num_vertex_loads = 0;
+    for (u32 i = 0; i < num_register_loads; ++i) {
+        const RegisterLoad& load = register_loads[i];
+        if (load.function == CopyVector && (shared_registers & (1u << load.input_register)) == 0) {
+            constant_loads[num_constant_loads++] = {
+                reinterpret_cast<const Common::Vec4<f24>*>(load.data), load.input_register};
+        } else {
+            register_loads[num_vertex_loads++] = load;
+        }
+    }
+    num_register_loads = num_vertex_loads;
+    return true;
+}
+
 void VertexLoader::LoadVertex(PAddr base_address, u32 index, u32 vertex, AttributeBuffer& input,
                               AttributeBuffer& input_default_attributes) const {
     for (s32 i = 0; i < num_total_attributes; ++i) {
@@ -74,7 +192,7 @@ void VertexLoader::LoadVertex(PAddr base_address, u32 index, u32 vertex, Attribu
         // remains with the last value it had. This isn't currently maintained
         // as global state, however, and so won't work in Citra yet.
         if (vertex_attribute_elements[i] == 0) {
-            LOG_ERROR(HW_GPU, "Vertex retension unimplemented");
+            LOG_ERROR(HW_GPU, "Vertex retention unimplemented");
             continue;
         }
 
