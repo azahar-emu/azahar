@@ -4,6 +4,7 @@
 
 #pragma once
 
+#include <limits>
 #include <optional>
 #include "common/vector_math.h"
 #include "video_core/pica/packed_attribute.h"
@@ -19,8 +20,8 @@ using SwizzleData = std::array<u32, MAX_SWIZZLE_DATA_LENGTH>;
 
 struct Uniforms {
     alignas(16) std::array<Common::Vec4<f24>, 96> f;
-    /// Indexed reads of f at 96 to 127 return ones.
-    std::array<Common::Vec4<f24>, 32> f_past_end = MakeOnes();
+    /// Indexed reads of f at 96 to 127 return NaN (0xFFFFFF).
+    std::array<Common::Vec4<f24>, 32> f_past_end = MakeNaNs();
     std::array<bool, 16> b;
     std::array<Common::Vec4<u8>, 4> i;
 
@@ -37,12 +38,13 @@ struct Uniforms {
     }
 
 private:
-    static constexpr std::array<Common::Vec4<f24>, 32> MakeOnes() {
-        std::array<Common::Vec4<f24>, 32> ones{};
-        for (auto& one : ones) {
-            one = {f24::One(), f24::One(), f24::One(), f24::One()};
+    static constexpr std::array<Common::Vec4<f24>, 32> MakeNaNs() {
+        const f24 nan = f24::FromFloat32(std::numeric_limits<float>::quiet_NaN());
+        std::array<Common::Vec4<f24>, 32> nans{};
+        for (auto& vec : nans) {
+            vec = {nan, nan, nan, nan};
         }
-        return ones;
+        return nans;
     }
 
     friend class boost::serialization::access;

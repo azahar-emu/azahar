@@ -13,6 +13,9 @@ namespace Pica {
 struct ShaderSetup;
 struct ShaderUnit;
 
+/// Abs limit of the y component of LIT.
+constexpr float LIT_Y_LIMIT = 127.99609375f;
+
 class ShaderEngine {
 public:
     virtual ~ShaderEngine() = default;

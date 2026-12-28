@@ -5,6 +5,7 @@
 #include "common/arch.h"
 #if CITRA_ARCH(x86_64)
 
+#include <array>
 #include <bit>
 #include <numeric>
 #include <optional>
@@ -20,6 +21,7 @@
 #include "common/x64/xbyak_util.h"
 #include "video_core/pica/shader_unit.h"
 #include "video_core/pica_types.h"
+#include "video_core/shader/shader.h"
 #include "video_core/shader/shader_jit_swizzle.h"
 #include "video_core/shader/shader_jit_x64_compiler.h"
 
@@ -44,10 +46,10 @@ const JitFunction instr_table[64] = {
     &JitShader::Compile_DP3,    // dp3
     &JitShader::Compile_DP4,    // dp4
     &JitShader::Compile_DPH,    // dph
-    nullptr,                    // unknown
+    &JitShader::Compile_DST,    // dst
     &JitShader::Compile_EX2,    // ex2
     &JitShader::Compile_LG2,    // lg2
-    nullptr,                    // unknown
+    &JitShader::Compile_LIT,    // lit
     &JitShader::Compile_MUL,    // mul
     &JitShader::Compile_SGE,    // sge
     &JitShader::Compile_SLT,    // slt
@@ -65,14 +67,14 @@ const JitFunction instr_table[64] = {
     nullptr,                    // unknown
     nullptr,                    // unknown
     &JitShader::Compile_DPH,    // dphi
-    nullptr,                    // unknown
+    &JitShader::Compile_DST,    // dsti
     &JitShader::Compile_SGE,    // sgei
     &JitShader::Compile_SLT,    // slti
     nullptr,                    // unknown
     nullptr,                    // unknown
     nullptr,                    // unknown
     nullptr,                    // unknown
-    nullptr,                    // unknown
+    &JitShader::Compile_BREAK,  // break
     &JitShader::Compile_NOP,    // nop
     &JitShader::Compile_END,    // end
     &JitShader::Compile_BREAKC, // breakc
@@ -311,22 +313,9 @@ void JitShader::Compile_SwizzleSrc(Instruction instr, u32 src_num, SourceRegiste
             UNREACHABLE();
             break;
         }
-        // s32 offset = address_reg >= -128 && address_reg <= 127 ? address_reg : 0;
-        // u32 index = (src_reg.GetIndex() + offset) & 0x7f;
-        if (address_register_index == 3) {
-            // First we add 128 to address_reg so the first comparison is turned to
-            // address_reg >= 0 && address_reg < 256 which can be performed with
-            // a single u32 comparison (cmovb)
-            lea(eax, ptr[address_reg + 128]);
-            mov(ebx, src_reg.GetIndex());
-            mov(ecx, address_reg.cvt32());
-            add(ecx, ebx);
-            cmp(eax, 256);
-            cmovb(ebx, ecx);
-        } else {
-            // MOVA and the prologue keep a0 and a1 within the range
-            lea(ebx, ptr[address_reg + src_reg.GetIndex()]);
-        }
+        // On hardware, an offset in a0.x or a0.y outside -128 to 127 reads as 0, but one in
+        // aL wraps. MOVA and the prologue keep a0 within the range.
+        lea(ebx, ptr[address_reg + src_reg.GetIndex()]);
         and_(ebx, 0x7f);
 
         shl(ebx, 4);
@@ -630,6 +619,25 @@ void JitShader::Compile_DPH(Instruction instr) {
     Compile_DestEnable(instr, SRC1);
 }
 
+void JitShader::Compile_DST(Instruction instr) {
+    if (instr.opcode.Value().EffectiveOpCode() == OpCode::Id::DSTI) {
+        Compile_SwizzleSrc(instr, 1, instr.common.src1i, SRC1);
+        Compile_SwizzleSrc(instr, 2, instr.common.src2i, SRC2);
+    } else {
+        Compile_SwizzleSrc(instr, 1, instr.common.src1, SRC1);
+        Compile_SwizzleSrc(instr, 2, instr.common.src2, SRC2);
+    }
+
+    movaps(SRC3, SRC1);
+    shufps(SRC3, SRC2, _MM_SHUFFLE(3, 3, 2, 2)); // Z1, Z1, W2, W2
+    Compile_SanitizedMul(SRC1, SRC2, SCRATCH);
+
+    movss(SRC1, ONE);
+    shufps(SRC1, SRC3, _MM_SHUFFLE(2, 0, 1, 0)); // 1, Y1 * Y2, Z1, W2
+
+    Compile_DestEnable(instr, SRC1);
+}
+
 void JitShader::Compile_EX2(Instruction instr) {
     Compile_SwizzleSrc(instr, 1, instr.common.src1, SRC1);
     exp2_used = true;
@@ -641,6 +649,39 @@ void JitShader::Compile_LG2(Instruction instr) {
     Compile_SwizzleSrc(instr, 1, instr.common.src1, SRC1);
     log2_used = true;
     call(log2_subroutine);
+    Compile_DestEnable(instr, SRC1);
+}
+
+void JitShader::Compile_LIT(Instruction instr) {
+    alignas(16) static constexpr std::array<u32, 4> mask_xw{0xFFFFFFFF, 0, 0, 0xFFFFFFFF};
+    alignas(16) static constexpr std::array<float, 4> upper{0.f, LIT_Y_LIMIT, 0.f, 0.f};
+    alignas(16) static constexpr std::array<float, 4> lower{0.f, -LIT_Y_LIMIT, 0.f, 0.f};
+
+    Compile_SwizzleSrc(instr, 1, instr.common.src1, SRC1);
+
+    // On hardware, the conditional code of w is true with a NaN, but not for x.
+    // x > 0 and !(w <= 0).
+    xorps(SCRATCH, SCRATCH);
+    movaps(SCRATCH2, SRC1);
+    cmpnleps(SCRATCH2, SCRATCH);
+    movmskps(COND1.cvt32(), SCRATCH2);
+    shr(COND1.cvt32(), 3);
+    cmpltps(SCRATCH, SRC1);
+    movmskps(COND0.cvt32(), SCRATCH);
+    and_(COND0.cvt32(), 1);
+
+    movaps(SCRATCH2, SRC1);
+    mov(rax, reinterpret_cast<std::size_t>(upper.data()));
+    minps(SCRATCH2, xword[rax]);
+    mov(rax, reinterpret_cast<std::size_t>(lower.data()));
+    maxps(SCRATCH2, xword[rax]);
+    xorps(SCRATCH, SCRATCH);
+    maxps(SCRATCH, SRC1);
+    mov(rax, reinterpret_cast<std::size_t>(mask_xw.data()));
+    andps(SCRATCH, xword[rax]);
+    orps(SCRATCH, SCRATCH2);
+    movaps(SRC1, SCRATCH);
+
     Compile_DestEnable(instr, SRC1);
 }
 
@@ -769,6 +810,10 @@ void JitShader::Compile_MOV(Instruction instr) {
 void JitShader::Compile_RCP(Instruction instr) {
     Compile_SwizzleSrc(instr, 1, instr.common.src1, SRC1);
 
+    // On hardware, the result of -0 is +inf.
+    xorps(SCRATCH, SCRATCH);
+    addss(SRC1, SCRATCH);
+
     if (host_caps.has(Cpu::tAVX512F | Cpu::tAVX512VL)) {
         // Accurate to 14 bits of precisions rather than 12 bits of rcpss
         vrcp14ss(SRC1, SRC1, SRC1);
@@ -785,6 +830,10 @@ void JitShader::Compile_RCP(Instruction instr) {
 
 void JitShader::Compile_RSQ(Instruction instr) {
     Compile_SwizzleSrc(instr, 1, instr.common.src1, SRC1);
+
+    // On hardware, the result of -0 is +inf.
+    xorps(SCRATCH, SCRATCH);
+    addss(SRC1, SCRATCH);
 
     if (host_caps.has(Cpu::tAVX512F | Cpu::tAVX512VL)) {
         // Accurate to 14 bits of precisions rather than 12 bits of rsqrtss
@@ -880,6 +929,14 @@ void JitShader::Compile_LoadOutputBase() {
     lea(OUTPUT_BASE, ptr[STATE + rax + ShaderUnit::OutputOffset(0)]);
 }
 
+void JitShader::Compile_BREAK(Instruction instr) {
+    Compile_Assert(loop_depth, "BREAK must be inside a LOOP");
+    if (loop_depth) {
+        ASSERT(!loop_break_labels.empty());
+        jmp(loop_break_labels.back(), T_NEAR);
+    }
+}
+
 void JitShader::Compile_BREAKC(Instruction instr) {
     Compile_Assert(loop_depth, "BREAKC must be inside a LOOP");
     if (loop_depth) {
@@ -933,30 +990,45 @@ void JitShader::Compile_CMP(Instruction instr) {
     Xmm lhs_x = invert_op_x ? SRC2 : SRC1;
     Xmm rhs_x = invert_op_x ? SRC1 : SRC2;
 
+    const bool known_x = op_x < std::size(cmp);
+    const bool known_y = op_y < std::size(cmp);
+    if (!known_x || !known_y) {
+        LOG_ERROR(HW_GPU, "Unknown compare mode x={:x} y={:x}", static_cast<u32>(op_x),
+                  static_cast<u32>(op_y));
+    }
+
     if (op_x == op_y) {
+        if (!known_x) {
+            return;
+        }
+
         // Compare X-component and Y-component together
         cmpps(lhs_x, rhs_x, cmp[op_x]);
         movq(COND0, lhs_x);
 
         mov(COND1, COND0);
+        shr(COND0.cvt32(), 31); // ignores upper 32 bits in source
+        shr(COND1, 63);
     } else {
         bool invert_op_y = (op_y == Op::GreaterThan || op_y == Op::GreaterEqual);
         Xmm lhs_y = invert_op_y ? SRC2 : SRC1;
         Xmm rhs_y = invert_op_y ? SRC1 : SRC2;
 
         // Compare X-component
-        movaps(SCRATCH, lhs_x);
-        cmpss(SCRATCH, rhs_x, cmp[op_x]);
+        if (known_x) {
+            movaps(SCRATCH, lhs_x);
+            cmpss(SCRATCH, rhs_x, cmp[op_x]);
+            movq(COND0, SCRATCH);
+            shr(COND0.cvt32(), 31); // ignores upper 32 bits in source
+        }
 
         // Compare Y-component
-        cmpps(lhs_y, rhs_y, cmp[op_y]);
-
-        movq(COND0, SCRATCH);
-        movq(COND1, lhs_y);
+        if (known_y) {
+            cmpps(lhs_y, rhs_y, cmp[op_y]);
+            movq(COND1, lhs_y);
+            shr(COND1, 63);
+        }
     }
-
-    shr(COND0.cvt32(), 31); // ignores upper 32 bits in source
-    shr(COND1, 63);
 }
 
 void JitShader::Compile_MAD(Instruction instr) {

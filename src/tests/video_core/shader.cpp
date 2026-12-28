@@ -1,6 +1,6 @@
 // Copyright 2023-2026 Citra Emulator Project / Azahar Emulator Project
-// Licensed under GPLv2 or any later version
-// Refer to the misc/licenses/gplv2.txt file included.
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
 
 #include "common/arch.h"
 #if CITRA_ARCH(x86_64) || CITRA_ARCH(arm64)
@@ -441,7 +441,7 @@ SHADER_TEST_CASE("RCP", "[video_core][shader]") {
         {OpCode::Id::END},
     });
 
-    // REQUIRE(shader.Run({-0.0f}).x == INFINITY); // Violates IEEE
+    REQUIRE(shader.Run({-0.0f}).x == INFINITY);
     REQUIRE(shader.Run({0.0f}).x == INFINITY);
     REQUIRE(shader.Run({INFINITY}).x == 0.0f);
     REQUIRE(std::isnan(shader.Run({NAN}).x));
@@ -466,7 +466,7 @@ SHADER_TEST_CASE("RSQ", "[video_core][shader]") {
         {OpCode::Id::END},
     });
 
-    // REQUIRE(shader.Run({-0.0f}).x == INFINITY); // Violates IEEE
+    REQUIRE(shader.Run({-0.0f}).x == INFINITY);
     REQUIRE(std::isnan(shader.Run({-2.0f}).x));
     REQUIRE(shader.Run({INFINITY}).x == 0.0f);
     REQUIRE(std::isnan(shader.Run({-INFINITY}).x));
@@ -586,14 +586,14 @@ SHADER_TEST_CASE("Address Register Offset", "[video_core][shader]") {
     REQUIRE(shader.Run(0.f) == f_uniforms[40]);
     REQUIRE(shader.Run(13.f) == f_uniforms[53]);
     REQUIRE(shader.Run(50.f) == f_uniforms[90]);
-    REQUIRE(shader.Run(60.f) == vec4_one);
-    REQUIRE(shader.Run(74.f) == vec4_one);
-    REQUIRE(shader.Run(87.f) == vec4_one);
+    REQUIRE(shader.Run(60.f) == vec4_nan);
+    REQUIRE(shader.Run(74.f) == vec4_nan);
+    REQUIRE(shader.Run(87.f) == vec4_nan);
     REQUIRE(shader.Run(88.f) == f_uniforms[0]);
     REQUIRE(shader.Run(128.f) == f_uniforms[40]);
     REQUIRE(shader.Run(-40.f) == f_uniforms[0]);
-    REQUIRE(shader.Run(-42.f) == vec4_one);
-    REQUIRE(shader.Run(-70.f) == vec4_one);
+    REQUIRE(shader.Run(-42.f) == vec4_nan);
+    REQUIRE(shader.Run(-70.f) == vec4_nan);
     REQUIRE(shader.Run(-73.f) == f_uniforms[95]);
     REQUIRE(shader.Run(-127.f) == f_uniforms[41]);
     REQUIRE(shader.Run(-129.f) == f_uniforms[40]);
@@ -677,25 +677,32 @@ SHADER_TEST_CASE("MAD", "[video_core][shader]") {
     REQUIRE(shader.Run({vec4_nan, vec4_zero, vec4_zero}) == vec4_nan);
 }
 
-// Nested Loops are bugged on on the Shader-Interpreter at the moment
-// SHADER_TEST_CASE("Nested Loop", "[video_core][shader]") {
-TEMPLATE_TEST_CASE("Nested Loop", "[video_core][shader]", ShaderJitTest) {
+SHADER_TEST_CASE("Nested Loop", "[video_core][shader]") {
     const auto sh_input = SourceRegister::MakeInput(0);
     const auto sh_temp = SourceRegister::MakeTemporary(0);
     const auto sh_output = DestRegister::MakeOutput(0);
 
-    auto shader_test = TestType({
+    auto shader_setup = CompileShaderSetup({
         // clang-format off
         {OpCode::Id::MOV, sh_temp, sh_input},
         {OpCode::Id::LOOP, 0},
             {OpCode::Id::LOOP, 1},
                 {OpCode::Id::ADD, sh_temp, sh_temp, sh_input},
             {Type::EndLoop},
+            {OpCode::Id::NOP},
         {Type::EndLoop},
         {OpCode::Id::MOV, sh_output, sh_temp},
         {OpCode::Id::END},
         // clang-format on
     });
+
+    // nihstro ends both loops at the first EndLoop, but only one loop can end per instruction.
+    // Move the end of the outer loop to the NOP.
+    nihstro::Instruction outer_loop = {shader_setup->GetProgramCode()[1]};
+    outer_loop.flow_control.dest_offset = 4;
+    shader_setup->UpdateProgramCode(1, outer_loop.hex);
+
+    auto shader_test = TestType(std::move(shader_setup));
 
     {
         shader_test.shader_setup->uniforms.i[0] = {(u8)GENERATE(4, 9), 0, (u8)GENERATE(1, 2), 0};
