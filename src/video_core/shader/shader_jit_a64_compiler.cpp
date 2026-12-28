@@ -19,6 +19,7 @@
 #include "common/vector_math.h"
 #include "video_core/pica/shader_unit.h"
 #include "video_core/pica_types.h"
+#include "video_core/shader/shader.h"
 #include "video_core/shader/shader_jit_a64_compiler.h"
 #include "video_core/shader/shader_jit_swizzle.h"
 
@@ -38,10 +39,10 @@ const std::array<JitFunction, 64> instr_table = {
     &JitShader::Compile_DP3,    // dp3
     &JitShader::Compile_DP4,    // dp4
     &JitShader::Compile_DPH,    // dph
-    nullptr,                    // unknown
+    &JitShader::Compile_DST,    // dst
     &JitShader::Compile_EX2,    // ex2
     &JitShader::Compile_LG2,    // lg2
-    nullptr,                    // unknown
+    &JitShader::Compile_LIT,    // lit
     &JitShader::Compile_MUL,    // mul
     &JitShader::Compile_SGE,    // sge
     &JitShader::Compile_SLT,    // slt
@@ -59,14 +60,14 @@ const std::array<JitFunction, 64> instr_table = {
     nullptr,                    // unknown
     nullptr,                    // unknown
     &JitShader::Compile_DPH,    // dphi
-    nullptr,                    // unknown
+    &JitShader::Compile_DST,    // dsti
     &JitShader::Compile_SGE,    // sgei
     &JitShader::Compile_SLT,    // slti
     nullptr,                    // unknown
     nullptr,                    // unknown
     nullptr,                    // unknown
     nullptr,                    // unknown
-    nullptr,                    // unknown
+    &JitShader::Compile_BREAK,  // break
     &JitShader::Compile_NOP,    // nop
     &JitShader::Compile_END,    // end
     &JitShader::Compile_BREAKC, // breakc
@@ -252,24 +253,9 @@ void JitShader::Compile_SwizzleSrc(Instruction instr, u32 src_num, SourceRegiste
             break;
         }
 
-        // s32 offset = address_reg >= -128 && address_reg <= 127 ? address_reg : 0;
-        // u32 index = (src_reg.GetIndex() + offset) & 0x7f;
-
-        if (address_register_index == 3) {
-            // First we add 128 to address_reg so the first comparison is turned to
-            // address_reg >= 0 && address_reg < 256
-
-            // offset = ((address_reg + 128) < 256) ? address_reg : 0
-            ADD(XSCRATCH1.toW(), address_reg.toW(), 128);
-            CMP(XSCRATCH1.toW(), 256);
-            CSEL(XSCRATCH0.toW(), address_reg.toW(), WZR, Cond::LO);
-
-            // index = (src_reg.GetIndex() + offset) & 0x7f;
-            ADD(XSCRATCH0.toW(), XSCRATCH0.toW(), src_reg.GetIndex());
-        } else {
-            // MOVA and the prologue keep a0 and a1 within the range
-            ADD(XSCRATCH0.toW(), address_reg.toW(), src_reg.GetIndex());
-        }
+        // On hardware, an offset in a0.x or a0.y outside -128 to 127 reads as 0, but one in
+        // aL wraps. MOVA and the prologue keep a0 within the range.
+        ADD(XSCRATCH0.toW(), address_reg.toW(), src_reg.GetIndex());
         AND(XSCRATCH0.toW(), XSCRATCH0.toW(), 0x7f);
 
         static_assert(offsetof(Uniforms, f) == 0);
@@ -588,6 +574,25 @@ void JitShader::Compile_DPH(Instruction instr) {
     Compile_DestEnable(instr, SRC1);
 }
 
+void JitShader::Compile_DST(Instruction instr) {
+    if (instr.opcode.Value().EffectiveOpCode() == OpCode::Id::DSTI) {
+        Compile_SwizzleSrc(instr, 1, instr.common.src1i, SRC1);
+        Compile_SwizzleSrc(instr, 2, instr.common.src2i, SRC2);
+    } else {
+        Compile_SwizzleSrc(instr, 1, instr.common.src1, SRC1);
+        Compile_SwizzleSrc(instr, 2, instr.common.src2, SRC2);
+    }
+
+    MOV(SRC3.B16(), SRC1.B16());
+    Compile_SanitizedMul(SRC1, SRC2, VSCRATCH0);
+
+    MOV(SRC1.Selem()[0], ONE.Selem()[0]);
+    MOV(SRC1.Selem()[2], SRC3.Selem()[2]);
+    MOV(SRC1.Selem()[3], SRC2.Selem()[3]);
+
+    Compile_DestEnable(instr, SRC1);
+}
+
 void JitShader::Compile_EX2(Instruction instr) {
     Compile_SwizzleSrc(instr, 1, instr.common.src1, SRC1);
     STR(X30, SP, POST_INDEXED, -16);
@@ -603,6 +608,36 @@ void JitShader::Compile_LG2(Instruction instr) {
     log2_used = true;
     BL(log2_subroutine);
     LDR(X30, SP, PRE_INDEXED, 16);
+    Compile_DestEnable(instr, SRC1);
+}
+
+void JitShader::Compile_LIT(Instruction instr) {
+    Compile_SwizzleSrc(instr, 1, instr.common.src1, SRC1);
+
+    // On hardware, the conditional code of w is true with a NaN, but not for x.
+    // x > 0 and !(w <= 0).
+    MOVI(VSCRATCH0.D2(), RepImm(0));
+    FCMGT(VSCRATCH1.S4(), SRC1.S4(), VSCRATCH0.S4());
+    UMOV(COND0.toW(), VSCRATCH1.Selem()[0]);
+    LSR(COND0.toW(), COND0.toW(), 31);
+
+    FCMGE(VSCRATCH1.S4(), VSCRATCH0.S4(), SRC1.S4());
+    UMOV(COND1.toW(), VSCRATCH1.Selem()[3]);
+    ADD(COND1.toW(), COND1.toW(), 1);
+
+    MOV(XSCRATCH0.toW(), std::bit_cast<u32>(LIT_Y_LIMIT));
+    FMOV(VSCRATCH1.toS(), XSCRATCH0.toW());
+    MOV(VSCRATCH2.toS(), SRC1.Selem()[1]);
+    FMINNM(VSCRATCH2.toS(), VSCRATCH2.toS(), VSCRATCH1.toS());
+    FNEG(VSCRATCH1.toS(), VSCRATCH1.toS());
+    FMAX(VSCRATCH2.toS(), VSCRATCH2.toS(), VSCRATCH1.toS());
+
+    FCMGT(VSCRATCH1.S4(), VSCRATCH0.S4(), SRC1.S4());
+    BIC(SRC1.B16(), SRC1.B16(), VSCRATCH1.B16());
+
+    MOV(SRC1.Selem()[1], VSCRATCH2.Selem()[0]);
+    MOV(SRC1.Selem()[2], WZR);
+
     Compile_DestEnable(instr, SRC1);
 }
 
@@ -714,6 +749,10 @@ void JitShader::Compile_MOV(Instruction instr) {
 void JitShader::Compile_RCP(Instruction instr) {
     Compile_SwizzleSrc(instr, 1, instr.common.src1, SRC1);
 
+    // On hardware, the result of -0 is +inf.
+    MOVI(VSCRATCH0.D2(), RepImm(0));
+    FADD(SRC1.toS(), SRC1.toS(), VSCRATCH0.toS());
+
     // FRECPE can be pretty inaccurate
     // FRECPE(1.0f) = 0.99805f != 1.0f
     // FRECPE(SRC1.S4(), SRC1.S4());
@@ -726,6 +765,10 @@ void JitShader::Compile_RCP(Instruction instr) {
 
 void JitShader::Compile_RSQ(Instruction instr) {
     Compile_SwizzleSrc(instr, 1, instr.common.src1, SRC1);
+
+    // On hardware, the result of -0 is +inf.
+    MOVI(VSCRATCH0.D2(), RepImm(0));
+    FADD(SRC1.toS(), SRC1.toS(), VSCRATCH0.toS());
 
     // FRSQRTE can be pretty inaccurate
     // FRSQRTE(8.0f) = 0.35254f != 0.3535533845
@@ -829,6 +872,14 @@ void JitShader::Compile_StoreTemporaries() {
     }
 }
 
+void JitShader::Compile_BREAK(Instruction instr) {
+    Compile_Assert(loop_depth, "BREAK must be inside a LOOP");
+    if (loop_depth) {
+        ASSERT(!loop_break_labels.empty());
+        B(loop_break_labels.back());
+    }
+}
+
 void JitShader::Compile_BREAKC(Instruction instr) {
     Compile_Assert(loop_depth, "BREAKC must be inside a LOOP");
     if (loop_depth) {
@@ -875,17 +926,29 @@ void JitShader::Compile_CMP(Instruction instr) {
     Compile_SwizzleSrc(instr, 1, instr.common.src1, SRC1);
     Compile_SwizzleSrc(instr, 2, instr.common.src2, SRC2);
 
-    static constexpr Cond cmp[] = {Cond::EQ, Cond::NE, Cond::LT, Cond::LE, Cond::GT, Cond::GE};
+    // MI/LS are used instead of LT/LE because they accurately return false for NaN.
+    static constexpr Cond cmp[] = {Cond::EQ, Cond::NE, Cond::MI, Cond::LS, Cond::GT, Cond::GE};
+
+    const bool known_x = op_x < std::size(cmp);
+    const bool known_y = op_y < std::size(cmp);
+    if (!known_x || !known_y) {
+        LOG_ERROR(HW_GPU, "Unknown compare mode x={:x} y={:x}", static_cast<u32>(op_x),
+                  static_cast<u32>(op_y));
+    }
 
     // Compare X-component
-    FCMP(SRC1.toS(), SRC2.toS());
-    CSET(COND0, cmp[op_x]);
+    if (known_x) {
+        FCMP(SRC1.toS(), SRC2.toS());
+        CSET(COND0, cmp[op_x]);
+    }
 
     // Compare Y-component
-    MOV(VSCRATCH0.toS(), SRC1.Selem()[1]);
-    MOV(VSCRATCH1.toS(), SRC2.Selem()[1]);
-    FCMP(VSCRATCH0.toS(), VSCRATCH1.toS());
-    CSET(COND1, cmp[op_y]);
+    if (known_y) {
+        MOV(VSCRATCH0.toS(), SRC1.Selem()[1]);
+        MOV(VSCRATCH1.toS(), SRC2.Selem()[1]);
+        FCMP(VSCRATCH0.toS(), VSCRATCH1.toS());
+        CSET(COND1, cmp[op_y]);
+    }
 }
 
 void JitShader::Compile_MAD(Instruction instr) {

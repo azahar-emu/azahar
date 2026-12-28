@@ -1,6 +1,6 @@
-// Copyright 2017-2025 Citra Emulator Project / Azahar Emulator Project
-// Licensed under GPLv2 or any later version
-// Refer to the misc/licenses/gplv2.txt file included.
+// Copyright 2017-2026 Citra Emulator Project / Azahar Emulator Project
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
 
 #include <map>
 #include <set>
@@ -12,6 +12,7 @@
 #include "common/assert.h"
 #include "common/common_types.h"
 #include "video_core/shader/generator/glsl_shader_decompiler.h"
+#include "video_core/shader/shader.h"
 
 namespace Pica::Shader::Generator::GLSL {
 
@@ -332,8 +333,11 @@ private:
             return fmt::format("reg_tmp{}", index);
         case RegisterType::FloatUniform:
             if (address_register_index != 0) {
-                return fmt::format("get_offset_register({}, address_registers.{})", index,
-                                   "xyz"[address_register_index - 1]);
+                // On hardware, an offset in a0 outside -128 to 127 reads as 0, but one in aL
+                // wraps. The index wraps at 128, so the & keeps aL within the range.
+                return fmt::format("get_offset_register({}, address_registers.{}{})", index,
+                                   "xyz"[address_register_index - 1],
+                                   address_register_index == 3 ? " & 0x7F" : "");
             }
             return fmt::format("uniforms.f[{}]", index);
         default:
@@ -498,6 +502,10 @@ private:
             case OpCode::Id::DPH:
             case OpCode::Id::DPHI: {
                 OpCode::Id opcode = instr.opcode.Value().EffectiveOpCode();
+                if (opcode == OpCode::Id::DPH || opcode == OpCode::Id::DPHI) {
+                    src1 = fmt::format("vec4({}.xyz, 1.0)", src1);
+                }
+
                 std::string dot;
                 if (opcode == OpCode::Id::DP3) {
                     if (sanitize_mul) {
@@ -507,12 +515,7 @@ private:
                     }
                 } else {
                     if (sanitize_mul) {
-                        const std::string src1_ =
-                            (opcode == OpCode::Id::DPH || opcode == OpCode::Id::DPHI)
-                                ? fmt::format("vec4({}.xyz, 1.0)", src1)
-                                : std::move(src1);
-
-                        dot = fmt::format("dot(sanitize_mul({}, {}), vec4(1.0))", src1_, src2);
+                        dot = fmt::format("dot(sanitize_mul({}, {}), vec4(1.0))", src1, src2);
                     } else {
                         dot = fmt::format("dot({}, {})", src1, src2);
                     }
@@ -522,23 +525,61 @@ private:
                 break;
             }
 
+            case OpCode::Id::DST:
+            case OpCode::Id::DSTI: {
+                const std::string product = sanitize_mul
+                                                ? fmt::format("sanitize_mul({}, {}).y", src1, src2)
+                                                : fmt::format("{}.y * {}.y", src1, src2);
+                SetDest(swizzle, dest_reg,
+                        fmt::format("vec4(1.0, {}, {}.z, {}.w)", product, src1, src2), 4, 4);
+                break;
+            }
+
+            case OpCode::Id::LIT: {
+                shader.AddLine("{{");
+                ++shader.scope;
+                shader.AddLine("vec4 lit_src = {};", src1);
+                // On hardware, the conditional code of w is true with a NaN, but not for x.
+                shader.AddLine("conditional_code = bvec2(lit_src.x > 0.0, !(lit_src.w <= 0.0));");
+                SetDest(
+                    swizzle, dest_reg,
+                    fmt::format("vec4(lit_src.x < 0.0 ? 0.0 : lit_src.x, "
+                                "lit_src.y < {0:.8f} ? max(lit_src.y, -{0:.8f}) : {0:.8f}, 0.0, "
+                                "lit_src.w < 0.0 ? 0.0 : lit_src.w)",
+                                LIT_Y_LIMIT),
+                    4, 4);
+                --shader.scope;
+                shader.AddLine("}}");
+                break;
+            }
+
             case OpCode::Id::RCP: {
+                std::string result = fmt::format("(1.0 / {}.x)", src1);
                 if (!sanitize_mul) {
                     // When accurate multiplication is OFF, NaN are not really handled. This is a
                     // workaround to cheaply avoid NaN. Fixes graphical issues in Ocarina of Time.
                     shader.AddLine("if ({}.x != 0.0)", src1);
+                } else {
+                    // On hardware, the result of -0 is +inf.
+                    result = fmt::format("({}.x == 0.0 ? uintBitsToFloat(0x7F800000u) : {})", src1,
+                                         result);
                 }
-                SetDest(swizzle, dest_reg, fmt::format("(1.0 / {}.x)", src1), 4, 1);
+                SetDest(swizzle, dest_reg, result, 4, 1);
                 break;
             }
 
             case OpCode::Id::RSQ: {
+                std::string result = fmt::format("inversesqrt({}.x)", src1);
                 if (!sanitize_mul) {
                     // When accurate multiplication is OFF, NaN are not really handled. This is a
                     // workaround to cheaply avoid NaN. Fixes graphical issues in Ocarina of Time.
                     shader.AddLine("if ({}.x > 0.0)", src1);
+                } else {
+                    // On hardware, the result of -0 is +inf.
+                    result = fmt::format("({}.x == 0.0 ? uintBitsToFloat(0x7F800000u) : {})", src1,
+                                         result);
                 }
-                SetDest(swizzle, dest_reg, fmt::format("inversesqrt({}.x)", src1), 4, 1);
+                SetDest(swizzle, dest_reg, result, 4, 1);
                 break;
             }
 
@@ -767,9 +808,11 @@ private:
                 const std::string int_uniform =
                     fmt::format("uniforms.i[{}]", instr.flow_control.int_uniform_id.Value());
 
-                shader.AddLine("address_registers.z = int({}.y);", int_uniform);
-
                 const std::string loop_var = fmt::format("loop{}", offset);
+                shader.AddLine("int {}_previous_al = address_registers.z;", loop_var);
+                shader.AddLine("address_registers.z = int({}.y);", int_uniform);
+                shader.AddLine("++loop_depth;");
+
                 shader.AddLine(
                     "for (uint {} = 0u; {} <= {}.x; address_registers.z += int({}.z), ++{}) {{",
                     loop_var, loop_var, int_uniform, int_uniform, loop_var);
@@ -781,6 +824,10 @@ private:
 
                 --shader.scope;
                 shader.AddLine("}}");
+
+                // aL is only restored after loops inside other loops.
+                shader.AddLine("if (--loop_depth != 0) {{ address_registers.z = {}_previous_al; }}",
+                               loop_var);
 
                 if (loop_sub.exit_method == ExitMethod::AlwaysEnd) {
                     offset = PROGRAM_END - 1;
@@ -838,13 +885,18 @@ private:
         ++shader.scope;
         shader.AddLine("int fixed_offset = offset >= -128 && offset <= 127 ? offset : 0;");
         shader.AddLine("uint index = uint((base_index + fixed_offset) & 0x7F);");
-        shader.AddLine("return index < 96u ? uniforms.f[index] : vec4(1.0);");
+        // On hardware, reads past the last uniform give NaN. When accurate multiplication is
+        // OFF, NaNs are not handled accurately, so a harmless value is used instead.
+        // TODO(PabloMK7): Find a better solution.
+        shader.AddLine("return index < 96u ? uniforms.f[index] : vec4({});",
+                       sanitize_mul ? "uintBitsToFloat(0x7FC00000u)" : "1.0");
         --shader.scope;
         shader.AddLine("}}\n");
 
         // Add declarations for registers
         shader.AddLine("bvec2 conditional_code = bvec2(false);");
         shader.AddLine("ivec3 address_registers = ivec3(0);");
+        shader.AddLine("int loop_depth = 0;");
         for (int i = 0; i < 16; ++i) {
             shader.AddLine("vec4 reg_tmp{} = vec4(0.0, 0.0, 0.0, 1.0);", i);
         }

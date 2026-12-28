@@ -65,8 +65,10 @@ public:
     void Compile_DP3(Instruction instr);
     void Compile_DP4(Instruction instr);
     void Compile_DPH(Instruction instr);
+    void Compile_DST(Instruction instr);
     void Compile_EX2(Instruction instr);
     void Compile_LG2(Instruction instr);
+    void Compile_LIT(Instruction instr);
     void Compile_MUL(Instruction instr);
     void Compile_SGE(Instruction instr);
     void Compile_SLT(Instruction instr);
@@ -79,6 +81,7 @@ public:
     void Compile_MOV(Instruction instr);
     void Compile_NOP(Instruction instr);
     void Compile_END(Instruction instr);
+    void Compile_BREAK(Instruction instr);
     void Compile_BREAKC(Instruction instr);
     void Compile_CALL(Instruction instr);
     void Compile_CALLC(Instruction instr);
