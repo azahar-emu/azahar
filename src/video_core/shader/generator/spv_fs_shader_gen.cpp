@@ -1199,7 +1199,7 @@ Id FragmentModule::ProcTexSampler() {
         const Id lod_f{OpFract(f16_id, lod)};
         const Id color1{SampleProcTexColor(lut_coord, lod_i)};
         const Id color2{SampleProcTexColor(lut_coord, OpIAdd(i32_id, lod_i, ConstS32(1)))};
-        final_color = OpFMix(f16_id, color1, color2, lod_f);
+        final_color = OpFMix(f16vec_ids.Get(4), color1, color2, lod_f);
         break;
     }
     }
