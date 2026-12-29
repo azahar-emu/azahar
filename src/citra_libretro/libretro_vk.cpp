@@ -124,6 +124,12 @@ bool CreateVulkanDevice(struct retro_vulkan_context* context, VkInstance instanc
         AddExtensionIfAvailable(enabled_exts, available_exts, VK_EXT_ROBUSTNESS_2_EXTENSION_NAME);
     const bool has_pipeline_creation_cache_control = AddExtensionIfAvailable(
         enabled_exts, available_exts, VK_EXT_PIPELINE_CREATION_CACHE_CONTROL_EXTENSION_NAME);
+    const bool has_copy_commands2 = AddExtensionIfAvailable(enabled_exts, available_exts,
+                                                            VK_KHR_COPY_COMMANDS_2_EXTENSION_NAME);
+    const bool has_format_feature_flags2 = AddExtensionIfAvailable(
+        enabled_exts, available_exts, VK_KHR_FORMAT_FEATURE_FLAGS_2_EXTENSION_NAME);
+    const bool has_host_image_copy = AddExtensionIfAvailable(enabled_exts, available_exts,
+                                                             VK_EXT_HOST_IMAGE_COPY_EXTENSION_NAME);
     const bool has_fragment_shader_barycentric = AddExtensionIfAvailable(
         enabled_exts, available_exts, VK_KHR_FRAGMENT_SHADER_BARYCENTRIC_EXTENSION_NAME);
     const bool has_shader_float16 = AddExtensionIfAvailable(
@@ -249,6 +255,12 @@ bool CreateVulkanDevice(struct retro_vulkan_context* context, VkInstance instanc
         VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PIPELINE_CREATION_CACHE_CONTROL_FEATURES_EXT};
     if (has_pipeline_creation_cache_control) {
         enable_supported_features(cache_control_features);
+    }
+
+    VkPhysicalDeviceHostImageCopyFeaturesEXT host_image_copy_features{
+        VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_HOST_IMAGE_COPY_FEATURES_EXT};
+    if (has_copy_commands2 && has_format_feature_flags2 && has_host_image_copy) {
+        enable_supported_features(host_image_copy_features);
     }
 
     VkPhysicalDeviceFragmentShaderBarycentricFeaturesKHR barycentric_features{
