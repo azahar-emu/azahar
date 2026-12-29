@@ -359,6 +359,7 @@ private:
     Id gl_frag_coord_id{};
     Id gl_frag_depth_id{};
     Id gl_bary_coord_id{};
+    Id gl_helper_invocation_id{};
     Id depth{};
 
     Id tex0_id{};
