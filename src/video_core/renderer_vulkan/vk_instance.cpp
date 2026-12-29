@@ -256,12 +256,31 @@ FormatTraits Instance::DetermineTraits(VideoCore::PixelFormat pixel_format, vk::
         best_usage |= vk::ImageUsageFlagBits::eStorage;
     }
 
+    bool supports_host_image_copy = false;
+
+    if (IsHostImageCopySupported()) {
+        const auto format_properties_chain =
+            physical_device.getFormatProperties2<vk::FormatProperties2, vk::FormatProperties3>(
+                format);
+        const auto& format_properties3 = format_properties_chain.get<vk::FormatProperties3>();
+
+        const bool format_supports_host_copy =
+            static_cast<bool>(format_properties3.optimalTilingFeatures &
+                              vk::FormatFeatureFlagBits2::eHostImageTransferEXT);
+
+        if (format_supports_host_copy) {
+            supports_host_image_copy = true;
+            best_usage |= vk::ImageUsageFlagBits::eHostTransferEXT;
+        }
+    }
+
     return FormatTraits{
         .transfer_support = supports_transfer,
         .blit_support = supports_blit,
         .attachment_support = supports_attachment,
         .storage_support = supports_storage,
         .needs_conversion = needs_conversion,
+        .host_image_copy_support = supports_host_image_copy,
         .usage = best_usage,
         .aspect = format_aspect,
         .native = format,
@@ -681,8 +700,6 @@ bool Instance::CreateDevice() {
 
     if (has_copy_commands2 && has_format_feature_flags2 && has_host_image_copy) {
         FEAT_SET(vk::PhysicalDeviceHostImageCopyFeaturesEXT, hostImageCopy, host_image_copy);
-        // TODO(wunk): If `identicalMemoryTypeRequirements` is not true here, then avoid adding
-        // `VK_IMAGE_USAGE_HOST_TRANSFER_BIT_EXT` to every image.
     } else {
         device_chain.unlink<vk::PhysicalDeviceHostImageCopyFeaturesEXT>();
     }

@@ -24,6 +24,7 @@ namespace Vulkan {
 
 struct FormatTraits {
     bool transfer_support = false;
+    bool host_image_copy_support = false;
     bool blit_support = false;
     bool attachment_support = false;
     bool storage_support = false;
