@@ -851,8 +851,6 @@ Surface::Surface(TextureRuntime& runtime_, const VideoCore::SurfaceParams& param
 
     current = res_scale != 1 ? Type::Scaled : Type::Base;
 
-    runtime.renderpass_cache.EndRendering();
-
     // In the case of HostImageCopy support, immediately convert the image into its initial format.
     // Otherwise, submit a command-buffer that transfers the image into its initial layout.
     if (instance.IsHostImageCopySupported() && traits.host_image_copy_support) {
@@ -986,8 +984,6 @@ Surface::Surface(TextureRuntime& runtime_, const VideoCore::SurfaceBase& surface
 
 void Surface::Upload(const VideoCore::BufferTextureCopy& upload,
                      const VideoCore::StagingData& staging) {
-    runtime.renderpass_cache.EndRendering();
-
     const RecordParams params = {
         .aspect = Aspect(),
         .pipeline_flags = PipelineStageFlags(),
@@ -995,9 +991,15 @@ void Surface::Upload(const VideoCore::BufferTextureCopy& upload,
         .src_image = Image(Type::Base),
     };
 
-    if (instance.IsHostImageCopySupported() && traits.host_image_copy_support) {
+    // TODO(wunk): For immediate texture uploads, we need to make sure that the surface is not
+    // currently in-use by a previous frame without having to flush the whole frame for every
+    // surface upload. One way to do this is to check if the GPU scheduler is already all caught up
+    // to the previous tick. This is not as good as a synchronization mechanism where we know
+    // exactly what surfaces are used by which submit. This unfortunately means that only faster
+    // GPUs will benefit from faster uploads at the moment.
+    if (instance.IsHostImageCopySupported() && traits.host_image_copy_support &&
+        scheduler.IsFree(scheduler.CurrentTick() - 1)) {
         const std::span<u8> texture_data = staging.mapped;
-
         const auto& rect = upload.texture_rect;
         const vk::MemoryToImageCopyEXT copy_region{
             .pHostPointer = staging.mapped.data(),
@@ -1006,8 +1008,8 @@ void Surface::Upload(const VideoCore::BufferTextureCopy& upload,
             .imageSubresource{
                 .aspectMask = params.aspect,
                 .mipLevel = upload.texture_level,
-                .baseArrayLayer = 0,
-                .layerCount = 1,
+                .baseArrayLayer = 0u,
+                .layerCount = 1u,
             },
             .imageOffset{static_cast<s32>(rect.left), static_cast<s32>(rect.bottom), 0},
             .imageExtent{rect.GetWidth(), rect.GetHeight(), 1},
@@ -1023,8 +1025,11 @@ void Surface::Upload(const VideoCore::BufferTextureCopy& upload,
         const vk::Result copy_result = instance.GetDevice().copyMemoryToImageEXT(&copy_info);
         ASSERT_MSG(copy_result == vk::Result::eSuccess,
                    "Error uploading surface data via host-image-copy");
-    } else {
 
+        // Image was immediately uploaded, no need to call runtime.upload_buffer.Commit()!
+    } else {
+        // End render-pass to avoid adding pipeline barriers to an active render-pass
+        runtime.renderpass_cache.EndRendering();
         scheduler.Record([buffer = runtime.upload_buffer.Handle(), format = traits.native, params,
                           staging, upload](vk::CommandBuffer cmdbuf) {
             boost::container::static_vector<vk::BufferImageCopy, 2> buffer_image_copies;
@@ -1089,6 +1094,7 @@ void Surface::Upload(const VideoCore::BufferTextureCopy& upload,
         runtime.upload_buffer.Commit(staging.size);
     }
 
+    // Upscale the uploaded image into the scaled-image
     if (res_scale != 1) {
         ASSERT_MSG(handles[Type::Scaled], "Scaled allocation missing during upload");
 
@@ -1104,6 +1110,7 @@ void Surface::Upload(const VideoCore::BufferTextureCopy& upload,
         }
     }
 
+    // Blit the upscaled image into the multisampled-image
     if (sample_count != 1) {
         ASSERT_MSG(handles[Type::MultiSampled], "Multisampled allocation missing during upload");
 
