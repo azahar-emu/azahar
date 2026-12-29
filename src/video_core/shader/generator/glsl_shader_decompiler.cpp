@@ -875,7 +875,8 @@ private:
             shader.AddLine("vec4 sanitize_mul(vec4 lhs, vec4 rhs) {{");
             ++shader.scope;
             shader.AddLine("vec4 product = lhs * rhs;");
-            shader.AddLine("return mix(product, mix(vec4(0.0), product, isnan(lhs + rhs)), isnan(product));");
+            shader.AddLine(
+                "return mix(product, mix(vec4(0.0), product, isnan(lhs + rhs)), isnan(product));");
             --shader.scope;
             shader.AddLine("}}\n");
         }
