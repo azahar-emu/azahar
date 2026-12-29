@@ -276,11 +276,11 @@ FormatTraits Instance::DetermineTraits(VideoCore::PixelFormat pixel_format, vk::
 
     return FormatTraits{
         .transfer_support = supports_transfer,
+        .host_image_copy_support = supports_host_image_copy,
         .blit_support = supports_blit,
         .attachment_support = supports_attachment,
         .storage_support = supports_storage,
         .needs_conversion = needs_conversion,
-        .host_image_copy_support = supports_host_image_copy,
         .usage = best_usage,
         .aspect = format_aspect,
         .native = format,

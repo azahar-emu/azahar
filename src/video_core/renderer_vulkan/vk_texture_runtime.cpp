@@ -1164,18 +1164,12 @@ void Surface::UploadCustom(const VideoCore::Material* material, u32 level) {
 
 void Surface::Download(const VideoCore::BufferTextureCopy& download,
                        const VideoCore::StagingData& staging) {
-    SCOPE_EXIT({
-        scheduler.Finish();
-        runtime.download_buffer.Commit(staging.size);
-    });
 
+    // Close out current render-pass before downloading the surface data
     runtime.renderpass_cache.EndRendering();
 
-    if (pixel_format == PixelFormat::D24S8) {
-        runtime.blit_helper.DepthToBuffer(*this, runtime.download_buffer.Handle(), download);
-        return;
-    }
-
+    // If the surface is scaled, schedule a blit to the base-image from the upscaled-image before
+    // downloading the surface data.
     if (res_scale != 1) {
         const VideoCore::TextureBlit blit = {
             .src_level = download.texture_level,
@@ -1185,6 +1179,57 @@ void Surface::Download(const VideoCore::BufferTextureCopy& download,
         };
 
         BlitScale(blit, false);
+    }
+
+    // Try to download image using host-image-copy
+    if (instance.IsHostImageCopySupported() && traits.host_image_copy_support &&
+        pixel_format != PixelFormat::D24S8) {
+        // Flush all in-flight rendering and wait for it to complete before downloading the surface
+        // data
+        scheduler.Finish();
+
+        const std::span<u8> dest_surface_data = staging.mapped;
+
+        const auto& rect = download.texture_rect;
+        const vk::ImageToMemoryCopyEXT copy_region{
+            .pHostPointer = dest_surface_data.data(),
+            .memoryRowLength = 0u,
+            .memoryImageHeight = 0u,
+            .imageSubresource{
+                .aspectMask = Aspect(),
+                .mipLevel = download.texture_level,
+                .baseArrayLayer = 0u,
+                .layerCount = 1u,
+            },
+            .imageOffset{static_cast<s32>(rect.left), static_cast<s32>(rect.bottom), 0},
+            .imageExtent{rect.GetWidth(), rect.GetHeight(), 1},
+        };
+
+        const vk::CopyImageToMemoryInfoEXT copy_info{
+            .flags = {},
+            .srcImage = Image(Type::Base),
+            .srcImageLayout = vk::ImageLayout::eGeneral,
+            .regionCount = 1,
+            .pRegions = &copy_region,
+        };
+
+        const vk::Result copy_result = instance.GetDevice().copyImageToMemoryEXT(&copy_info);
+        ASSERT_MSG(copy_result == vk::Result::eSuccess,
+                   "Error download surface data via host-image-copy");
+
+        runtime.download_buffer.Commit(staging.size);
+        return;
+    }
+
+    // Flush and commit the download buffer with the image data as soon as we exit this function.
+    SCOPE_EXIT({
+        scheduler.Finish();
+        runtime.download_buffer.Commit(staging.size);
+    });
+
+    if (pixel_format == PixelFormat::D24S8) {
+        runtime.blit_helper.DepthToBuffer(*this, runtime.download_buffer.Handle(), download);
+        return;
     }
 
     RecordDownload(Type::Base, download);
@@ -1213,7 +1258,7 @@ void Surface::RecordDownload(Type image_type, const VideoCore::BufferTextureCopy
 
     scheduler.Record(
         [buffer = runtime.download_buffer.Handle(), params, download](vk::CommandBuffer cmdbuf) {
-            const auto rect = download.texture_rect;
+            const auto& rect = download.texture_rect;
             const vk::BufferImageCopy buffer_image_copy = {
                 .bufferOffset = download.buffer_offset,
                 .bufferRowLength = rect.GetWidth(),
