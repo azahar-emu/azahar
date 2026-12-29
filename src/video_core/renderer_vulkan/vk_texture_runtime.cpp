@@ -964,67 +964,99 @@ void Surface::Upload(const VideoCore::BufferTextureCopy& upload,
         .src_image = Image(Type::Base),
     };
 
-    scheduler.Record([buffer = runtime.upload_buffer.Handle(), format = traits.native, params,
-                      staging, upload](vk::CommandBuffer cmdbuf) {
-        boost::container::static_vector<vk::BufferImageCopy, 2> buffer_image_copies;
+    if (instance.IsHostImageCopySupported() && traits.host_image_copy_support) {
+        const std::span<u8> texture_data = staging.mapped;
 
-        const auto rect = upload.texture_rect;
-        buffer_image_copies.emplace_back(vk::BufferImageCopy{
-            .bufferOffset = upload.buffer_offset,
-            .bufferRowLength = rect.GetWidth(),
-            .bufferImageHeight = rect.GetHeight(),
+        const auto& rect = upload.texture_rect;
+        const vk::MemoryToImageCopyEXT copy_region{
+            .pHostPointer = staging.mapped.data(),
+            .memoryRowLength = 0u,
+            .memoryImageHeight = 0u,
             .imageSubresource{
                 .aspectMask = params.aspect,
                 .mipLevel = upload.texture_level,
                 .baseArrayLayer = 0,
                 .layerCount = 1,
             },
-            .imageOffset = {static_cast<s32>(rect.left), static_cast<s32>(rect.bottom), 0},
-            .imageExtent = {rect.GetWidth(), rect.GetHeight(), 1},
+            .imageOffset{static_cast<s32>(rect.left), static_cast<s32>(rect.bottom), 0},
+            .imageExtent{rect.GetWidth(), rect.GetHeight(), 1},
+        };
+
+        const vk::CopyMemoryToImageInfoEXT copy_info{
+            .flags = {},
+            .dstImage = params.src_image,
+            .dstImageLayout = vk::ImageLayout::eGeneral,
+            .regionCount = 1,
+            .pRegions = &copy_region,
+        };
+        const vk::Result copy_result = instance.GetDevice().copyMemoryToImageEXT(&copy_info);
+        ASSERT_MSG(copy_result == vk::Result::eSuccess,
+                   "Error uploading surface data via host-image-copy");
+    } else {
+
+        scheduler.Record([buffer = runtime.upload_buffer.Handle(), format = traits.native, params,
+                          staging, upload](vk::CommandBuffer cmdbuf) {
+            boost::container::static_vector<vk::BufferImageCopy, 2> buffer_image_copies;
+
+            const auto& rect = upload.texture_rect;
+            buffer_image_copies.emplace_back(vk::BufferImageCopy{
+                .bufferOffset = upload.buffer_offset,
+                .bufferRowLength = rect.GetWidth(),
+                .bufferImageHeight = rect.GetHeight(),
+                .imageSubresource{
+                    .aspectMask = params.aspect,
+                    .mipLevel = upload.texture_level,
+                    .baseArrayLayer = 0,
+                    .layerCount = 1,
+                },
+                .imageOffset = {static_cast<s32>(rect.left), static_cast<s32>(rect.bottom), 0},
+                .imageExtent = {rect.GetWidth(), rect.GetHeight(), 1},
+            });
+
+            if (params.aspect & vk::ImageAspectFlagBits::eStencil) {
+                buffer_image_copies[0].imageSubresource.aspectMask =
+                    vk::ImageAspectFlagBits::eDepth;
+
+                vk::BufferImageCopy& stencil_copy =
+                    buffer_image_copies.emplace_back(buffer_image_copies[0]);
+                stencil_copy = buffer_image_copies[0];
+                stencil_copy.bufferOffset += UnpackDepthStencil(staging, format);
+                stencil_copy.imageSubresource.aspectMask = vk::ImageAspectFlagBits::eStencil;
+            }
+
+            const vk::ImageMemoryBarrier read_barrier = {
+                .srcAccessMask = params.src_access,
+                .dstAccessMask = vk::AccessFlagBits::eTransferWrite,
+                .oldLayout = vk::ImageLayout::eGeneral,
+                .newLayout = vk::ImageLayout::eTransferDstOptimal,
+                .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+                .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+                .image = params.src_image,
+                .subresourceRange = MakeSubresourceRange(params.aspect, upload.texture_level),
+            };
+            const vk::ImageMemoryBarrier write_barrier = {
+                .srcAccessMask = vk::AccessFlagBits::eTransferWrite,
+                .dstAccessMask = params.src_access,
+                .oldLayout = vk::ImageLayout::eTransferDstOptimal,
+                .newLayout = vk::ImageLayout::eGeneral,
+                .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+                .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+                .image = params.src_image,
+                .subresourceRange = MakeSubresourceRange(params.aspect, upload.texture_level),
+            };
+
+            cmdbuf.pipelineBarrier(params.pipeline_flags, vk::PipelineStageFlagBits::eTransfer,
+                                   vk::DependencyFlagBits::eByRegion, {}, {}, read_barrier);
+
+            cmdbuf.copyBufferToImage(buffer, params.src_image, vk::ImageLayout::eTransferDstOptimal,
+                                     buffer_image_copies);
+
+            cmdbuf.pipelineBarrier(vk::PipelineStageFlagBits::eTransfer, params.pipeline_flags,
+                                   vk::DependencyFlagBits::eByRegion, {}, {}, write_barrier);
         });
 
-        if (params.aspect & vk::ImageAspectFlagBits::eStencil) {
-            buffer_image_copies[0].imageSubresource.aspectMask = vk::ImageAspectFlagBits::eDepth;
-
-            vk::BufferImageCopy& stencil_copy =
-                buffer_image_copies.emplace_back(buffer_image_copies[0]);
-            stencil_copy = buffer_image_copies[0];
-            stencil_copy.bufferOffset += UnpackDepthStencil(staging, format);
-            stencil_copy.imageSubresource.aspectMask = vk::ImageAspectFlagBits::eStencil;
-        }
-
-        const vk::ImageMemoryBarrier read_barrier = {
-            .srcAccessMask = params.src_access,
-            .dstAccessMask = vk::AccessFlagBits::eTransferWrite,
-            .oldLayout = vk::ImageLayout::eGeneral,
-            .newLayout = vk::ImageLayout::eTransferDstOptimal,
-            .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
-            .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
-            .image = params.src_image,
-            .subresourceRange = MakeSubresourceRange(params.aspect, upload.texture_level),
-        };
-        const vk::ImageMemoryBarrier write_barrier = {
-            .srcAccessMask = vk::AccessFlagBits::eTransferWrite,
-            .dstAccessMask = params.src_access,
-            .oldLayout = vk::ImageLayout::eTransferDstOptimal,
-            .newLayout = vk::ImageLayout::eGeneral,
-            .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
-            .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
-            .image = params.src_image,
-            .subresourceRange = MakeSubresourceRange(params.aspect, upload.texture_level),
-        };
-
-        cmdbuf.pipelineBarrier(params.pipeline_flags, vk::PipelineStageFlagBits::eTransfer,
-                               vk::DependencyFlagBits::eByRegion, {}, {}, read_barrier);
-
-        cmdbuf.copyBufferToImage(buffer, params.src_image, vk::ImageLayout::eTransferDstOptimal,
-                                 buffer_image_copies);
-
-        cmdbuf.pipelineBarrier(vk::PipelineStageFlagBits::eTransfer, params.pipeline_flags,
-                               vk::DependencyFlagBits::eByRegion, {}, {}, write_barrier);
-    });
-
-    runtime.upload_buffer.Commit(staging.size);
+        runtime.upload_buffer.Commit(staging.size);
+    }
 
     if (res_scale != 1) {
         ASSERT_MSG(handles[Type::Scaled], "Scaled allocation missing during upload");
