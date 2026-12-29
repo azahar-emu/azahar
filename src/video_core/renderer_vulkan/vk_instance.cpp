@@ -405,6 +405,7 @@ bool Instance::CreateDevice() {
         vk::PhysicalDeviceRobustness2FeaturesEXT,
         vk::PhysicalDeviceFragmentShaderInterlockFeaturesEXT,
         vk::PhysicalDevicePipelineCreationCacheControlFeaturesEXT,
+        vk::PhysicalDeviceHostImageCopyFeaturesEXT,
         vk::PhysicalDeviceFragmentShaderBarycentricFeaturesKHR,
         vk::PhysicalDeviceShaderFloat16Int8FeaturesKHR>();
     const vk::StructureChain properties_chain =
@@ -491,6 +492,10 @@ bool Instance::CreateDevice() {
     const bool has_pipeline_creation_cache_control =
         add_extension(VK_EXT_PIPELINE_CREATION_CACHE_CONTROL_EXTENSION_NAME, is_nvidia,
                       "it is broken on Nvidia drivers");
+    const bool has_copy_commands2 = add_extension(VK_KHR_COPY_COMMANDS_2_EXTENSION_NAME);
+    const bool has_format_feature_flags2 =
+        add_extension(VK_KHR_FORMAT_FEATURE_FLAGS_2_EXTENSION_NAME);
+    const bool has_host_image_copy = add_extension(VK_EXT_HOST_IMAGE_COPY_EXTENSION_NAME);
     const bool has_fragment_shader_barycentric =
         add_extension(VK_KHR_FRAGMENT_SHADER_BARYCENTRIC_EXTENSION_NAME, is_moltenvk,
                       "the PerVertexKHR attribute is not supported by MoltenVK");
@@ -557,6 +562,7 @@ bool Instance::CreateDevice() {
         vk::PhysicalDeviceRobustness2FeaturesEXT{},
         vk::PhysicalDeviceFragmentShaderInterlockFeaturesEXT{},
         vk::PhysicalDevicePipelineCreationCacheControlFeaturesEXT{},
+        vk::PhysicalDeviceHostImageCopyFeaturesEXT{},
         vk::PhysicalDeviceFragmentShaderBarycentricFeaturesKHR{},
         vk::PhysicalDeviceShaderFloat16Int8FeaturesKHR{},
     };
@@ -671,6 +677,14 @@ bool Instance::CreateDevice() {
                  pipelineCreationCacheControl, pipeline_creation_cache_control)
     } else {
         device_chain.unlink<vk::PhysicalDevicePipelineCreationCacheControlFeaturesEXT>();
+    }
+
+    if (has_copy_commands2 && has_format_feature_flags2 && has_host_image_copy) {
+        FEAT_SET(vk::PhysicalDeviceHostImageCopyFeaturesEXT, hostImageCopy, host_image_copy);
+        // TODO(wunk): If `identicalMemoryTypeRequirements` is not true here, then avoid adding
+        // `VK_IMAGE_USAGE_HOST_TRANSFER_BIT_EXT` to every image.
+    } else {
+        device_chain.unlink<vk::PhysicalDeviceHostImageCopyFeaturesEXT>();
     }
 
     if (external_memory_host) {

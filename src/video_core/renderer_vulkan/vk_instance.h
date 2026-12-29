@@ -202,6 +202,11 @@ public:
         return shader_stencil_export;
     }
 
+    /// Returns true when VK_EXT_host_image_copy is supported
+    bool IsHostImageCopySupported() const {
+        return host_image_copy;
+    }
+
     /// Returns true when VK_EXT_external_memory_host is supported
     bool IsExternalMemoryHostSupported() const {
         return external_memory_host;
@@ -385,6 +390,7 @@ protected:
     bool fragment_shader_barycentric{};
     bool shader_float16{};
     bool shader_stencil_export{};
+    bool host_image_copy{};
     bool external_memory_host{};
     u64 min_imported_host_pointer_alignment{};
     bool layered_rendering_supported{true};
