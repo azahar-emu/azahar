@@ -852,14 +852,43 @@ Surface::Surface(TextureRuntime& runtime_, const VideoCore::SurfaceParams& param
     current = res_scale != 1 ? Type::Scaled : Type::Base;
 
     runtime.renderpass_cache.EndRendering();
-    scheduler.Record([raw_images, aspect = traits.aspect](vk::CommandBuffer cmdbuf) {
-        std::array<vk::ImageMemoryBarrier, 4> barriers;
-        MakeInitBarriers(aspect, raw_images, barriers);
-        cmdbuf.pipelineBarrier(vk::PipelineStageFlagBits::eTopOfPipe,
-                               vk::PipelineStageFlagBits::eTopOfPipe,
-                               vk::DependencyFlagBits::eByRegion, 0, nullptr, 0, nullptr,
-                               raw_images.size(), barriers.data());
-    });
+
+    // In the case of HostImageCopy support, immediately convert the image into its initial format.
+    // Otherwise, submit a command-buffer that transfers the image into its initial layout.
+    if (instance.IsHostImageCopySupported() && traits.host_image_copy_support) {
+        boost::container::static_vector<vk::HostImageLayoutTransitionInfoEXT, 3> transition_infos;
+        static_assert(decltype(raw_images)::static_capacity ==
+                          decltype(transition_infos)::static_capacity,
+                      "host layout transitions and raw image list must have matching capacities");
+
+        const vk::ImageSubresourceRange whole_subresource_range{
+            .aspectMask = traits.aspect,
+            .baseMipLevel = 0,
+            .levelCount = vk::RemainingMipLevels,
+            .baseArrayLayer = 0,
+            .layerCount = vk::RemainingArrayLayers,
+        };
+
+        for (const vk::Image& image : raw_images) {
+            transition_infos.emplace_back(vk::HostImageLayoutTransitionInfoEXT{
+                .image = image,
+                .oldLayout = vk::ImageLayout::eUndefined,
+                .newLayout = vk::ImageLayout::eGeneral,
+                .subresourceRange = whole_subresource_range,
+            });
+        }
+
+        instance.GetDevice().transitionImageLayoutEXT({transition_infos});
+    } else {
+        scheduler.Record([raw_images, aspect = traits.aspect](vk::CommandBuffer cmdbuf) {
+            std::array<vk::ImageMemoryBarrier, 4> barriers;
+            MakeInitBarriers(aspect, raw_images, barriers);
+            cmdbuf.pipelineBarrier(vk::PipelineStageFlagBits::eTopOfPipe,
+                                   vk::PipelineStageFlagBits::eTopOfPipe,
+                                   vk::DependencyFlagBits::eByRegion, 0, nullptr, 0, nullptr,
+                                   raw_images.size(), barriers.data());
+        });
+    }
 }
 
 Surface::Surface(TextureRuntime& runtime_, const VideoCore::SurfaceBase& surface,
