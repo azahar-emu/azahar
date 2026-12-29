@@ -1309,7 +1309,10 @@ void FragmentModule::DefineExtensions() {
     }
 
     // Fast precision
-    if (profile.has_float16) {
+    // TODO(wunk): Shadow-rendering must disable fp16 due to precision issues with certain stencil
+    // values such as '1/255'(0.0039215686274509803), truncating to a stencil value of 0. More
+    // careful rounding needs to be implemented here.
+    if (profile.has_float16 && !config.framebuffer.shadow_rendering) {
         out += "#define USE_FLOAT16 1\n";
     } else {
         out += "#define USE_FLOAT16 0\n";

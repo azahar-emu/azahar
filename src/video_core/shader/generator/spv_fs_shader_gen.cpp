@@ -24,7 +24,10 @@ FragmentModule::FragmentModule(const FSConfig& config_, const Profile& profile_)
       use_fragment_shader_barycentric{profile.has_fragment_shader_barycentric &&
                                       config.lighting.enable},
       use_fragment_shader_interlock(profile.has_fragment_shader_interlock),
-      use_float16{static_cast<bool>(profile.has_float16)} {
+      // TODO(wunk): Shadow-rendering must disable fp16 due to precision issues with certain stencil
+      // values such as '1/255'(0.0039215686274509803), truncating to a stencil value of 0. More
+      // careful rounding needs to be implemented here.
+      use_float16{static_cast<bool>(profile.has_float16) && !config.framebuffer.shadow_rendering} {
     config.ApplyProfile(profile_);
     DefineArithmeticTypes();
     DefineUniformStructs();
