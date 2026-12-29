@@ -925,19 +925,27 @@ void FragmentModule::DefineShadowHelpers() {
             const Id texel_ptr{OpImageTexelPointer(TypePointer(spv::StorageClass::Image, u32_id),
                                                    shadow_buffer, image_coord, ConstU32(0u))};
 
-            // Atomic Compare-and-Swap loop the depth value
-            DoWhile(
-                [&]() -> void {
-                    OpStore(old2, OpLoad(u32_id, old));
-                    OpStore(new1,
-                            OpFunctionCall(u32_id, update_shadow_func, OpLoad(u32_id, old), d, s));
-                },
+            // Atomic Compare-and-Swap loop the depth value. Image atomics return undefined values
+            // in helper invocations, so do not run the loop in such cases.
+            If(
                 [&]() -> Id {
-                    OpStore(old, OpAtomicCompareExchange(
-                                     u32_id, texel_ptr, ConstU32(1u), ConstU32(0u), ConstU32(0u),
-                                     OpLoad(u32_id, new1), OpLoad(u32_id, old)));
+                    return OpLogicalNot(bool_id, OpLoad(bool_id, gl_helper_invocation_id));
+                },
+                [&]() -> void {
+                    DoWhile(
+                        [&]() -> void {
+                            OpStore(old2, OpLoad(u32_id, old));
+                            OpStore(new1, OpFunctionCall(u32_id, update_shadow_func,
+                                                         OpLoad(u32_id, old), d, s));
+                        },
+                        [&]() -> Id {
+                            OpStore(old, OpAtomicCompareExchange(u32_id, texel_ptr, ConstU32(1u),
+                                                                 ConstU32(0u), ConstU32(0u),
+                                                                 OpLoad(u32_id, new1),
+                                                                 OpLoad(u32_id, old)));
 
-                    return OpINotEqual(bool_id, OpLoad(u32_id, old), OpLoad(u32_id, old2));
+                            return OpINotEqual(bool_id, OpLoad(u32_id, old), OpLoad(u32_id, old2));
+                        });
                 });
         }
 
@@ -1784,12 +1792,15 @@ void FragmentModule::DefineEntryPoint() {
     const Id main_type{TypeFunction(TypeVoid())};
     const Id main_func{OpFunction(TypeVoid(), spv::FunctionControlMask::MaskNone, main_type)};
 
-    boost::container::small_vector<Id, 11> interface_ids{
+    boost::container::small_vector<Id, 12> interface_ids{
         primary_color_id, texcoord_id[0], texcoord_id[1], texcoord_id[2],   texcoord0_w_id,
         normquat_id,      view_id,        color_id,       gl_frag_coord_id, gl_frag_depth_id,
     };
     if (use_fragment_shader_barycentric) {
         interface_ids.push_back(gl_bary_coord_id);
+    }
+    if (config.framebuffer.shadow_rendering && !use_fragment_shader_interlock) {
+        interface_ids.push_back(gl_helper_invocation_id);
     }
 
     AddEntryPoint(spv::ExecutionModel::Fragment, main_func, "main", interface_ids);
@@ -1992,6 +2003,10 @@ void FragmentModule::DefineInterface() {
     if (use_fragment_shader_barycentric) {
         gl_bary_coord_id = DefineVar(f32vec_ids.Get(3), spv::StorageClass::Input);
         Decorate(gl_bary_coord_id, spv::Decoration::BuiltIn, spv::BuiltIn::BaryCoordKHR);
+    }
+    if (config.framebuffer.shadow_rendering && !use_fragment_shader_interlock) {
+        gl_helper_invocation_id = DefineVar(bool_id, spv::StorageClass::Input);
+        Decorate(gl_helper_invocation_id, spv::Decoration::BuiltIn, spv::BuiltIn::HelperInvocation);
     }
 }
 
