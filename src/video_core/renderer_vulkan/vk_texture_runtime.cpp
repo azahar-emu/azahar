@@ -997,6 +997,7 @@ void Surface::Upload(const VideoCore::BufferTextureCopy& upload,
     // to the previous tick. This is not as good as a synchronization mechanism where we know
     // exactly what surfaces are used by which submit. This unfortunately means that only faster
     // GPUs will benefit from faster uploads at the moment.
+    // Something like `SurfaceDebugTracking::last_used_frame` might be useful here.
     if (instance.IsHostImageCopySupported() && traits.host_image_copy_support &&
         scheduler.IsFree(scheduler.CurrentTick() - 1)) {
         const std::span<u8> texture_data = staging.mapped;
@@ -1276,6 +1277,46 @@ void Surface::Download(const VideoCore::BufferTextureCopy& download,
 #ifdef ENABLE_SURFACE_VIEWER
 void Surface::DownloadScaledForDebug(const VideoCore::BufferTextureCopy& download,
                                      const VideoCore::StagingData& staging) {
+
+    // Try to download image using host-image-copy
+    if (instance.IsHostImageCopySupported() && traits.host_image_copy_support) {
+        // Flush all in-flight rendering and wait for it to complete before downloading the surface
+        // data
+        scheduler.Finish();
+
+        const std::span<u8> dest_surface_data = staging.mapped;
+
+        const auto& rect = download.texture_rect;
+        const vk::ImageToMemoryCopyEXT copy_region{
+            .pHostPointer = dest_surface_data.data(),
+            .memoryRowLength = 0u,
+            .memoryImageHeight = 0u,
+            .imageSubresource{
+                .aspectMask = Aspect(),
+                .mipLevel = download.texture_level,
+                .baseArrayLayer = 0u,
+                .layerCount = 1u,
+            },
+            .imageOffset{static_cast<s32>(rect.left), static_cast<s32>(rect.bottom), 0},
+            .imageExtent{rect.GetWidth(), rect.GetHeight(), 1},
+        };
+
+        const vk::CopyImageToMemoryInfoEXT copy_info{
+            .flags = {},
+            .srcImage = Image(Type::Scaled),
+            .srcImageLayout = vk::ImageLayout::eGeneral,
+            .regionCount = 1,
+            .pRegions = &copy_region,
+        };
+
+        const vk::Result copy_result = instance.GetDevice().copyImageToMemoryEXT(&copy_info);
+        ASSERT_MSG(copy_result == vk::Result::eSuccess,
+                   "Error download surface data via host-image-copy");
+
+        runtime.download_buffer.Commit(staging.size);
+        return;
+    }
+
     SCOPE_EXIT({
         scheduler.Finish();
         runtime.download_buffer.Commit(staging.size);
