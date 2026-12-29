@@ -73,6 +73,10 @@ public:
                             Frontend::EmuWindow* secondary_window);
     ~RendererVulkan() override;
 
+    VideoCore::RendererID GetRendererID() override {
+        return VideoCore::RendererID::Vulkan;
+    }
+
     [[nodiscard]] VideoCore::RasterizerInterface* Rasterizer() override {
         return &rasterizer;
     }

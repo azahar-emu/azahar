@@ -1,6 +1,6 @@
 // Copyright 2016-2026 Citra Emulator Project / Azahar Emulator Project
-// Licensed under GPLv2 or any later version
-// Refer to the misc/licenses/gplv2.txt file included.
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
 
 #pragma once
 
@@ -10,10 +10,12 @@
 #include <array>
 #include <bitset>
 #include <cstddef>
+#include <optional>
 #include <vector>
 #include <nihstro/shader_bytecode.h>
 #include <xbyak/xbyak.h>
 #include "common/common_types.h"
+#include "video_core/pica/output_vertex.h"
 #include "video_core/pica/shader_setup.h"
 
 using nihstro::Instruction;
@@ -38,9 +40,23 @@ class JitShader : public Xbyak::CodeGenerator {
 public:
     JitShader();
 
-    void Run(const ShaderSetup& setup, ShaderUnit& state, u32 offset) const {
-        program(&setup.uniforms, &state, instruction_labels[offset].getAddress());
-    }
+    /// Vertices run by one call of the compiled program, each with its own input and output
+    /// registers
+    struct Batch {
+        const u8* entry;
+        const void* input;
+        void* output;
+        u64 count;
+        u32 output_mask;
+    };
+
+    void Run(const ShaderSetup& setup, ShaderUnit& state, u32 offset) const;
+
+    /// Runs count vertices, reading input registers from inputs and writing the output registers of
+    /// output_mask (in order) to outputs
+    void RunBatch(const ShaderSetup& setup, ShaderUnit& state, u32 offset,
+                  const AttributeBuffer* inputs, AttributeBuffer* outputs, u32 output_mask,
+                  u32 count) const;
 
     void Compile(const std::array<u32, MAX_PROGRAM_CODE_LENGTH>* program_code,
                  const std::array<u32, MAX_SWIZZLE_DATA_LENGTH>* swizzle_data);
@@ -49,8 +65,10 @@ public:
     void Compile_DP3(Instruction instr);
     void Compile_DP4(Instruction instr);
     void Compile_DPH(Instruction instr);
+    void Compile_DST(Instruction instr);
     void Compile_EX2(Instruction instr);
     void Compile_LG2(Instruction instr);
+    void Compile_LIT(Instruction instr);
     void Compile_MUL(Instruction instr);
     void Compile_SGE(Instruction instr);
     void Compile_SLT(Instruction instr);
@@ -63,6 +81,7 @@ public:
     void Compile_MOV(Instruction instr);
     void Compile_NOP(Instruction instr);
     void Compile_END(Instruction instr);
+    void Compile_BREAK(Instruction instr);
     void Compile_BREAKC(Instruction instr);
     void Compile_CALL(Instruction instr);
     void Compile_CALLC(Instruction instr);
@@ -83,6 +102,9 @@ private:
                             Xbyak::Xmm dest);
     void Compile_DestEnable(Instruction instr, Xbyak::Xmm dest);
 
+    /// Sets an address register to 0 when it is outside -128 to 127
+    void Compile_ClampAddressRegister(Xbyak::Reg64 reg);
+
     /**
      * Compiles a `MUL src1, src2` operation, properly handling the PICA semantics when multiplying
      * zero by inf. Clobbers `src2` and `scratch`.
@@ -96,6 +118,18 @@ private:
      * Emits the code to conditionally return from a subroutine envoked by the `CALL` instruction.
      */
     void Compile_Return();
+
+    /// Emits the code that END jumps to, which starts the next vertex of the batch or returns
+    void Compile_EndHandler();
+
+    /// Points the output base register at the output bank in use
+    void Compile_LoadOutputBase();
+
+    /// Assigns host registers to the most used temporary registers of the program
+    void AllocateTemporaries();
+    std::optional<Xbyak::Xmm> TemporaryReg(u32 index) const;
+    void Compile_LoadTemporaries();
+    void Compile_StoreTemporaries();
 
     std::bitset<32> PersistentCallerSavedRegs();
 
@@ -131,10 +165,14 @@ private:
     /// Offsets in code where a return needs to be inserted
     std::vector<u32> return_offsets;
 
+    /// Index in TEMPORARY_REGS of each temporary register, or -1 when it stays in memory
+    std::array<s8, 16> temporary_regs{};
+    std::vector<u32> allocated_temporaries;
+
     u32 program_counter = 0; ///< Offset of the next instruction to decode
     u8 loop_depth = 0;       ///< Depth of the (nested) loops currently compiled
 
-    using CompiledShader = void(const void* setup, void* state, const u8* start_addr);
+    using CompiledShader = void(const void* setup, void* state, const Batch* batch);
     CompiledShader* program = nullptr;
 
     /// Library functions, emitted as used
@@ -143,6 +181,10 @@ private:
 
     Xbyak::Label log2_subroutine;
     Xbyak::Label exp2_subroutine;
+    Xbyak::Label end_handler;
+    std::array<Xbyak::Label, 17> copy_dense;
+    Xbyak::Label copy_dense_table;
+    Xbyak::Label copy_sparse;
 };
 
 } // namespace Pica::Shader

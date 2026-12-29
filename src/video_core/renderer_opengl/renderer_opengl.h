@@ -45,6 +45,10 @@ public:
                             Frontend::EmuWindow* secondary_window);
     ~RendererOpenGL() override;
 
+    VideoCore::RendererID GetRendererID() override {
+        return VideoCore::RendererID::OpenGL;
+    }
+
     [[nodiscard]] VideoCore::RasterizerInterface* Rasterizer() override {
         return &rasterizer;
     }

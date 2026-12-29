@@ -1,6 +1,6 @@
 // Copyright 2016-2026 Citra Emulator Project / Azahar Emulator Project
-// Licensed under GPLv2 or any later version
-// Refer to the misc/licenses/gplv2.txt file included.
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
 
 #include "common/arch.h"
 #if CITRA_ARCH(x86_64) || CITRA_ARCH(arm64)
@@ -51,6 +51,16 @@ void JitEngine::Run(const ShaderSetup& setup, ShaderUnit& state) const {
 
     const JitShader* shader = static_cast<const JitShader*>(setup.cached_shader);
     shader->Run(setup, state, setup.entry_point);
+}
+
+void JitEngine::RunBatch(const ShaderSetup& setup, ShaderUnit& state, const AttributeBuffer* inputs,
+                         AttributeBuffer* outputs, u32 output_mask, u32 count) const {
+    ASSERT(setup.cached_shader != nullptr);
+
+    MICROPROFILE_SCOPE(GPU_Shader);
+
+    const JitShader* shader = static_cast<const JitShader*>(setup.cached_shader);
+    shader->RunBatch(setup, state, setup.entry_point, inputs, outputs, output_mask, count);
 }
 
 } // namespace Pica::Shader

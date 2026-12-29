@@ -1,9 +1,10 @@
 // Copyright 2023-2026 Citra Emulator Project / Azahar Emulator Project
-// Licensed under GPLv2 or any later version
-// Refer to the misc/licenses/gplv2.txt file included.
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
 
 #pragma once
 
+#include <limits>
 #include <optional>
 #include "common/vector_math.h"
 #include "video_core/pica/packed_attribute.h"
@@ -19,6 +20,8 @@ using SwizzleData = std::array<u32, MAX_SWIZZLE_DATA_LENGTH>;
 
 struct Uniforms {
     alignas(16) std::array<Common::Vec4<f24>, 96> f;
+    /// Indexed reads of f at 96 to 127 return NaN (0xFFFFFF).
+    std::array<Common::Vec4<f24>, 32> f_past_end = MakeNaNs();
     std::array<bool, 16> b;
     std::array<Common::Vec4<u8>, 4> i;
 
@@ -35,6 +38,15 @@ struct Uniforms {
     }
 
 private:
+    static constexpr std::array<Common::Vec4<f24>, 32> MakeNaNs() {
+        const f24 nan = f24::FromFloat32(std::numeric_limits<float>::quiet_NaN());
+        std::array<Common::Vec4<f24>, 32> nans{};
+        for (auto& vec : nans) {
+            vec = {nan, nan, nan, nan};
+        }
+        return nans;
+    }
+
     friend class boost::serialization::access;
     template <class Archive>
     void serialize(Archive& ar, const u32 file_version) {
@@ -43,6 +55,8 @@ private:
         ar & i;
     }
 };
+
+static_assert(offsetof(Uniforms, f_past_end) == offsetof(Uniforms, f) + sizeof(Uniforms::f));
 
 struct ShaderRegs;
 

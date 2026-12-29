@@ -18,6 +18,12 @@ class System;
 
 namespace VideoCore {
 
+enum class RendererID : u32 {
+    Software = 0,
+    OpenGL = 1,
+    Vulkan = 2,
+};
+
 enum class ScreenId : u32 {
     TopLeft,
     TopRight,
@@ -40,6 +46,8 @@ public:
     explicit RendererBase(Core::System& system, Frontend::EmuWindow& window,
                           Frontend::EmuWindow* secondary_window);
     virtual ~RendererBase();
+
+    virtual RendererID GetRendererID() = 0;
 
     /// Returns the rasterizer owned by the renderer
     virtual VideoCore::RasterizerInterface* Rasterizer() = 0;
