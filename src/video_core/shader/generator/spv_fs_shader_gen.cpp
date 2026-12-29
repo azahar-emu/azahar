@@ -1768,10 +1768,6 @@ void FragmentModule::DefineEntryPoint() {
     AddCapability(spv::Capability::Shader);
     AddCapability(spv::Capability::SampledBuffer);
     AddCapability(spv::Capability::ImageQuery);
-    if (use_fragment_shader_interlock) {
-        AddCapability(spv::Capability::FragmentShaderPixelInterlockEXT);
-        AddExtension("SPV_EXT_fragment_shader_interlock");
-    }
 
     if (use_float16) {
         AddCapability(spv::Capability::Float16);
@@ -1795,7 +1791,20 @@ void FragmentModule::DefineEntryPoint() {
 
     AddEntryPoint(spv::ExecutionModel::Fragment, main_func, "main", interface_ids);
     AddExecutionMode(main_func, spv::ExecutionMode::OriginUpperLeft);
-    AddExecutionMode(main_func, spv::ExecutionMode::DepthReplacing);
+
+    if (config.framebuffer.shadow_rendering) {
+        // Shadow rendering doesn't write to "gl_FragDepth", so we don't need DepthReplacing.
+        if (use_fragment_shader_interlock) {
+            AddCapability(spv::Capability::FragmentShaderPixelInterlockEXT);
+            AddExtension("SPV_EXT_fragment_shader_interlock");
+            // Use PixelInterlockOrderedEXT to ensure that multiple fragment-shader invocation
+            // critical-sections are processed in primitive/rasterization-order
+            AddExecutionMode(main_func, spv::ExecutionMode::PixelInterlockOrderedEXT);
+        }
+    } else {
+        // Allow writes to "gl_FragDepth"
+        AddExecutionMode(main_func, spv::ExecutionMode::DepthReplacing);
+    }
 }
 
 void FragmentModule::DefineUniformStructs() {
