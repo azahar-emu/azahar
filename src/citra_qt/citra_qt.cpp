@@ -1377,7 +1377,7 @@ void GMainWindow::UpdateMenuState() {
     ui->action_Advance_Frame->setEnabled(emulation_running && is_paused);
 
     if (emulation_running && !is_paused) {
-        ui->action_Advance_Frame->setToolTip(QStringLiteral("Pause emulation to advance frames"));
+        ui->action_Advance_Frame->setToolTip(tr("Pause emulation to advance frames"));
     } else {
         ui->action_Advance_Frame->setToolTip(QString());
     }
