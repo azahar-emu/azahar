@@ -1226,6 +1226,13 @@ void RasterizerCache<T>::UploadSurface(Surface& surface, SurfaceInterval interva
     }
 
     const std::span<u8> upload_data = source_ptr.GetWriteBytes(load_info.end - load_info.addr);
+
+    // TODO(wunk): Detect moments where little actual decoding-work was done and the image can be
+    // uploaded directly from guest-memory rather than through mapped staging memory. Mapped
+    // staging-memory may be slower to access than guest memory(such as if it is using uncached
+    // memory that is writable by the GPU). This is possible when the guest writes to a surface in a
+    // format that matches the host's internal format such as in the case of surfaces that are
+    // implicitly RGBA.
     DecodeTexture(load_info, load_info.addr, load_info.end, upload_data, staging.mapped,
                   runtime.NeedsConversion(surface));
 
