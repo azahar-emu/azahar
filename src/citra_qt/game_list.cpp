@@ -275,25 +275,30 @@ void GameList::OnTextChanged(const QString& new_text) {
     if (edit_filter_text.isEmpty()) {
         tree_view->setRowHidden(0, item_model->invisibleRootItem()->index(),
                                 UISettings::values.favorited_ids.size() == 0);
-        for (int i = 1; i < folder_count; ++i) {
+        for (int i = 0; i < folder_count; ++i) {
             folder = item_model->item(i, 0);
             const QModelIndex folder_index = folder->index();
             const int children_count = folder->rowCount();
             for (int j = 0; j < children_count; ++j) {
-                ++children_total;
+                if (i != 0) { // Favorites are copies, we don't need to count them twice
+                    ++children_total;
+                }
                 tree_view->setRowHidden(j, folder_index, false);
             }
         }
         search_field->setFilterResult(children_total, children_total);
     } else {
-        tree_view->setRowHidden(0, item_model->invisibleRootItem()->index(), true);
+        /*tree_view->setRowHidden(0, item_model->invisibleRootItem()->index(), true);*/
+        // The above line is commented so it doesn't hide the favorites if the searchfield isn't empty
         int result_count = 0;
-        for (int i = 1; i < folder_count; ++i) {
+        for (int i = 0; i < folder_count; ++i) {
             folder = item_model->item(i, 0);
             const QModelIndex folder_index = folder->index();
             const int children_count = folder->rowCount();
             for (int j = 0; j < children_count; ++j) {
-                ++children_total;
+                if (i != 0) { // Again, favorites are copies, we don't need to count them twice
+                    ++children_total;
+                }
                 const QStandardItem* child = folder->child(j, 0);
                 const QString file_path =
                     child->data(GameListItemPath::FullPathRole).toString().toLower();
