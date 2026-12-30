@@ -210,7 +210,7 @@ std::string Instance::GetDriverVersionName() {
 }
 
 bool Instance::IsFormatHostCopySupported(vk::Format format, vk::ImageUsageFlags usage,
-                                         bool optimal) const {
+                                         bool cpu_optimal, bool gpu_optimal) const {
     if (!IsHostImageCopySupported()) {
         return false;
     }
@@ -232,19 +232,29 @@ bool Instance::IsFormatHostCopySupported(vk::Format format, vk::ImageUsageFlags 
         physical_device.getImageFormatProperties2(&format_info, &format_properties_chain.get());
 
     if (format_result != vk::Result::eSuccess) {
+        // Format, with this usage, is not supported
         return false;
     }
 
-    if (optimal) {
-        // Truly optimal host-copies is if both the memory-layout is completely unchanged and the
-        // implementation has indicated that there is zero performance penalty as well
+    if (cpu_optimal && gpu_optimal) {
+        // Truly cpu+gpu optimal host-copies is if both the memory-layout is completely unchanged(no
+        // cpu-side swizzling) AND the implementation has indicated that there is no GPU-side
+        // performance-penalty as well
         return format_host_copy_properties.identicalMemoryLayout &&
                format_host_copy_properties.optimalDeviceAccess;
+    } else if (cpu_optimal) {
+        // We only want to use host-copies for this format and usage if the memory-layout is
+        // completely unchanged(no cpu-side swizzling) and avoids a CPU-side swizzle. This is
+        // possibly sub-optimal on the GPU.
+        return format_host_copy_properties.identicalMemoryLayout;
+    } else if (gpu_optimal) {
+        // We only want to use host-copies for this format and if the implementation has indicated
+        // that there is no GPU-side performance-penalty
+        return format_host_copy_properties.optimalDeviceAccess;
     }
 
-    // We only want to use host-copies for this format and usage if the memory-layout is
-    // completely unchanged and avoids a CPU-side swizzle. This is possibly a sub-optimal layout.
-    return format_host_copy_properties.identicalMemoryLayout;
+    // Format is supported, but may require CPU-side swizzling or sub-optimal GPU layout
+    return true;
 }
 
 bool Instance::IsImageLayoutHostCopySrc(vk::ImageLayout layout) const {

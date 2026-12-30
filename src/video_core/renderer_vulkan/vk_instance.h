@@ -328,10 +328,12 @@ public:
 
     /// Returns true if the format and usage is a valid candidate for VK_EXT_host_image_copy usage
     /// Use this to determine if VK_IMAGE_USAGE_HOST_TRANSFER_BIT_EXT should be added to an image's
-    /// usage to allow host-image-copy operations. Returns false if the the image is not a candidate
-    /// for host-image-copies or if VK_EXT_host_image_copy is not supported
+    /// usage to allow host-image-copy operations. cpu_optimal and gpu_optimal allow for determining
+    /// if cpu-side or gpu-side tradeoffs are allowed in determining this support. Returns false if
+    /// the the image is not a candidate for host-image-copies or if VK_EXT_host_image_copy is not
+    /// supported
     bool IsFormatHostCopySupported(vk::Format format, vk::ImageUsageFlags usage,
-                                   bool optimal = true) const;
+                                   bool cpu_optimal = true, bool gpu_optimal = true) const;
 
     /// Returns true if the image layout is able to be used directly as a source operand during a
     /// host-copy operation. Returns false if the layout does not support host-copy operations or if
