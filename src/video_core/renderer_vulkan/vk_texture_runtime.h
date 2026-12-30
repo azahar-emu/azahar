@@ -298,6 +298,19 @@ private:
     /// Records a copy of a rectangle of one of the images to the download buffer
     void RecordDownload(Type image_type, const VideoCore::BufferTextureCopy& download);
 
+    /// Use VK_EXT_host_image_copy to immediately upload the texture data without having to
+    /// dispatch a command-buffer
+    /// Returns true if the upload succeeded
+    bool HostImageUpload(const VideoCore::BufferTextureCopy& upload,
+                         const VideoCore::StagingData& staging, Type image_type = Type::Base) const;
+
+    /// Use VK_EXT_host_image_copy to immediately download the texture data without having to
+    /// dispatch a command-buffer
+    /// Returns true if the download succeeded
+    bool HostImageDownload(const VideoCore::BufferTextureCopy& download,
+                           const VideoCore::StagingData& staging,
+                           Type image_type = Type::Base) const;
+
     /// Downloads scaled depth stencil data
     void DepthStencilDownload(const VideoCore::BufferTextureCopy& download,
                               const VideoCore::StagingData& staging);

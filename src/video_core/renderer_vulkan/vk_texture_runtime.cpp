@@ -1000,34 +1000,11 @@ void Surface::Upload(const VideoCore::BufferTextureCopy& upload,
     // Something like `SurfaceDebugTracking::last_used_frame` might be useful here.
     if (instance.IsHostImageCopySupported() && traits.host_image_copy_support &&
         scheduler.IsFree(scheduler.CurrentTick() - 1)) {
-        const std::span<u8> texture_data = staging.mapped;
-        const auto& rect = upload.texture_rect;
-        const vk::MemoryToImageCopyEXT copy_region{
-            .pHostPointer = staging.mapped.data(),
-            .memoryRowLength = 0u,
-            .memoryImageHeight = 0u,
-            .imageSubresource{
-                .aspectMask = params.aspect,
-                .mipLevel = upload.texture_level,
-                .baseArrayLayer = 0u,
-                .layerCount = 1u,
-            },
-            .imageOffset{static_cast<s32>(rect.left), static_cast<s32>(rect.bottom), 0},
-            .imageExtent{rect.GetWidth(), rect.GetHeight(), 1},
-        };
-
-        const vk::CopyMemoryToImageInfoEXT copy_info{
-            .flags = {},
-            .dstImage = params.src_image,
-            .dstImageLayout = vk::ImageLayout::eGeneral,
-            .regionCount = 1,
-            .pRegions = &copy_region,
-        };
-        const vk::Result copy_result = instance.GetDevice().copyMemoryToImageEXT(&copy_info);
-        ASSERT_MSG(copy_result == vk::Result::eSuccess,
-                   "Error uploading surface data via host-image-copy");
-
-        // Image was immediately uploaded, no need to call runtime.upload_buffer.Commit()!
+        if (HostImageUpload(upload, staging, Type::Base)) {
+            // Image was immediately uploaded, no need to call runtime.upload_buffer.Commit()!
+        } else {
+            // Error uploading surface data via host-image-copy
+        }
     } else {
         // End render-pass to avoid adding pipeline barriers to an active render-pass
         runtime.renderpass_cache.EndRendering();
@@ -1227,36 +1204,14 @@ void Surface::Download(const VideoCore::BufferTextureCopy& download,
         // data
         scheduler.Finish();
 
-        const std::span<u8> dest_surface_data = staging.mapped;
-
-        const auto& rect = download.texture_rect;
-        const vk::ImageToMemoryCopyEXT copy_region{
-            .pHostPointer = dest_surface_data.data(),
-            .memoryRowLength = 0u,
-            .memoryImageHeight = 0u,
-            .imageSubresource{
-                .aspectMask = Aspect(),
-                .mipLevel = download.texture_level,
-                .baseArrayLayer = 0u,
-                .layerCount = 1u,
-            },
-            .imageOffset{static_cast<s32>(rect.left), static_cast<s32>(rect.bottom), 0},
-            .imageExtent{rect.GetWidth(), rect.GetHeight(), 1},
-        };
-
-        const vk::CopyImageToMemoryInfoEXT copy_info{
-            .flags = {},
-            .srcImage = Image(Type::Base),
-            .srcImageLayout = vk::ImageLayout::eGeneral,
-            .regionCount = 1,
-            .pRegions = &copy_region,
-        };
-
-        const vk::Result copy_result = instance.GetDevice().copyImageToMemoryEXT(&copy_info);
-        ASSERT_MSG(copy_result == vk::Result::eSuccess,
-                   "Error download surface data via host-image-copy");
-
-        runtime.download_buffer.Commit(staging.size);
+        if (HostImageDownload(download, staging, Type::Base)) {
+            // Image was able to be immediately downloaded
+            runtime.download_buffer.Commit(staging.size);
+            return;
+        } else {
+            // Error uploading texture-data via host-image-copy, fall back to a regular
+            // staging-buffer upload
+        }
         return;
     }
 
@@ -1284,37 +1239,14 @@ void Surface::DownloadScaledForDebug(const VideoCore::BufferTextureCopy& downloa
         // data
         scheduler.Finish();
 
-        const std::span<u8> dest_surface_data = staging.mapped;
-
-        const auto& rect = download.texture_rect;
-        const vk::ImageToMemoryCopyEXT copy_region{
-            .pHostPointer = dest_surface_data.data(),
-            .memoryRowLength = 0u,
-            .memoryImageHeight = 0u,
-            .imageSubresource{
-                .aspectMask = Aspect(),
-                .mipLevel = download.texture_level,
-                .baseArrayLayer = 0u,
-                .layerCount = 1u,
-            },
-            .imageOffset{static_cast<s32>(rect.left), static_cast<s32>(rect.bottom), 0},
-            .imageExtent{rect.GetWidth(), rect.GetHeight(), 1},
-        };
-
-        const vk::CopyImageToMemoryInfoEXT copy_info{
-            .flags = {},
-            .srcImage = Image(Type::Scaled),
-            .srcImageLayout = vk::ImageLayout::eGeneral,
-            .regionCount = 1,
-            .pRegions = &copy_region,
-        };
-
-        const vk::Result copy_result = instance.GetDevice().copyImageToMemoryEXT(&copy_info);
-        ASSERT_MSG(copy_result == vk::Result::eSuccess,
-                   "Error download surface data via host-image-copy");
-
-        runtime.download_buffer.Commit(staging.size);
-        return;
+        if (HostImageDownload(download, staging, Type::Scaled)) {
+            // Image was immediately uploaded to the surface
+            runtime.download_buffer.Commit(staging.size);
+            return;
+        } else {
+            // Error uploading texture-data via host-image-copy, fall back to a regular
+            // staging-buffer upload
+        }
     }
 
     SCOPE_EXIT({
@@ -1387,6 +1319,77 @@ void Surface::RecordDownload(Type image_type, const VideoCore::BufferTextureCopy
                                    vk::DependencyFlagBits::eByRegion, memory_write_barrier, {},
                                    image_write_barrier);
         });
+}
+
+bool Surface::HostImageUpload(const VideoCore::BufferTextureCopy& upload,
+                              const VideoCore::StagingData& staging, Type image_type) const {
+    DEBUG_ASSERT_MSG(instance.IsHostImageCopySupported(),
+                     "Attempting to host-image-copy upload on a platform without "
+                     "'VK_EXT_host_image_copy support' support");
+    DEBUG_ASSERT_MSG(traits.host_image_copy_support,
+                     "Attempting to host-image-copy from an unsupported format '%s'",
+                     vk::to_string(traits.native).c_str());
+
+    const Common::Rectangle<u32>& rect = upload.texture_rect;
+    const vk::MemoryToImageCopyEXT copy_region{
+        .pHostPointer = staging.mapped.data(),
+        .memoryRowLength = 0u,
+        .memoryImageHeight = 0u,
+        .imageSubresource{
+            .aspectMask = Aspect(),
+            .mipLevel = upload.texture_level,
+            .baseArrayLayer = 0u,
+            .layerCount = 1u,
+        },
+        .imageOffset{static_cast<s32>(rect.left), static_cast<s32>(rect.bottom), 0},
+        .imageExtent{rect.GetWidth(), rect.GetHeight(), 1},
+    };
+
+    const vk::CopyMemoryToImageInfoEXT copy_info{
+        .flags = {},
+        .dstImage = Image(image_type),
+        .dstImageLayout = vk::ImageLayout::eGeneral,
+        .regionCount = 1,
+        .pRegions = &copy_region,
+    };
+    const vk::Result copy_result = instance.GetDevice().copyMemoryToImageEXT(&copy_info);
+    return copy_result == vk::Result::eSuccess;
+}
+
+bool Surface::HostImageDownload(const VideoCore::BufferTextureCopy& download,
+                                const VideoCore::StagingData& staging, Type image_type) const {
+    DEBUG_ASSERT_MSG(instance.IsHostImageCopySupported(),
+                     "Attempting to host-image-copy download on a platform without "
+                     "'VK_EXT_host_image_copy support' support");
+    DEBUG_ASSERT_MSG(traits.host_image_copy_support,
+                     "Attempting to host-image-copy from an unsupported format '%s'",
+                     vk::to_string(traits.native).c_str());
+
+    const Common::Rectangle<u32>& rect = download.texture_rect;
+    const vk::ImageToMemoryCopyEXT copy_region{
+        .pHostPointer = staging.mapped.data(),
+        .memoryRowLength = 0u,
+        .memoryImageHeight = 0u,
+        .imageSubresource{
+            .aspectMask = Aspect(),
+            .mipLevel = download.texture_level,
+            .baseArrayLayer = 0u,
+            .layerCount = 1u,
+        },
+        .imageOffset{static_cast<s32>(rect.left), static_cast<s32>(rect.bottom), 0},
+        .imageExtent{rect.GetWidth(), rect.GetHeight(), 1},
+    };
+
+    const vk::CopyImageToMemoryInfoEXT copy_info{
+        .flags = {},
+        .srcImage = Image(image_type),
+        .srcImageLayout = vk::ImageLayout::eGeneral,
+        .regionCount = 1,
+        .pRegions = &copy_region,
+    };
+
+    const vk::Result copy_result = instance.GetDevice().copyImageToMemoryEXT(&copy_info);
+    return copy_result == vk::Result::eSuccess;
 }
 
 void Surface::ScaleUp(u32 new_scale, u8 new_sample_count) {
