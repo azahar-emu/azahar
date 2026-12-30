@@ -131,6 +131,10 @@ public:
         return output_format;
     }
 
+    bool IsSurfaceHostImageCopySupported() const {
+        return output_host_image_copy_supported;
+    }
+
 private:
     /// Creates the render pass for LibRetro output
     vk::RenderPass CreateRenderpass();

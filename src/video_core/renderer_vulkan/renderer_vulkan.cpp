@@ -1329,6 +1329,12 @@ bool RendererVulkan::TryRenderScreenshotWithHostImageDownload() {
         // VK_EXT_host_image_copy not supported
         return false;
     }
+
+    if (!main_present_window.IsSurfaceHostImageCopySupported()) {
+        // The format that the presentation engine is using does not support host-image-copies
+        return false;
+    }
+
     const vk::Device device = instance.GetDevice();
 
     const Layout::FramebufferLayout layout{settings.screenshot_framebuffer_layout};
@@ -1343,7 +1349,7 @@ bool RendererVulkan::TryRenderScreenshotWithHostImageDownload() {
     });
 
     if (!frame.host_image_copy_supported) {
-        // format does not support VK_FORMAT_FEATURE_2_HOST_IMAGE_TRANSFER_BIT_EXT
+        // This frame's format does not support VK_FORMAT_FEATURE_2_HOST_IMAGE_TRANSFER_BIT_EXT
         return false;
     }
     DrawScreens(&frame, layout, false);

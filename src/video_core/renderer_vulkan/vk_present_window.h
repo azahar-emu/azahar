@@ -68,6 +68,10 @@ public:
         return swapchain.GetSurfaceFormat().format;
     }
 
+    bool IsSurfaceHostImageCopySupported() const {
+        return host_image_copy_supported;
+    }
+
 private:
     void PresentThread(std::stop_token token);
 
@@ -99,6 +103,7 @@ private:
     std::jthread present_thread;
     bool vsync_enabled{};
     bool blit_supported;
+    bool host_image_copy_supported{};
     bool use_present_thread{true};
     void* last_render_surface{};
 };

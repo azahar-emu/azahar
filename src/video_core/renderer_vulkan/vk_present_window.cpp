@@ -26,6 +26,9 @@ bool CanBlitToSwapchain(const vk::PhysicalDevice& physical_device, vk::Format fo
     return static_cast<bool>(props.optimalTilingFeatures & vk::FormatFeatureFlagBits::eBlitDst);
 }
 
+constexpr vk::ImageUsageFlags FRAME_IMAGE_USAGE =
+    vk::ImageUsageFlagBits::eColorAttachment | vk::ImageUsageFlagBits::eTransferSrc;
+
 [[nodiscard]] vk::ImageSubresourceLayers MakeImageSubresourceLayers() {
     return vk::ImageSubresourceLayers{
         .aspectMask = vk::ImageAspectFlagBits::eColor,
@@ -108,6 +111,8 @@ PresentWindow::PresentWindow(Frontend::EmuWindow& emu_window_, const Instance& i
       vsync_enabled{Settings::values.use_vsync.GetValue()},
       blit_supported{
           CanBlitToSwapchain(instance.GetPhysicalDevice(), swapchain.GetSurfaceFormat().format)},
+      host_image_copy_supported{instance.IsFormatHostCopySupported(
+          swapchain.GetSurfaceFormat().format, FRAME_IMAGE_USAGE)},
       use_present_thread{Settings::values.async_presentation.GetValue()},
       last_render_surface{emu_window.GetWindowInfo().render_surface} {
 
@@ -186,11 +191,9 @@ void PresentWindow::RecreateFrame(Frame* frame, u32 width, u32 height) {
     }
 
     const vk::Format format = swapchain.GetSurfaceFormat().format;
-    vk::ImageUsageFlags image_usage =
-        vk::ImageUsageFlagBits::eColorAttachment | vk::ImageUsageFlagBits::eTransferSrc;
+    vk::ImageUsageFlags image_usage = FRAME_IMAGE_USAGE;
 
-    const bool supports_host_image_copy = instance.IsFormatHostCopySupported(format, image_usage);
-    if (supports_host_image_copy) {
+    if (host_image_copy_supported) {
         image_usage |= vk::ImageUsageFlagBits::eHostTransferEXT;
     }
 
@@ -223,7 +226,7 @@ void PresentWindow::RecreateFrame(Frame* frame, u32 width, u32 height) {
         UNREACHABLE();
     }
     frame->image = vk::Image{unsafe_image};
-    frame->host_image_copy_supported = supports_host_image_copy;
+    frame->host_image_copy_supported = host_image_copy_supported;
 
     const vk::ImageViewCreateInfo view_info = {
         .image = frame->image,
