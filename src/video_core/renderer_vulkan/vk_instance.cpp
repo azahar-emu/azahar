@@ -209,20 +209,35 @@ std::string Instance::GetDriverVersionName() {
     return GetReadableVersion(version);
 }
 
-bool Instance::IsFormatHostCopyOptimal(vk::Format format) const {
+bool Instance::IsFormatHostCopyOptimal(vk::Format format, vk::ImageUsageFlags usage) const {
     if (!IsHostImageCopySupported()) {
         return false;
     }
-    const auto format_properties_chain =
-        physical_device.getFormatProperties2<vk::FormatProperties2, vk::FormatProperties3>(format);
-    const vk::FormatProperties3& format_properties3 =
-        format_properties_chain.get<vk::FormatProperties3>();
 
-    const bool format_supports_host_copy =
-        static_cast<bool>(format_properties3.optimalTilingFeatures &
-                          vk::FormatFeatureFlagBits2::eHostImageTransferEXT);
+    const vk::PhysicalDeviceImageFormatInfo2 format_info{
+        .format = format,
+        .type = vk::ImageType::e2D,
+        .tiling = vk::ImageTiling::eOptimal,
+        .usage = usage | vk::ImageUsageFlagBits::eHostTransferEXT,
+        .flags = {},
+    };
 
-    return format_supports_host_copy;
+    vk::StructureChain<vk::ImageFormatProperties2, vk::HostImageCopyDevicePerformanceQueryEXT>
+        format_properties_chain{};
+    const auto& format_host_copy_properties =
+        format_properties_chain.get<vk::HostImageCopyDevicePerformanceQueryEXT>();
+
+    const vk::Result format_result =
+        physical_device.getImageFormatProperties2(&format_info, &format_properties_chain.get());
+
+    if (format_result != vk::Result::eSuccess) {
+        return false;
+    }
+
+    // We only want to use host-copies for this format and usage if both the memory layout is
+    // completely unchanged and the implementation has indicated that there is zero performance
+    // penalty.
+    return format_host_copy_properties.optimalDeviceAccess;
 }
 
 FormatTraits Instance::DetermineTraits(VideoCore::PixelFormat pixel_format, vk::Format format) {
@@ -272,7 +287,7 @@ FormatTraits Instance::DetermineTraits(VideoCore::PixelFormat pixel_format, vk::
         best_usage |= vk::ImageUsageFlagBits::eStorage;
     }
 
-    const bool supports_host_image_copy = IsFormatHostCopyOptimal(format);
+    const bool supports_host_image_copy = IsFormatHostCopyOptimal(format, best_usage);
     if (supports_host_image_copy) {
         best_usage |= vk::ImageUsageFlagBits::eHostTransferEXT;
     }

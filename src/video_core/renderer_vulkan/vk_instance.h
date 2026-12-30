@@ -330,7 +330,7 @@ public:
     /// Use this to determine if VK_IMAGE_USAGE_HOST_TRANSFER_BIT_EXT should be added to an image's
     /// usage. Returns false if the format does not support optimal host-image-copies or if
     /// VK_EXT_host_image_copy is not supported
-    bool IsFormatHostCopyOptimal(vk::Format format) const;
+    bool IsFormatHostCopyOptimal(vk::Format format, vk::ImageUsageFlags usage) const;
 
 protected:
     /// Returns the optimal supported usage for the requested format
