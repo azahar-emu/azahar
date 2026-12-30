@@ -6,6 +6,7 @@
 
 #include <array>
 #include <optional>
+#include <vector>
 #include "common/common_types.h"
 #include "core/hle/service/gsp/gsp_interrupt.h"
 #include "video_core/pica/dirty_regs.h"
@@ -30,6 +31,7 @@ namespace Pica {
 
 class DebugContext;
 class ShaderEngine;
+class VertexLoader;
 
 class DelayGenerator {
 private:
@@ -176,6 +178,25 @@ private:
     bool TrackRightEyeDraw();
 
     void LoadVertices(bool is_indexed);
+
+    /// Loads and runs the shader for the vertices of a draw without geometry shader in batches
+    void LoadVerticesBatched(VertexLoader& loader, PAddr base_address, const u8* index_address_8,
+                             bool index_u16, bool is_indexed);
+
+    static constexpr u32 VERTEX_CACHE_SIZE = 64;
+    static constexpr u32 CHUNK_SIZE = 256;
+    static constexpr u32 VERTEX_RING_SIZE = 512;
+    static_assert(VERTEX_RING_SIZE >= CHUNK_SIZE + VERTEX_CACHE_SIZE);
+
+    struct VertexBatch {
+        std::vector<AttributeBuffer> inputs;
+        std::vector<AttributeBuffer> outputs;
+        std::vector<OutputVertex> vertices;
+        std::vector<u32> refs;
+        std::vector<u64> last_miss;
+        u32 draw_serial = 0;
+        std::array<u32, 16> written_inputs{};
+    } vertex_batch;
 
 public:
     union Regs {
@@ -437,6 +458,7 @@ private:
     Service::GSP::InterruptHandler signal_interrupt;
     GeometryPipeline geometry_pipeline;
     PrimitiveAssembler primitive_assembler;
+    OutputVertexMap output_map;
     CommandList cmd_list;
     std::unique_ptr<ShaderEngine> shader_engine;
 };

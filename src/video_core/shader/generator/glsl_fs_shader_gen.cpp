@@ -887,10 +887,12 @@ endInvocationInterlock();
 uint old = imageLoad(shadow_buffer, image_coord).x;
 uint new1;
 uint old2;
-do {
-    old2 = old;
-    new1 = UpdateShadow(old, d, s);
-} while ((old = imageAtomicCompSwap(shadow_buffer, image_coord, old, new1)) != old2);
+if (!IS_HELPER_INVOCATION) {
+    do {
+        old2 = old;
+        new1 = UpdateShadow(old, d, s);
+    } while ((old = imageAtomicCompSwap(shadow_buffer, image_coord, old, new1)) != old2);
+}
 )";
     }
 }
@@ -1274,6 +1276,17 @@ void FragmentModule::DefineExtensions() {
             out += "#define endInvocationInterlock()\n";
         } else {
             use_fragment_shader_interlock = false;
+            // Image atomics return undefined values in helper invocations, so do not run the loop
+            // in such cases. Desktop GLSL only has gl_HelperInvocation since 4.50.
+            if (!profile.is_vulkan) {
+                out += "#extension GL_ARB_ES3_1_compatibility : enable\n";
+            }
+            out += "#if defined(GL_ES) || __VERSION__ >= 450 || "
+                   "defined(GL_ARB_ES3_1_compatibility)\n"
+                   "#define IS_HELPER_INVOCATION gl_HelperInvocation\n"
+                   "#else\n"
+                   "#define IS_HELPER_INVOCATION false\n"
+                   "#endif\n";
         }
     }
     if (config.lighting.enable) {
@@ -1309,7 +1322,10 @@ void FragmentModule::DefineExtensions() {
     }
 
     // Fast precision
-    if (profile.has_float16) {
+    // TODO(wunk): Shadow-rendering must disable fp16 due to precision issues with certain stencil
+    // values such as '1/255'(0.0039215686274509803), truncating to a stencil value of 0. More
+    // careful rounding needs to be implemented here.
+    if (profile.has_float16 && !config.framebuffer.shadow_rendering) {
         out += "#define USE_FLOAT16 1\n";
     } else {
         out += "#define USE_FLOAT16 0\n";

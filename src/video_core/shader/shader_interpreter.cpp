@@ -1,6 +1,6 @@
 // Copyright 2014-2026 Citra Emulator Project / Azahar Emulator Project
-// Licensed under GPLv2 or any later version
-// Refer to the misc/licenses/gplv2.txt file included.
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
 
 #include <algorithm>
 #include <cmath>
@@ -110,7 +110,6 @@ static void RunInterpreter(const ShaderSetup& setup, ShaderUnit& state,
 
     // Constants for handling invalid inputs
     static f24 dummy_vec4_float24_zeros[4] = {f24::Zero(), f24::Zero(), f24::Zero(), f24::Zero()};
-    static f24 dummy_vec4_float24_ones[4] = {f24::One(), f24::One(), f24::One(), f24::One()};
 
     u32 iteration = 0;
     bool should_stop = false;
@@ -154,14 +153,16 @@ static void RunInterpreter(const ShaderSetup& setup, ShaderUnit& state,
             case RegisterType::FloatUniform:
                 if (address_register_index != 0) {
                     int offset = state.address_registers[address_register_index - 1];
-                    if (offset < std::numeric_limits<s8>::min() ||
-                        offset > std::numeric_limits<s8>::max()) [[unlikely]] {
+                    // On hardware, an offset in a0 outside of the range reads as 0, but one
+                    // in aL wraps.
+                    if (address_register_index != 3 && (offset < std::numeric_limits<s8>::min() ||
+                                                        offset > std::numeric_limits<s8>::max()))
+                        [[unlikely]] {
                         offset = 0;
                     }
                     index = (index + offset) & 0x7F;
-                    // If the index is above 96, the result is all one.
                     if (index >= 96) [[unlikely]] {
-                        return dummy_vec4_float24_ones;
+                        return &uniforms.f_past_end[index - 96].x;
                     }
                 }
                 return &uniforms.f[index].x;
@@ -319,11 +320,55 @@ static void RunInterpreter(const ShaderSetup& setup, ShaderUnit& state,
                 break;
             }
 
+            case OpCode::Id::DST:
+            case OpCode::Id::DSTI: {
+                Record<DebugDataRecord::SRC1>(debug_data, iteration, src1);
+                Record<DebugDataRecord::SRC2>(debug_data, iteration, src2);
+                Record<DebugDataRecord::DEST_IN>(debug_data, iteration, dest);
+                const f24 result[4] = {f24::One(), src1[1] * src2[1], src1[2], src2[3]};
+                for (int i = 0; i < 4; ++i) {
+                    if (!swizzle.DestComponentEnabled(i))
+                        continue;
+
+                    dest[i] = result[i];
+                }
+                Record<DebugDataRecord::DEST_OUT>(debug_data, iteration, dest);
+                break;
+            }
+
+            case OpCode::Id::LIT: {
+                Record<DebugDataRecord::SRC1>(debug_data, iteration, src1);
+                Record<DebugDataRecord::DEST_IN>(debug_data, iteration, dest);
+                const f24 limit = f24::FromFloat32(LIT_Y_LIMIT);
+                // A NaN in x or w is kept, and one in y gives the upper limit.
+                const f24 result[4] = {
+                    src1[0] < f24::Zero() ? f24::Zero() : src1[0],
+                    !(src1[1] < limit) ? limit
+                    : src1[1] < -limit ? -limit
+                                       : src1[1],
+                    f24::Zero(),
+                    src1[3] < f24::Zero() ? f24::Zero() : src1[3],
+                };
+                for (int i = 0; i < 4; ++i) {
+                    if (!swizzle.DestComponentEnabled(i))
+                        continue;
+
+                    dest[i] = result[i];
+                }
+                // On hardware, the conditional code of w is true with a NaN, but not for x.
+                state.conditional_code[0] = src1[0] > f24::Zero();
+                state.conditional_code[1] = !(src1[3] <= f24::Zero());
+                Record<DebugDataRecord::DEST_OUT>(debug_data, iteration, dest);
+                Record<DebugDataRecord::CMP_RESULT>(debug_data, iteration, state.conditional_code);
+                break;
+            }
+
             // Reciprocal
             case OpCode::Id::RCP: {
                 Record<DebugDataRecord::SRC1>(debug_data, iteration, src1);
                 Record<DebugDataRecord::DEST_IN>(debug_data, iteration, dest);
-                f24 rcp_res = f24::FromFloat32(1.0f / src1[0].ToFloat32());
+                // On hardware, the result of -0 is +inf (that's what the + 0.0f is for).
+                f24 rcp_res = f24::FromFloat32(1.0f / (src1[0].ToFloat32() + 0.0f));
                 for (int i = 0; i < 4; ++i) {
                     if (!swizzle.DestComponentEnabled(i))
                         continue;
@@ -338,7 +383,8 @@ static void RunInterpreter(const ShaderSetup& setup, ShaderUnit& state,
             case OpCode::Id::RSQ: {
                 Record<DebugDataRecord::SRC1>(debug_data, iteration, src1);
                 Record<DebugDataRecord::DEST_IN>(debug_data, iteration, dest);
-                f24 rsq_res = f24::FromFloat32(1.0f / std::sqrt(src1[0].ToFloat32()));
+                // On hardware, the result of -0 is +inf (that's what the + 0.0f is for).
+                f24 rsq_res = f24::FromFloat32(1.0f / std::sqrt(src1[0].ToFloat32() + 0.0f));
                 for (int i = 0; i < 4; ++i) {
                     if (!swizzle.DestComponentEnabled(i))
                         continue;
@@ -637,8 +683,6 @@ static void RunInterpreter(const ShaderSetup& setup, ShaderUnit& state,
 
             case OpCode::Id::LOOP: {
                 const Common::Vec4<u8>& loop_param = uniforms.i[instr.flow_control.int_uniform_id];
-                state.address_registers[2] = loop_param.y;
-
                 Record<DebugDataRecord::LOOP_INT_IN>(debug_data, iteration, loop_param);
                 do_loop(instr, loop_param);
                 Record<DebugDataRecord::ADDR_REG_OUT>(debug_data, iteration,

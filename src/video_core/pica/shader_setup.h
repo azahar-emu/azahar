@@ -1,10 +1,12 @@
 // Copyright 2023-2026 Citra Emulator Project / Azahar Emulator Project
-// Licensed under GPLv2 or any later version
-// Refer to the misc/licenses/gplv2.txt file included.
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
 
 #pragma once
 
+#include <limits>
 #include <optional>
+#include <unordered_map>
 #include "common/vector_math.h"
 #include "video_core/pica/packed_attribute.h"
 #include "video_core/pica_types.h"
@@ -19,6 +21,8 @@ using SwizzleData = std::array<u32, MAX_SWIZZLE_DATA_LENGTH>;
 
 struct Uniforms {
     alignas(16) std::array<Common::Vec4<f24>, 96> f;
+    /// Indexed reads of f at 96 to 127 return NaN (0xFFFFFF).
+    std::array<Common::Vec4<f24>, 32> f_past_end = MakeNaNs();
     std::array<bool, 16> b;
     std::array<Common::Vec4<u8>, 4> i;
 
@@ -35,6 +39,15 @@ struct Uniforms {
     }
 
 private:
+    static constexpr std::array<Common::Vec4<f24>, 32> MakeNaNs() {
+        const f24 nan = f24::FromFloat32(std::numeric_limits<float>::quiet_NaN());
+        std::array<Common::Vec4<f24>, 32> nans{};
+        for (auto& vec : nans) {
+            vec = {nan, nan, nan, nan};
+        }
+        return nans;
+    }
+
     friend class boost::serialization::access;
     template <class Archive>
     void serialize(Archive& ar, const u32 file_version) {
@@ -43,6 +56,8 @@ private:
         ar & i;
     }
 };
+
+static_assert(offsetof(Uniforms, f_past_end) == offsetof(Uniforms, f) + sizeof(Uniforms::f));
 
 struct ShaderRegs;
 
@@ -54,6 +69,11 @@ struct ShaderSetup {
 private:
     void MakeProgramCodeDirty() {
         program_code_hash_dirty = true;
+        if (has_masked_bool_cache) {
+            masked_bool_cache.clear();
+            last_masked_bool_valid = false;
+            has_masked_bool_cache = false;
+        }
         // program_code_pending_fixup = true;
         // has_fixup = false;
     }
@@ -83,6 +103,8 @@ public:
 
     u64 GetSwizzleDataHash();
 
+    u16 MaskBoolUniforms(u32 main_offset, u16 bool_uniforms);
+
     void DoProgramCodeFixup();
 
     inline void UpdateProgramCode(size_t offset, u32 value) {
@@ -93,7 +115,7 @@ public:
             return;
 
         inst = value;
-        if (!program_code_hash_dirty) {
+        if (!program_code_hash_dirty || has_masked_bool_cache) {
             MakeProgramCodeDirty();
         }
         if ((offset + 1) > biggest_program_size) {
@@ -173,6 +195,11 @@ private:
     u32 biggest_swizzle_size = 0;
     u64 program_code_hash{0};
     u64 swizzle_data_hash{0};
+    std::unordered_map<u32, u16> masked_bool_cache;
+    u32 last_masked_bool_key{0};
+    u16 last_masked_bool_value{0};
+    bool last_masked_bool_valid{false};
+    bool has_masked_bool_cache{false};
 
     // ProgramCode program_code_fixup{};
     // bool program_code_pending_fixup{true};
@@ -197,6 +224,9 @@ private:
         // ar & has_fixup;
         if (Archive::is_loading::value) {
             uniforms_dirty = true;
+            masked_bool_cache.clear();
+            last_masked_bool_valid = false;
+            has_masked_bool_cache = false;
         }
     }
 };

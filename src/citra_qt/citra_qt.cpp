@@ -580,6 +580,7 @@ void GMainWindow::InitializeWidgets() {
     render_window->hide();
     secondary_window->hide();
     secondary_window->setParent(nullptr);
+    ui->menu_Tools->setToolTipsVisible(true); // Enable tooltips for the menu
 
 #ifndef ENABLE_FFMPEG
     ui->action_Dump_Video->setVisible(false);
@@ -1374,6 +1375,12 @@ void GMainWindow::UpdateMenuState() {
 
     ui->action_Capture_Screenshot->setEnabled(emulation_running);
     ui->action_Advance_Frame->setEnabled(emulation_running && is_paused);
+
+    if (emulation_running && !is_paused) {
+        ui->action_Advance_Frame->setToolTip(tr("Pause emulation to advance frames"));
+    } else {
+        ui->action_Advance_Frame->setToolTip(QString());
+    }
 
     if (emulation_running && is_paused) {
         ui->action_Pause->setText(tr("Continue"));
