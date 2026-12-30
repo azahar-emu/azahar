@@ -1,6 +1,6 @@
 // Copyright 2023-2026 Citra Emulator Project / Azahar Emulator Project
-// Licensed under GPLv2 or any later version
-// Refer to the misc/licenses/gplv2.txt file included.
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
 
 #include "common/microprofile.h"
 #include "common/settings.h"
@@ -186,6 +186,14 @@ void PresentWindow::RecreateFrame(Frame* frame, u32 width, u32 height) {
     }
 
     const vk::Format format = swapchain.GetSurfaceFormat().format;
+    vk::ImageUsageFlags image_usage =
+        vk::ImageUsageFlagBits::eColorAttachment | vk::ImageUsageFlagBits::eTransferSrc;
+
+    const bool supports_host_image_copy = instance.IsFormatHostCopyOptimal(format);
+    if (supports_host_image_copy) {
+        image_usage |= vk::ImageUsageFlagBits::eHostTransferEXT;
+    }
+
     const vk::ImageCreateInfo image_info = {
         .imageType = vk::ImageType::e2D,
         .format = format,
@@ -193,7 +201,7 @@ void PresentWindow::RecreateFrame(Frame* frame, u32 width, u32 height) {
         .mipLevels = 1,
         .arrayLayers = 1,
         .samples = vk::SampleCountFlagBits::e1,
-        .usage = vk::ImageUsageFlagBits::eColorAttachment | vk::ImageUsageFlagBits::eTransferSrc,
+        .usage = image_usage,
     };
 
     const VmaAllocationCreateInfo alloc_info = {
@@ -215,6 +223,7 @@ void PresentWindow::RecreateFrame(Frame* frame, u32 width, u32 height) {
         UNREACHABLE();
     }
     frame->image = vk::Image{unsafe_image};
+    frame->host_image_copy_supported = supports_host_image_copy;
 
     const vk::ImageViewCreateInfo view_info = {
         .image = frame->image,

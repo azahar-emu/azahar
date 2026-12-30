@@ -94,6 +94,7 @@ struct Frame {
     vk::Semaphore render_ready;
     vk::Fence present_done;
     vk::CommandBuffer cmdbuf;
+    bool host_image_copy_supported : 1;
 };
 
 /// LibRetro-specific PresentWindow implementation (same interface as desktop version)

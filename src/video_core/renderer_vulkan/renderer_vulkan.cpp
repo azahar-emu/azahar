@@ -1185,8 +1185,12 @@ void RendererVulkan::RenderScreenshot() {
         return;
     }
 
-    if (!TryRenderScreenshotWithHostMemory()) {
-        RenderScreenshotWithStagingCopy();
+    // Try with VK_EXT_host_image_copy, then with VK_EXT_external_memory_host, before just using a
+    // normal staging-copy
+    if (!TryRenderScreenshotWithHostImageDownload()) {
+        if (!TryRenderScreenshotWithHostMemory()) {
+            RenderScreenshotWithStagingCopy();
+        }
     }
 
     settings.screenshot_complete_callback(false);
@@ -1317,6 +1321,109 @@ void RendererVulkan::RenderScreenshotWithStagingCopy() {
     vmaDestroyImage(instance.GetAllocator(), frame.image, frame.allocation);
     device.destroyFramebuffer(frame.framebuffer);
     device.destroyImageView(frame.image_view);
+}
+
+bool RendererVulkan::TryRenderScreenshotWithHostImageDownload() {
+    if (!instance.IsHostImageCopySupported()) {
+        // VK_EXT_host_image_copy not supported
+        return false;
+    }
+
+    const Layout::FramebufferLayout layout{settings.screenshot_framebuffer_layout};
+    const u32 width = layout.width;
+    const u32 height = layout.height;
+    Frame frame{};
+    main_present_window.RecreateFrame(&frame, width, height);
+
+    if (!frame.host_image_copy_supported) {
+        // format does not support VK_FORMAT_FEATURE_2_HOST_IMAGE_TRANSFER_BIT_EXT
+        return false;
+    }
+    DrawScreens(&frame, layout, false);
+
+    const vk::Device device = instance.GetDevice();
+
+    // TODO(wunk): The incoming image is VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL and should be checked
+    // against VkPhysicalDeviceHostImageCopyPropertiesEXT::pCopySrcLayouts in case direct-copies are
+    // supported without transitioning the image to VK_IMAGE_LAYOUT_GENERAL
+
+    // Ensure all previous writes have finished and transition image to VK_IMAGE_LAYOUT_GENERAL
+    // since this is a guaranteed to be supported by host-image-copies.
+    scheduler.Record([source_image = frame.image](vk::CommandBuffer cmdbuf) {
+        const vk::ImageMemoryBarrier read_barrier = {
+            .srcAccessMask = vk::AccessFlagBits::eMemoryWrite,
+            .dstAccessMask = vk::AccessFlagBits::eHostRead,
+            .oldLayout = vk::ImageLayout::eTransferSrcOptimal,
+            .newLayout = vk::ImageLayout::eGeneral,
+            .srcQueueFamilyIndex = vk::QueueFamilyIgnored,
+            .dstQueueFamilyIndex = vk::QueueFamilyIgnored,
+            .image = source_image,
+            .subresourceRange{
+                .aspectMask = vk::ImageAspectFlagBits::eColor,
+                .baseMipLevel = 0,
+                .levelCount = vk::RemainingMipLevels,
+                .baseArrayLayer = 0,
+                .layerCount = vk::RemainingArrayLayers,
+            },
+        };
+        cmdbuf.pipelineBarrier(vk::PipelineStageFlagBits::eAllCommands,
+                               vk::PipelineStageFlagBits::eHost, vk::DependencyFlagBits::eByRegion,
+                               {}, {}, read_barrier);
+    });
+
+    // Ensure all previously scheduled work is fully completed before saving the screenshot
+    scheduler.Finish();
+
+    const vk::ImageToMemoryCopyEXT copy_region{
+        .pHostPointer = settings.screenshot_bits,
+        .memoryRowLength = 0u,
+        .memoryImageHeight = 0u,
+        .imageSubresource{
+            .aspectMask = vk::ImageAspectFlagBits::eColor,
+            .mipLevel = 0u,
+            .baseArrayLayer = 0u,
+            .layerCount = 1u,
+        },
+        .imageOffset{0u, 0u, 0u},
+        .imageExtent{width, height, 1},
+    };
+
+    const vk::CopyImageToMemoryInfoEXT copy_info{
+        .flags = {},
+        .srcImage = frame.image,
+        .srcImageLayout = vk::ImageLayout::eGeneral,
+        .regionCount = 1,
+        .pRegions = &copy_region,
+    };
+
+    // Copy image directly into host memory
+    const vk::Result copy_result = instance.GetDevice().copyImageToMemoryEXT(&copy_info);
+
+    // Ensure all previous host-reads have finished and transition image to
+    // VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL for any downstream work
+    scheduler.Record([source_image = frame.image](vk::CommandBuffer cmdbuf) {
+        const vk::ImageMemoryBarrier barrier = {
+            .srcAccessMask = vk::AccessFlagBits::eHostRead,
+            .dstAccessMask = vk::AccessFlagBits::eTransferRead,
+            .oldLayout = vk::ImageLayout::eGeneral,
+            .newLayout = vk::ImageLayout::eTransferSrcOptimal,
+            .srcQueueFamilyIndex = vk::QueueFamilyIgnored,
+            .dstQueueFamilyIndex = vk::QueueFamilyIgnored,
+            .image = source_image,
+            .subresourceRange{
+                .aspectMask = vk::ImageAspectFlagBits::eColor,
+                .baseMipLevel = 0,
+                .levelCount = vk::RemainingMipLevels,
+                .baseArrayLayer = 0,
+                .layerCount = vk::RemainingArrayLayers,
+            },
+        };
+        cmdbuf.pipelineBarrier(vk::PipelineStageFlagBits::eHost,
+                               vk::PipelineStageFlagBits::eTransfer,
+                               vk::DependencyFlagBits::eByRegion, {}, {}, barrier);
+    });
+
+    return copy_result == vk::Result::eSuccess;
 }
 
 bool RendererVulkan::TryRenderScreenshotWithHostMemory() {
