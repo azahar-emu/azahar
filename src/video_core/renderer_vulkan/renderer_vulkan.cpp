@@ -6,6 +6,7 @@
 #include "common/logging/log.h"
 #include "common/memory_detect.h"
 #include "common/microprofile.h"
+#include "common/scope_exit.h"
 #include "common/settings.h"
 #include "core/core.h"
 #include "core/frontend/emu_window.h"
@@ -1328,6 +1329,7 @@ bool RendererVulkan::TryRenderScreenshotWithHostImageDownload() {
         // VK_EXT_host_image_copy not supported
         return false;
     }
+    const vk::Device device = instance.GetDevice();
 
     const Layout::FramebufferLayout layout{settings.screenshot_framebuffer_layout};
     const u32 width = layout.width;
@@ -1335,13 +1337,17 @@ bool RendererVulkan::TryRenderScreenshotWithHostImageDownload() {
     Frame frame{};
     main_present_window.RecreateFrame(&frame, width, height);
 
+    SCOPE_EXIT({
+        device.destroyFramebuffer(frame.framebuffer);
+        device.destroyImageView(frame.image_view);
+    });
+
     if (!frame.host_image_copy_supported) {
         // format does not support VK_FORMAT_FEATURE_2_HOST_IMAGE_TRANSFER_BIT_EXT
         return false;
     }
     DrawScreens(&frame, layout, false);
 
-    const vk::Device device = instance.GetDevice();
 
     // TODO(wunk): The PresentWindow::CreateRenderpass outputs the image layout as
     // VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL and should be checked against
@@ -1399,10 +1405,6 @@ bool RendererVulkan::TryRenderScreenshotWithHostImageDownload() {
 
     // Copy image directly into host memory
     const vk::Result copy_result = instance.GetDevice().copyImageToMemoryEXT(&copy_info);
-
-    // Done with the screenshot image
-    device.destroyFramebuffer(frame.framebuffer);
-    device.destroyImageView(frame.image_view);
 
     return copy_result == vk::Result::eSuccess;
 }
