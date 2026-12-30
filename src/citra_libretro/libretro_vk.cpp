@@ -569,6 +569,18 @@ void PresentWindow::CreateOutputTexture(u32 width, u32 height) {
     output_width = width;
     output_height = height;
 
+    vk::ImageUsageFlags image_usage = vk::ImageUsageFlagBits::eColorAttachment | // For rendering
+                                      vk::ImageUsageFlagBits::eTransferDst |     // For clearing
+                                      vk::ImageUsageFlagBits::eTransferSrc | // Required by LibRetro
+                                      vk::ImageUsageFlagBits::eSampled;      // Required by LibRetro
+
+    const bool supports_host_image_copy =
+        instance.IsFormatHostCopyOptimal(output_format, image_usage);
+    if (supports_host_image_copy) {
+        image_usage |= vk::ImageUsageFlagBits::eHostTransferEXT;
+    }
+    output_host_image_copy_supported = supports_host_image_copy;
+
     // Create output image with LibRetro requirements
     const vk::ImageCreateInfo image_info = {
         .imageType = vk::ImageType::e2D,
@@ -578,10 +590,7 @@ void PresentWindow::CreateOutputTexture(u32 width, u32 height) {
         .arrayLayers = 1,
         .samples = vk::SampleCountFlagBits::e1,
         .tiling = vk::ImageTiling::eOptimal,
-        .usage = vk::ImageUsageFlagBits::eColorAttachment | // For rendering
-                 vk::ImageUsageFlagBits::eTransferSrc |     // Required by LibRetro
-                 vk::ImageUsageFlagBits::eSampled |         // Required by LibRetro
-                 vk::ImageUsageFlagBits::eTransferDst,      // For clearing
+        .usage = image_usage,
         .sharingMode = vk::SharingMode::eExclusive,
         .initialLayout = vk::ImageLayout::eUndefined,
     };
@@ -608,21 +617,19 @@ void PresentWindow::CreateOutputTexture(u32 width, u32 height) {
         .image = output_image,
         .viewType = vk::ImageViewType::e2D,
         .format = output_format,
-        .components =
-            {
-                .r = vk::ComponentSwizzle::eIdentity,
-                .g = vk::ComponentSwizzle::eIdentity,
-                .b = vk::ComponentSwizzle::eIdentity,
-                .a = vk::ComponentSwizzle::eIdentity,
-            },
-        .subresourceRange =
-            {
-                .aspectMask = vk::ImageAspectFlagBits::eColor,
-                .baseMipLevel = 0,
-                .levelCount = 1,
-                .baseArrayLayer = 0,
-                .layerCount = 1,
-            },
+        .components{
+            .r = vk::ComponentSwizzle::eIdentity,
+            .g = vk::ComponentSwizzle::eIdentity,
+            .b = vk::ComponentSwizzle::eIdentity,
+            .a = vk::ComponentSwizzle::eIdentity,
+        },
+        .subresourceRange{
+            .aspectMask = vk::ImageAspectFlagBits::eColor,
+            .baseMipLevel = 0,
+            .levelCount = 1,
+            .baseArrayLayer = 0,
+            .layerCount = 1,
+        },
     };
     output_image_view = device.createImageView(output_view_create_info);
 
@@ -648,6 +655,7 @@ void PresentWindow::DestroyOutputTexture() {
     }
 
     output_image = nullptr;
+    output_host_image_copy_supported = false;
     output_width = 0;
     output_height = 0;
 }
@@ -723,6 +731,7 @@ void PresentWindow::CreateFrameResources() {
         frame.image_view = output_image_view;
         frame.allocation = {}; // VMA allocation handled separately
         frame.cmdbuf = command_buffers[i];
+        frame.host_image_copy_supported = output_host_image_copy_supported;
         frame.render_ready = device.createSemaphore({});
         frame.present_done = device.createFence({.flags = vk::FenceCreateFlagBits::eSignaled});
 

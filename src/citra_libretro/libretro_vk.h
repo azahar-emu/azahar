@@ -158,6 +158,7 @@ private:
     VmaAllocation output_allocation{};
     vk::Format output_format{vk::Format::eR8G8B8A8Unorm};
     vk::ImageViewCreateInfo output_view_create_info{};
+    bool output_host_image_copy_supported{};
 
     // Frame management
     vk::RenderPass present_renderpass{};
