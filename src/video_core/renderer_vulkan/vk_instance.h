@@ -326,11 +326,17 @@ public:
                driver_id == vk::DriverIdKHR::eQualcommProprietary;
     }
 
-    /// Returns true if the format allows for optimal VK_EXT_host_image_copy usage
+    /// Returns true if the format and usage is a valid candidate for VK_EXT_host_image_copy usage
     /// Use this to determine if VK_IMAGE_USAGE_HOST_TRANSFER_BIT_EXT should be added to an image's
-    /// usage. Returns false if the format does not support optimal host-image-copies or if
+    /// usage to allow host-image-copy operations. Returns false if the the image is not a candidate
+    /// for host-image-copies or if VK_EXT_host_image_copy is not supported
+    bool IsFormatHostCopySupported(vk::Format format, vk::ImageUsageFlags usage,
+                                   bool optimal = true) const;
+
+    /// Returns true if the image layout is able to be used directly as a source operand during a
+    /// host-copy operation. Returns false if the layout does not support host-copy operations or if
     /// VK_EXT_host_image_copy is not supported
-    bool IsFormatHostCopyOptimal(vk::Format format, vk::ImageUsageFlags usage) const;
+    bool IsImageLayoutHostCopySrc(vk::ImageLayout layout) const;
 
 protected:
     /// Returns the optimal supported usage for the requested format
@@ -398,6 +404,7 @@ protected:
     bool shader_float16{};
     bool shader_stencil_export{};
     bool host_image_copy{};
+    std::vector<vk::ImageLayout> host_image_copy_src_layouts{};
     bool external_memory_host{};
     u64 min_imported_host_pointer_alignment{};
     bool layered_rendering_supported{true};

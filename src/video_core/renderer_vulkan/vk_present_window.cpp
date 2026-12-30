@@ -189,7 +189,7 @@ void PresentWindow::RecreateFrame(Frame* frame, u32 width, u32 height) {
     vk::ImageUsageFlags image_usage =
         vk::ImageUsageFlagBits::eColorAttachment | vk::ImageUsageFlagBits::eTransferSrc;
 
-    const bool supports_host_image_copy = instance.IsFormatHostCopyOptimal(format, image_usage);
+    const bool supports_host_image_copy = instance.IsFormatHostCopySupported(format, image_usage);
     if (supports_host_image_copy) {
         image_usage |= vk::ImageUsageFlagBits::eHostTransferEXT;
     }

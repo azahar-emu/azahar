@@ -575,7 +575,7 @@ void PresentWindow::CreateOutputTexture(u32 width, u32 height) {
                                       vk::ImageUsageFlagBits::eSampled;      // Required by LibRetro
 
     const bool supports_host_image_copy =
-        instance.IsFormatHostCopyOptimal(output_format, image_usage);
+        instance.IsFormatHostCopySupported(output_format, image_usage);
     if (supports_host_image_copy) {
         image_usage |= vk::ImageUsageFlagBits::eHostTransferEXT;
     }

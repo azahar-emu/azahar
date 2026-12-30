@@ -209,7 +209,8 @@ std::string Instance::GetDriverVersionName() {
     return GetReadableVersion(version);
 }
 
-bool Instance::IsFormatHostCopyOptimal(vk::Format format, vk::ImageUsageFlags usage) const {
+bool Instance::IsFormatHostCopySupported(vk::Format format, vk::ImageUsageFlags usage,
+                                         bool optimal) const {
     if (!IsHostImageCopySupported()) {
         return false;
     }
@@ -234,10 +235,25 @@ bool Instance::IsFormatHostCopyOptimal(vk::Format format, vk::ImageUsageFlags us
         return false;
     }
 
-    // We only want to use host-copies for this format and usage if both the memory layout is
-    // completely unchanged and the implementation has indicated that there is zero performance
-    // penalty.
-    return format_host_copy_properties.optimalDeviceAccess;
+    if (optimal) {
+        // Truly optimal host-copies is if both the memory-layout is completely unchanged and the
+        // implementation has indicated that there is zero performance penalty as well
+        return format_host_copy_properties.identicalMemoryLayout &&
+               format_host_copy_properties.optimalDeviceAccess;
+    }
+
+    // We only want to use host-copies for this format and usage if the memory-layout is
+    // completely unchanged and avoids a CPU-side swizzle. This is possibly a sub-optimal layout.
+    return format_host_copy_properties.identicalMemoryLayout;
+}
+
+bool Instance::IsImageLayoutHostCopySrc(vk::ImageLayout layout) const {
+    if (!IsHostImageCopySupported()) {
+        return false;
+    }
+
+    return std::find(host_image_copy_src_layouts.cbegin(), host_image_copy_src_layouts.cend(),
+                     layout) != host_image_copy_src_layouts.cend();
 }
 
 FormatTraits Instance::DetermineTraits(VideoCore::PixelFormat pixel_format, vk::Format format) {
@@ -287,7 +303,7 @@ FormatTraits Instance::DetermineTraits(VideoCore::PixelFormat pixel_format, vk::
         best_usage |= vk::ImageUsageFlagBits::eStorage;
     }
 
-    const bool supports_host_image_copy = IsFormatHostCopyOptimal(format, best_usage);
+    const bool supports_host_image_copy = IsFormatHostCopySupported(format, best_usage);
     if (supports_host_image_copy) {
         best_usage |= vk::ImageUsageFlagBits::eHostTransferEXT;
     }
@@ -449,7 +465,8 @@ bool Instance::CreateDevice() {
         physical_device
             .getProperties2<vk::PhysicalDeviceProperties2, vk::PhysicalDeviceDriverProperties,
                             vk::PhysicalDevicePortabilitySubsetPropertiesKHR,
-                            vk::PhysicalDeviceExternalMemoryHostPropertiesEXT>();
+                            vk::PhysicalDeviceExternalMemoryHostPropertiesEXT,
+                            vk::PhysicalDeviceHostImageCopyPropertiesEXT>();
     const vk::PhysicalDeviceDriverProperties driver =
         properties_chain.get<vk::PhysicalDeviceDriverProperties>();
 
@@ -718,6 +735,20 @@ bool Instance::CreateDevice() {
 
     if (has_copy_commands2 && has_format_feature_flags2 && has_host_image_copy) {
         FEAT_SET(vk::PhysicalDeviceHostImageCopyFeaturesEXT, hostImageCopy, host_image_copy);
+
+        vk::StructureChain<vk::PhysicalDeviceProperties2,
+                           vk::PhysicalDeviceHostImageCopyPropertiesEXT>
+            host_image_copy_properties_chain;
+        auto& host_image_copy_properties =
+            host_image_copy_properties_chain.get<vk::PhysicalDeviceHostImageCopyPropertiesEXT>();
+
+        host_image_copy_properties_chain.get<vk::PhysicalDeviceHostImageCopyPropertiesEXT>() =
+            properties_chain.get<vk::PhysicalDeviceHostImageCopyPropertiesEXT>();
+
+        host_image_copy_src_layouts.resize(host_image_copy_properties.copySrcLayoutCount);
+        host_image_copy_properties.pCopySrcLayouts = host_image_copy_src_layouts.data();
+
+        physical_device.getProperties2(&host_image_copy_properties_chain.get());
     } else {
         device_chain.unlink<vk::PhysicalDeviceHostImageCopyFeaturesEXT>();
     }

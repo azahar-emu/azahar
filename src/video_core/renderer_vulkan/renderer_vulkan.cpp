@@ -1348,35 +1348,35 @@ bool RendererVulkan::TryRenderScreenshotWithHostImageDownload() {
     }
     DrawScreens(&frame, layout, false);
 
-
-    // TODO(wunk): The PresentWindow::CreateRenderpass outputs the image layout as
-    // VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL and should be checked against
-    // VkPhysicalDeviceHostImageCopyPropertiesEXT::pCopySrcLayouts in case direct-copies are
-    // supported without transitioning the image to VK_IMAGE_LAYOUT_GENERAL
-
-    // Ensure all previous writes have finished and transition image to VK_IMAGE_LAYOUT_GENERAL
-    // since this is a guaranteed to be supported by host-image-copies.
-    scheduler.Record([source_image = frame.image](vk::CommandBuffer cmdbuf) {
-        const vk::ImageMemoryBarrier read_barrier = {
-            .srcAccessMask = vk::AccessFlagBits::eMemoryWrite,
-            .dstAccessMask = vk::AccessFlagBits::eHostRead,
-            .oldLayout = vk::ImageLayout::eTransferSrcOptimal,
-            .newLayout = vk::ImageLayout::eGeneral,
-            .srcQueueFamilyIndex = vk::QueueFamilyIgnored,
-            .dstQueueFamilyIndex = vk::QueueFamilyIgnored,
-            .image = source_image,
-            .subresourceRange{
-                .aspectMask = vk::ImageAspectFlagBits::eColor,
-                .baseMipLevel = 0,
-                .levelCount = vk::RemainingMipLevels,
-                .baseArrayLayer = 0,
-                .layerCount = vk::RemainingArrayLayers,
-            },
-        };
-        cmdbuf.pipelineBarrier(vk::PipelineStageFlagBits::eAllCommands,
-                               vk::PipelineStageFlagBits::eHost, vk::DependencyFlagBits::eByRegion,
-                               {}, {}, read_barrier);
-    });
+    // PresentWindow::CreateRenderpass outputs the frame-image as
+    // VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL. If the instance does not support host-copies from a
+    // VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL image then it needs to be transitioned to
+    // VK_IMAGE_LAYOUT_GENERAL
+    if (!instance.IsImageLayoutHostCopySrc(vk::ImageLayout::eTransferSrcOptimal)) {
+        // Ensure all previous writes have finished and transition image to VK_IMAGE_LAYOUT_GENERAL
+        // since this is guaranteed to be supported by host-image-copies.
+        scheduler.Record([source_image = frame.image](vk::CommandBuffer cmdbuf) {
+            const vk::ImageMemoryBarrier read_barrier = {
+                .srcAccessMask = vk::AccessFlagBits::eMemoryWrite,
+                .dstAccessMask = vk::AccessFlagBits::eHostRead,
+                .oldLayout = vk::ImageLayout::eTransferSrcOptimal,
+                .newLayout = vk::ImageLayout::eGeneral,
+                .srcQueueFamilyIndex = vk::QueueFamilyIgnored,
+                .dstQueueFamilyIndex = vk::QueueFamilyIgnored,
+                .image = source_image,
+                .subresourceRange{
+                    .aspectMask = vk::ImageAspectFlagBits::eColor,
+                    .baseMipLevel = 0,
+                    .levelCount = vk::RemainingMipLevels,
+                    .baseArrayLayer = 0,
+                    .layerCount = vk::RemainingArrayLayers,
+                },
+            };
+            cmdbuf.pipelineBarrier(vk::PipelineStageFlagBits::eAllCommands,
+                                   vk::PipelineStageFlagBits::eHost,
+                                   vk::DependencyFlagBits::eByRegion, {}, {}, read_barrier);
+        });
+    }
 
     // Ensure all previously scheduled work is fully completed before saving the screenshot
     scheduler.Finish();
