@@ -1343,8 +1343,9 @@ bool RendererVulkan::TryRenderScreenshotWithHostImageDownload() {
 
     const vk::Device device = instance.GetDevice();
 
-    // TODO(wunk): The incoming image is VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL and should be checked
-    // against VkPhysicalDeviceHostImageCopyPropertiesEXT::pCopySrcLayouts in case direct-copies are
+    // TODO(wunk): The PresentWindow::CreateRenderpass outputs the image layout as
+    // VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL and should be checked against
+    // VkPhysicalDeviceHostImageCopyPropertiesEXT::pCopySrcLayouts in case direct-copies are
     // supported without transitioning the image to VK_IMAGE_LAYOUT_GENERAL
 
     // Ensure all previous writes have finished and transition image to VK_IMAGE_LAYOUT_GENERAL
@@ -1399,29 +1400,9 @@ bool RendererVulkan::TryRenderScreenshotWithHostImageDownload() {
     // Copy image directly into host memory
     const vk::Result copy_result = instance.GetDevice().copyImageToMemoryEXT(&copy_info);
 
-    // Ensure all previous host-reads have finished and transition image to
-    // VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL for any downstream work
-    scheduler.Record([source_image = frame.image](vk::CommandBuffer cmdbuf) {
-        const vk::ImageMemoryBarrier barrier = {
-            .srcAccessMask = vk::AccessFlagBits::eHostRead,
-            .dstAccessMask = vk::AccessFlagBits::eTransferRead,
-            .oldLayout = vk::ImageLayout::eGeneral,
-            .newLayout = vk::ImageLayout::eTransferSrcOptimal,
-            .srcQueueFamilyIndex = vk::QueueFamilyIgnored,
-            .dstQueueFamilyIndex = vk::QueueFamilyIgnored,
-            .image = source_image,
-            .subresourceRange{
-                .aspectMask = vk::ImageAspectFlagBits::eColor,
-                .baseMipLevel = 0,
-                .levelCount = vk::RemainingMipLevels,
-                .baseArrayLayer = 0,
-                .layerCount = vk::RemainingArrayLayers,
-            },
-        };
-        cmdbuf.pipelineBarrier(vk::PipelineStageFlagBits::eHost,
-                               vk::PipelineStageFlagBits::eTransfer,
-                               vk::DependencyFlagBits::eByRegion, {}, {}, barrier);
-    });
+    // Done with the screenshot image
+    device.destroyFramebuffer(frame.framebuffer);
+    device.destroyImageView(frame.image_view);
 
     return copy_result == vk::Result::eSuccess;
 }
