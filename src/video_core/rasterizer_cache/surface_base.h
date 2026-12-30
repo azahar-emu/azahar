@@ -76,6 +76,9 @@ public:
     }
 
     bool IsFullyInvalid() const {
+        if (invalid_regions.empty()) {
+            return false;
+        }
         auto interval = GetInterval();
         return *invalid_regions.equal_range(interval).first == interval;
     }
