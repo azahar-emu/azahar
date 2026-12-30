@@ -209,6 +209,22 @@ std::string Instance::GetDriverVersionName() {
     return GetReadableVersion(version);
 }
 
+bool Instance::IsFormatHostCopyOptimal(vk::Format format) const {
+    if (!IsHostImageCopySupported()) {
+        return false;
+    }
+    const auto format_properties_chain =
+        physical_device.getFormatProperties2<vk::FormatProperties2, vk::FormatProperties3>(format);
+    const vk::FormatProperties3& format_properties3 =
+        format_properties_chain.get<vk::FormatProperties3>();
+
+    const bool format_supports_host_copy =
+        static_cast<bool>(format_properties3.optimalTilingFeatures &
+                          vk::FormatFeatureFlagBits2::eHostImageTransferEXT);
+
+    return format_supports_host_copy;
+}
+
 FormatTraits Instance::DetermineTraits(VideoCore::PixelFormat pixel_format, vk::Format format) {
     const vk::ImageAspectFlags format_aspect = MakeAspect(VideoCore::GetFormatType(pixel_format));
     const vk::FormatProperties format_properties = physical_device.getFormatProperties(format);
@@ -256,22 +272,9 @@ FormatTraits Instance::DetermineTraits(VideoCore::PixelFormat pixel_format, vk::
         best_usage |= vk::ImageUsageFlagBits::eStorage;
     }
 
-    bool supports_host_image_copy = false;
-
-    if (IsHostImageCopySupported()) {
-        const auto format_properties_chain =
-            physical_device.getFormatProperties2<vk::FormatProperties2, vk::FormatProperties3>(
-                format);
-        const auto& format_properties3 = format_properties_chain.get<vk::FormatProperties3>();
-
-        const bool format_supports_host_copy =
-            static_cast<bool>(format_properties3.optimalTilingFeatures &
-                              vk::FormatFeatureFlagBits2::eHostImageTransferEXT);
-
-        if (format_supports_host_copy) {
-            supports_host_image_copy = true;
-            best_usage |= vk::ImageUsageFlagBits::eHostTransferEXT;
-        }
+    const bool supports_host_image_copy = IsFormatHostCopyOptimal(format);
+    if (supports_host_image_copy) {
+        best_usage |= vk::ImageUsageFlagBits::eHostTransferEXT;
     }
 
     return FormatTraits{
