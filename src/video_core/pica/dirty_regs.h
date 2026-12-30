@@ -145,6 +145,15 @@ union DirtyRegs {
         return (framebuffer & ShadowMask1) || (tex_units & ShadowMask2);
     }
 
+    bool CheckGas() const {
+        // Checks if GPUREG_TEXENV_UPDATE_BUFFER, GPUREG_GAS_ATTENUATION, GPUREG_GAS_ACCMAX or the
+        // gas light and depth registers are dirty
+        static constexpr u64 GasMask1 =
+            M(texturing.fog_mode) | M(texturing.gas_attenuation) | M(texturing.gas_acc_max);
+        static constexpr u64 GasMask2 = M_R(framebuffer.gas, 3) | M(framebuffer.gas.delta_z_depth);
+        return (texenv & GasMask1) || (framebuffer & GasMask2);
+    }
+
     struct {
         u64 misc;
         u64 rasterizer;

@@ -15,6 +15,7 @@ FramebufferConfig::FramebufferConfig(const Pica::RegsInternal& regs, bool store_
     scissor_test_mode.Assign(regs.rasterizer.scissor_test.mode);
     depthmap_enable.Assign(regs.rasterizer.depthmap_enable);
     shadow_rendering.Assign(regs.framebuffer.IsShadowRendering());
+    gas_accumulation.Assign(regs.framebuffer.IsGasAccumulation());
     alpha_test_func.Assign(output_merger.alpha_test.enable
                                ? output_merger.alpha_test.func.Value()
                                : Pica::FramebufferRegs::CompareFunc::Always);
@@ -39,6 +40,17 @@ FramebufferConfig::FramebufferConfig(const Pica::RegsInternal& regs, bool store_
 }
 
 void FramebufferConfig::Normalize() {
+    // Gas accumulation skips the whole output merger
+    if (gas_accumulation) {
+        alpha_test_func.Assign(Pica::FramebufferRegs::CompareFunc::Always);
+        alphablend_enable.Assign(0);
+        color_format.Assign(NoColorFormat);
+        requested_rgb_blend = {};
+        requested_alpha_blend = {};
+        requested_logic_op = Pica::FramebufferRegs::LogicOp::Copy;
+        return;
+    }
+
     // The shaders only read the blending to emulate min/max
     if (!requested_rgb_blend.RequiresMinMaxEmulation()) {
         requested_rgb_blend = {};
@@ -294,6 +306,28 @@ struct TevStageReads {
     u32 buffer{};
 };
 
+/// The gas unit reads one of the sources and operands for the color and one for the alpha, without
+/// the one-minus bit. Move them to slot 3 so that the stage keeps only what the unit reads.
+TevStageConfig NormalizeGasTevStage(const TevStageConfig& stage) {
+    const auto normalize = [](TevPart part) {
+        const u32 slot = GasWordSlot(part.sources[0], part.sources[1]);
+        const bool reads_zero = part.sources[slot] == TevSource::Previous ||
+                                part.sources[slot] == TevSource::PreviousBuffer;
+        part.sources = {TevSource::Previous, TevSource::Previous,
+                        reads_zero ? TevSource::Previous : part.sources[slot]};
+        part.modifiers = {0, 0, reads_zero ? 0u : part.modifiers[slot] & ~1u};
+        part.op = TevOperation::Replace;
+        part.scale = 0;
+        return part;
+    };
+    return MakeTevStage(normalize(GetTevPart(stage, false)), normalize(GetTevPart(stage, true)));
+}
+
+/// The gas unit reads only the red channel of the previous stage, the combiner buffer reads as zero
+TevStageReads GetGasTevStageReads() {
+    return {.previous = TevRed};
+}
+
 TevStageReads GetTevStageReads(const TevStageConfig& stage, u32 output_read) {
     if (IsPassThroughTevStage(stage, true)) {
         return {.previous = output_read};
@@ -323,16 +357,18 @@ TevStageReads GetTevStageReads(const TevStageConfig& stage, u32 output_read) {
 
 } // Anonymous namespace
 
-TextureConfig::TextureConfig(const Pica::TexturingRegs& regs) {
-    texture0_type.Assign(regs.texture0.type);
-    texture2_use_coord1.Assign(regs.main_config.texture2_use_coord1 != 0);
-    combiner_buffer_input.Assign(regs.tev_combiner_buffer_input.update_mask_rgb.Value() |
-                                 regs.tev_combiner_buffer_input.update_mask_a.Value() << 4);
-    fog_mode.Assign(regs.fog_mode);
-    fog_flip.Assign(regs.fog_flip != 0);
-    shadow_texture_orthographic.Assign(regs.shadow.orthographic != 0);
+TextureConfig::TextureConfig(const Pica::RegsInternal& regs) {
+    texture0_type.Assign(regs.texturing.texture0.type);
+    texture2_use_coord1.Assign(regs.texturing.main_config.texture2_use_coord1 != 0);
+    combiner_buffer_input.Assign(regs.texturing.tev_combiner_buffer_input.update_mask_rgb.Value() |
+                                 regs.texturing.tev_combiner_buffer_input.update_mask_a.Value()
+                                     << 4);
+    fog_mode.Assign(regs.texturing.fog_mode);
+    fog_flip.Assign(regs.texturing.fog_flip != 0);
+    shadow_texture_orthographic.Assign(regs.texturing.shadow.orthographic != 0);
+    gas_accumulation.Assign(regs.framebuffer.IsGasAccumulation());
 
-    const auto pica_textures = regs.GetTextures();
+    const auto pica_textures = regs.texturing.GetTextures();
     for (u32 tex_index = 0; tex_index < 3; tex_index++) {
         requested_wrap[tex_index].s = pica_textures[tex_index].config.wrap_s;
         requested_wrap[tex_index].t = pica_textures[tex_index].config.wrap_t;
@@ -341,7 +377,7 @@ TextureConfig::TextureConfig(const Pica::TexturingRegs& regs) {
         texture_border_color[tex_index].enable_t.Assign(false);
     }
 
-    const auto& stages = regs.GetTevStages();
+    const auto& stages = regs.texturing.GetTevStages();
     for (std::size_t i = 0; i < tev_stages.size(); i++) {
         tev_stages[i] = {stages[i].sources_raw, stages[i].modifiers_raw, stages[i].ops_raw,
                          stages[i].scales_raw};
@@ -349,6 +385,11 @@ TextureConfig::TextureConfig(const Pica::TexturingRegs& regs) {
 }
 
 void TextureConfig::Normalize() {
+    // Gas accumulation only reads the red channel of the last stage, and no fog applies
+    if (gas_accumulation) {
+        fog_mode.Assign(Pica::TexturingRegs::FogMode::None);
+    }
+    const bool gas_shading = fog_mode == Pica::TexturingRegs::FogMode::Gas;
     fog_flip.Assign(fog_mode == Pica::TexturingRegs::FogMode::Fog && fog_flip != 0);
     const bool is_shadow_texture = texture0_type == Pica::TexturingRegs::TextureConfig::Shadow2D ||
                                    texture0_type == Pica::TexturingRegs::TextureConfig::ShadowCube;
@@ -373,7 +414,7 @@ void TextureConfig::Normalize() {
     const u32 buffer_input = combiner_buffer_input;
     std::array<u32, 6> output_read{};
     std::array<u32, 6> buffer_read{};
-    output_read[5] = TevRgba;
+    output_read[5] = gas_accumulation ? TevRed : TevRgba;
     u32 buffer_update_mask = 0;
     for (s32 i = 5; i >= 0; i--) {
         const u32 updated = (i < 4 && ((buffer_input >> i) & 1) != 0 ? TevRgb : 0) |
@@ -390,11 +431,15 @@ void TextureConfig::Normalize() {
         }
 
         const u32 read = output_read[i] | update_read;
+        const bool is_gas_stage = i == 5 && gas_shading;
         const TevStageConfig stage =
-            NormalizeTevStage(tev_stages[i], i, (read & TevRgb) != 0, (read & TevAlpha) != 0);
+            is_gas_stage
+                ? NormalizeGasTevStage(tev_stages[i])
+                : NormalizeTevStage(tev_stages[i], i, (read & TevRgb) != 0, (read & TevAlpha) != 0);
         tev_stages[i] = {stage.sources_raw, stage.modifiers_raw, stage.ops_raw, stage.scales_raw};
 
-        const TevStageReads reads = GetTevStageReads(stage, read);
+        const TevStageReads reads =
+            is_gas_stage ? GetGasTevStageReads() : GetTevStageReads(stage, read);
         if (i > 0) {
             output_read[i - 1] |= reads.previous;
         }
@@ -612,7 +657,7 @@ FramebufferConfig::ColorTruncation FramebufferConfig::GetColorTruncation() const
 }
 
 FSConfig::FSConfig(const Pica::RegsInternal& regs, bool normalize, bool store_color_format)
-    : framebuffer{regs, store_color_format}, texture{regs.texturing}, lighting{regs.lighting},
+    : framebuffer{regs, store_color_format}, texture{regs}, lighting{regs.lighting},
       proctex{regs.texturing} {
     if (normalize) {
         Normalize();

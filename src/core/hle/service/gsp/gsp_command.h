@@ -1,6 +1,6 @@
-// Copyright 2023-2024 Citra Emulator Project / Azahar Emulator Project
-// Licensed under GPLv2 or any later version
-// Refer to the misc/licenses/gplv2.txt file included.
+// Copyright 2023-2026 Citra Emulator Project / Azahar Emulator Project
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
 
 #pragma once
 
@@ -25,6 +25,10 @@ struct DmaCommand {
 };
 
 struct SubmitCmdListCommand {
+    /// Makes GSP write GPUREG_GAS_ACCMAX from the gas accumulation feedback when the CMD list
+    /// completes.
+    static constexpr u32 FlagUpdateGasAcc = 1 << 0;
+
     u32 address;
     u32 size;
     u32 flags;

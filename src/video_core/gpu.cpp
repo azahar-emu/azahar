@@ -302,6 +302,17 @@ Result GPU::Execute(const Service::GSP::Command& command) {
     return result;
 }
 
+void GPU::UpdateGasAccMax() {
+    auto& pica = impl->pica;
+    pica.gas.acc_max_from_feedback = true;
+    if (impl->rasterizer->UpdateGasAccMax()) {
+        return;
+    }
+    pica.regs.internal.texturing.gas_acc_max.Assign(
+        Service::GSP::GasAccMaxReciprocal(pica.gas.acc_max_feedback));
+    pica.dirty_regs.Set(PICA_REG_INDEX(texturing.gas_acc_max));
+}
+
 void GPU::SetBufferSwap(u32 screen_id, const Service::GSP::FrameBufferInfo& info) {
     auto& framebuffer = impl->pica.regs.framebuffer_config[screen_id];
     const u32 mode = info.format & 0x70;
@@ -379,6 +390,10 @@ u32 GPU::ReadReg(VAddr addr) {
         const u32 index = offset / sizeof(u32);
         ASSERT(addr % sizeof(u32) == 0);
         ASSERT(index < Pica::PicaCore::Regs::NUM_REGS);
+        if (index == GPU_REG_INDEX(internal.framebuffer.gas.raw_acc_max_feedback) ||
+            index == GPU_REG_INDEX(internal.texturing.gas_acc_max)) [[unlikely]] {
+            impl->rasterizer->SyncGasFeedback();
+        }
         return impl->pica.regs.reg_array[index];
     }
     default:
@@ -593,6 +608,10 @@ void GPU::VBlankCallback(std::uintptr_t user_data, s64 cycles_late) {
 }
 
 void GPU::RecreateRenderer(Frontend::EmuWindow& emu_window, Frontend::EmuWindow* secondary_window) {
+    if (impl->renderer) {
+        impl->rasterizer->SyncGasFeedback();
+    }
+
     // Reset the renderer (this will destroy OpenGL resources)
     impl->renderer.reset();
 
@@ -634,6 +653,9 @@ void GPU::RecreateRenderer(Frontend::EmuWindow& emu_window, Frontend::EmuWindow*
 void GPU::ReleaseRenderer() {
     // Just reset the renderer to release OpenGL resources
     // Don't null out rasterizer pointer as it will become dangling
+    if (impl->renderer) {
+        impl->rasterizer->SyncGasFeedback();
+    }
     impl->renderer.reset();
     impl->sw_blitter.reset();
     LOG_INFO(HW_GPU, "Renderer released for context destroy");
@@ -641,6 +663,7 @@ void GPU::ReleaseRenderer() {
 
 template <class Archive>
 void GPU::serialize(Archive& ar, const u32 file_version) {
+    impl->rasterizer->SyncGasFeedback();
     ar & impl->pica;
     if (Archive::is_loading::value) {
         right_eye_disabler->Reset();

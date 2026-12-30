@@ -5,6 +5,7 @@
 #include <cstring>
 #include "common/alignment.h"
 #include "common/math_util.h"
+#include "core/hle/service/gsp/gsp_gpu.h"
 #include "core/memory.h"
 #include "video_core/pica/pica_core.h"
 #include "video_core/rasterizer_accelerated.h"
@@ -306,8 +307,76 @@ void RasterizerAccelerated::SyncDrawUniforms() {
         fs_data_dirty = true;
     }
 
+    // Sync gas uniforms
+    if (dirty.CheckGas()) {
+        const auto& gas = regs.framebuffer.gas;
+        fs_data.gas_light_xy = gas.light_xy.raw;
+        fs_data.gas_light_z = gas.light_z.raw;
+        fs_data.gas_light_z_color = gas.light_z_color.raw;
+        fs_data.gas_delta_z_depth = gas.delta_z_depth.raw;
+        fs_data.gas_attenuation = Pica::f16::FromRaw(regs.texturing.gas_attenuation).ToFloat32();
+        fs_data.gas_acc_max = Pica::f16::FromRaw(regs.texturing.gas_acc_max).ToFloat32();
+        fs_data.gas_depth_density = regs.texturing.gas_shading_density_src ==
+                                    Pica::TexturingRegs::GasShadingDensitySrc::DepthDensity;
+        fs_data_dirty = true;
+    }
+    if (pica.gas.lut_dirty) {
+        for (u32 i = 0; i < 8; i++) {
+            fs_data.gas_lut[i] = pica.gas.color_diff_table[i].raw;
+            fs_data.gas_lut[8 + i] = pica.gas.color_table[i].raw;
+        }
+        pica.gas.lut_dirty = false;
+        fs_data_dirty = true;
+    }
+    const int gas_acc_max_from_feedback = pica.gas.acc_max_from_feedback && gas_acc_max_on_gpu;
+    const int gas_depth_d16 =
+        regs.framebuffer.framebuffer.depth_format == Pica::FramebufferRegs::DepthFormat::D16;
+    if (fs_data.gas_acc_max_from_feedback != gas_acc_max_from_feedback ||
+        fs_data.gas_depth_d16 != gas_depth_d16) {
+        fs_data.gas_acc_max_from_feedback = gas_acc_max_from_feedback;
+        fs_data.gas_depth_d16 = gas_depth_d16;
+        fs_data_dirty = true;
+    }
+
     // We have synched all uniforms, reset dirty state.
     pica.dirty_regs.Reset();
+}
+
+void RasterizerAccelerated::PrepareGasAccumulation() {
+    if (pica.gas.acc_max_reset) {
+        pica.gas.acc_max_reset = false;
+        pica.SetGasAccMaxFeedback(0);
+        WriteGasFeedback(0);
+    } else if (!gas_feedback_on_gpu) {
+        WriteGasFeedback(pica.gas.acc_max_feedback);
+    }
+    gas_feedback_on_gpu = true;
+}
+
+bool RasterizerAccelerated::UpdateGasAccMax() {
+    // GSP read the max that the host GPU holds. Keep a copy of it on the host GPU for the
+    // shading pass instead of waiting for it.
+    gas_acc_max_on_gpu = gas_feedback_on_gpu;
+    if (gas_acc_max_on_gpu) {
+        CopyGasFeedback();
+    }
+    return gas_acc_max_on_gpu;
+}
+
+void RasterizerAccelerated::SyncGasFeedback() {
+    if (!gas_feedback_on_gpu && !gas_acc_max_on_gpu) {
+        return;
+    }
+    const auto [feedback, acc_max_feedback] = ReadGasFeedback();
+    if (gas_feedback_on_gpu) {
+        pica.SetGasAccMaxFeedback(feedback);
+    }
+    if (gas_acc_max_on_gpu && pica.gas.acc_max_from_feedback) {
+        regs.texturing.gas_acc_max.Assign(Service::GSP::GasAccMaxReciprocal(acc_max_feedback));
+        pica.dirty_regs.Set(PICA_REG_INDEX(texturing.gas_acc_max));
+    }
+    gas_feedback_on_gpu = false;
+    gas_acc_max_on_gpu = false;
 }
 
 } // namespace VideoCore

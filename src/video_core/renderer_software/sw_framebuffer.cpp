@@ -3,6 +3,7 @@
 // Refer to the LICENSE.txt file included.
 
 #include <algorithm>
+#include <cmath>
 #include "common/color.h"
 #include "common/logging/log.h"
 #include "core/memory.h"
@@ -18,6 +19,34 @@ using Pica::f16;
 using Pica::FramebufferRegs;
 
 namespace {
+
+/// Reads a float16 of the gas buffer, flushing denormals to zero
+double DecodeGasDensity(u16 value) {
+    const u32 exponent = (value >> 10) & 0x1F;
+    if (exponent == 0) {
+        return 0.0;
+    }
+    const double magnitude = std::ldexp(1.0 + (value & 0x3FF) / 1024.0, exponent - 15);
+    return (value & 0x8000) ? -magnitude : magnitude;
+}
+
+/// Encodes a density to float16, flushing denormals to zero
+u16 EncodeGasDensity(double value) {
+    if (!(value > 0.0)) {
+        return 0;
+    }
+    int exponent;
+    const double mantissa = std::frexp(value, &exponent);
+    exponent += 14;
+    if (exponent <= 0) {
+        return 0;
+    }
+    if (exponent >= 31) {
+        return 0x7BFF;
+    }
+    const u32 fraction = static_cast<u32>(mantissa * 2048.0) - 1024;
+    return static_cast<u16>(exponent << 10 | fraction);
+}
 
 /// Decode/Encode for shadow map format. It is similar to D24S8 format,
 /// but the depth field is in big-endian.
@@ -266,6 +295,58 @@ void Framebuffer::DrawShadowMapPixel(u32 x, u32 y, u32 depth, u8 stencil) const 
             EncodeX24S8Shadow(stencil, dst_pixel);
         }
     }
+}
+
+u16 Framebuffer::DrawGasPixel(u32 x, u32 y, u32 depth, u8 density) const {
+    const auto& framebuffer = regs.framebuffer;
+    const auto& delta_z_depth = regs.gas.delta_z_depth;
+
+    // The depth buffer is read but never written
+    u32 surface_depth = depth_buffer ? GetDepth(x, y) : 0;
+    if (framebuffer.depth_format == FramebufferRegs::DepthFormat::D16) {
+        surface_depth <<= 8;
+    }
+    u32 distance = 0;
+    if (surface_depth > depth) {
+        const u64 scaled = static_cast<u64>(surface_depth - depth) * delta_z_depth.delta_z;
+        distance = static_cast<u32>(std::min<u64>(scaled >> 16, 0xFFFF));
+    }
+    u32 attenuation = 0;
+    switch (delta_z_depth.depth_function) {
+    case FramebufferRegs::GasDepthFunction::Never:
+        attenuation = 0;
+        break;
+    case FramebufferRegs::GasDepthFunction::Always:
+        attenuation = 0xFFFF;
+        break;
+    case FramebufferRegs::GasDepthFunction::GreaterThan:
+        attenuation = 0xFFFF - distance;
+        break;
+    case FramebufferRegs::GasDepthFunction::LessThan:
+        attenuation = distance;
+        break;
+    }
+
+    y = framebuffer.height - y;
+    const u32 coarse_y = y & ~7;
+    constexpr u32 bytes_per_pixel = 4;
+    const u32 dst_offset = VideoCore::GetMortonOffset(x, y, bytes_per_pixel) +
+                           coarse_y * framebuffer.width * bytes_per_pixel;
+    u8* dst_pixel = color_buffer + dst_offset;
+
+    // Each pixel holds two big-endian float16, the plain density and the depth density.
+    // Sums and products are truncated.
+    const double input = density / 256.0;
+    const u16 old_plain = static_cast<u16>(dst_pixel[0] << 8 | dst_pixel[1]);
+    const u16 old_depth = static_cast<u16>(dst_pixel[2] << 8 | dst_pixel[3]);
+    const u16 plain = EncodeGasDensity(DecodeGasDensity(old_plain) + input);
+    const double depth_input = DecodeGasDensity(EncodeGasDensity(input * attenuation / 65536.0));
+    const u16 depth_density = EncodeGasDensity(DecodeGasDensity(old_depth) + depth_input);
+    dst_pixel[0] = static_cast<u8>(plain >> 8);
+    dst_pixel[1] = static_cast<u8>(plain);
+    dst_pixel[2] = static_cast<u8>(depth_density >> 8);
+    dst_pixel[3] = static_cast<u8>(depth_density);
+    return plain;
 }
 
 u8 PerformStencilAction(FramebufferRegs::StencilAction action, u8 old_stencil, u8 ref) {

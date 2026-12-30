@@ -73,6 +73,11 @@ public:
                            u32 pixel_stride, ScreenInfo& screen_info);
     bool AccelerateDrawBatch(bool is_indexed) override;
 
+protected:
+    void WriteGasFeedback(u16 value) override;
+    void CopyGasFeedback() override;
+    std::array<u16, 2> ReadGasFeedback() override;
+
 private:
     /// Syncs pipeline state from PICA registers
     void SyncDrawState();
@@ -144,6 +149,8 @@ private:
     OGLTexture texture_buffer_lut_lf;
     OGLTexture texture_buffer_lut_rg;
     OGLTexture texture_buffer_lut_rgba;
+    OGLBuffer gas_feedback_buffer;
+    OGLSampler gas_depth_sampler;
     bool emulate_minmax_blend{};
 };
 

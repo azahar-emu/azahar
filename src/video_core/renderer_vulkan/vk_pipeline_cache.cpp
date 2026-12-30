@@ -76,10 +76,14 @@ constexpr std::array<vk::DescriptorSetLayoutBinding, 4> TEXTURE_BINDINGS = {{
      vk::ShaderStageFlagBits::eFragment}, // tex_color
 }};
 
-constexpr std::array<vk::DescriptorSetLayoutBinding, 2> UTILITY_BINDINGS = {{
-    {0, vk::DescriptorType::eStorageImage, 1, vk::ShaderStageFlagBits::eFragment}, // shadow_buffer
+constexpr std::array<vk::DescriptorSetLayoutBinding, 4> UTILITY_BINDINGS = {{
+    {0, vk::DescriptorType::eStorageImage, 1,
+     vk::ShaderStageFlagBits::eFragment}, // shadow_buffer, gas_buffer
     {1, vk::DescriptorType::eCombinedImageSampler, 1,
      vk::ShaderStageFlagBits::eFragment}, // tex_normal
+    {2, vk::DescriptorType::eCombinedImageSampler, 1,
+     vk::ShaderStageFlagBits::eFragment},                                           // tex_gas_depth
+    {3, vk::DescriptorType::eStorageBuffer, 1, vk::ShaderStageFlagBits::eFragment}, // gas_feedback
 }};
 
 PipelineCache::PipelineCache(const Instance& instance_, Scheduler& scheduler_,

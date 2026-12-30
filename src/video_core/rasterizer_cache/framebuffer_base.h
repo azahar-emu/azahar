@@ -34,7 +34,8 @@ struct FramebufferParams {
     SurfaceId depth_id;
     u32 color_level;
     u32 depth_level;
-    bool shadow_rendering;
+    /// The color surface is written as a storage image, nothing is attached
+    bool color_storage;
     INSERT_PADDING_BYTES(3);
 
     bool operator==(const FramebufferParams& params) const noexcept {

@@ -11,6 +11,8 @@
 #include "video_core/renderer_vulkan/vk_stream_buffer.h"
 #include "video_core/renderer_vulkan/vk_texture_runtime.h"
 
+VK_DEFINE_HANDLE(VmaAllocation)
+
 namespace Frontend {
 class EmuWindow;
 }
@@ -82,9 +84,17 @@ public:
 
     bool DiskResourcesLoadCrashed(u64 title_id) override;
 
+protected:
+    void WriteGasFeedback(u16 value) override;
+    void CopyGasFeedback() override;
+    std::array<u16, 2> ReadGasFeedback() override;
+
 private:
     /// Syncs pipeline state from PICA registers
     void SyncDrawState();
+
+    /// Records a barrier between the gas shaders and transfers of the gas density max
+    void GasFeedbackBarrier(bool to_transfer);
 
     /// Syncs and uploads the lighting, fog and proctex LUTs
     void SyncAndUploadLUTs();
@@ -154,6 +164,8 @@ private:
     vk::UniqueBufferView texture_lf_view;
     vk::UniqueBufferView texture_rg_view;
     vk::UniqueBufferView texture_rgba_view;
+    vk::Buffer gas_feedback_buffer;
+    VmaAllocation gas_feedback_allocation{};
     vk::DeviceSize uniform_buffer_alignment;
     u32 uniform_size_aligned_vs_pica;
     u32 uniform_size_aligned_vs;

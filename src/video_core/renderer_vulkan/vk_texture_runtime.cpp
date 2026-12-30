@@ -1594,7 +1594,7 @@ Framebuffer::Framebuffer(TextureRuntime& runtime, const VideoCore::FramebufferPa
       res_scale{color ? color->res_scale : (depth ? depth->res_scale : 1u)},
       sample_count{color ? color->sample_count : (depth ? depth->sample_count : u8(1u))} {
     auto& renderpass_cache = runtime.GetRenderpassCache();
-    if (shadow_rendering && !color) {
+    if (color_storage && !color) {
         return;
     }
 
@@ -1613,7 +1613,7 @@ Framebuffer::Framebuffer(TextureRuntime& runtime, const VideoCore::FramebufferPa
         image_views[index] = surface->FramebufferView();
     };
 
-    if (shadow_rendering) {
+    if (color_storage) {
         const auto extent = color->RealExtent();
         width = extent.width;
         height = extent.height;

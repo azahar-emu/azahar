@@ -1,6 +1,6 @@
-// Copyright 2017-2025 Citra Emulator Project / Azahar Emulator Project
-// Licensed under GPLv2 or any later version
-// Refer to the misc/licenses/gplv2.txt file included.
+// Copyright 2017-2026 Citra Emulator Project / Azahar Emulator Project
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
 
 #pragma once
 #include <array>
@@ -291,11 +291,58 @@ struct FramebufferRegs {
         return output_merger.fragment_operation_mode == FragmentOperationMode::Shadow;
     }
 
+    [[nodiscard]] bool IsGasAccumulation() const {
+        return output_merger.fragment_operation_mode == FragmentOperationMode::Gas;
+    }
+
     [[nodiscard]] bool HasStencil() const {
         return framebuffer.depth_format == DepthFormat::D24S8;
     };
 
-    INSERT_PADDING_WORDS(0x10); // Gas related registers
+    enum class GasLutInput : u32 {
+        GasDensity = 0,
+        LightFactor = 1,
+    };
+
+    enum class GasDepthFunction : u32 {
+        Never = 0,
+        Always = 1,
+        GreaterThan = 2,
+        LessThan = 3,
+    };
+
+    struct {
+        union {
+            u32 raw;
+            BitField<0, 8, u32> min_intensity;
+            BitField<8, 8, u32> max_intensity;
+            BitField<16, 8, u32> density_attenuation;
+        } light_xy, light_z;
+
+        union {
+            u32 raw;
+            BitField<0, 8, u32> z_shading_effect;
+            BitField<8, 1, GasLutInput> lut_input;
+        } light_z_color;
+
+        BitField<0, 16, u32> lut_index;
+        u32 lut_data;
+
+        // Largest plain density written by the accumulation since the last restart. A write
+        // does not change it directly, it causes the next accumulation to restart it.
+        union {
+            u32 raw_acc_max_feedback;
+            BitField<16, 16, u32> acc_max_feedback; // float1.5.10
+        };
+
+        union {
+            u32 raw;
+            BitField<0, 24, u32> delta_z; // fixed0.16.8
+            BitField<24, 2, GasDepthFunction> depth_function;
+        } delta_z_depth;
+    } gas;
+
+    INSERT_PADDING_WORDS(0x9);
 
     union {
         BitField<0, 16, u32> constant; // float1.5.10

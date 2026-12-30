@@ -29,8 +29,11 @@ private:
     /// Writes the code to emulate fog
     void WriteFog();
 
-    /// Writes the code to emulate gas rendering
+    /// Writes the code of the gas unit, which replaces the last TEV stage
     void WriteGas();
+
+    /// Writes the code that adds the fragment density to the gas buffer
+    void WriteGasAccumulation();
 
     /// Writes the code to emulate shadow-map rendering
     void WriteShadow();
@@ -82,6 +85,7 @@ private:
     void DefineHelpers();
     void DefineLightingHelpers();
     void DefineShadowHelpers();
+    void DefineGasHelpers();
     void DefineProcTexSampler();
     void DefineTexUnitSampler(u32 i);
 

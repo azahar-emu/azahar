@@ -131,6 +131,10 @@ public:
         return renderpass_cache;
     }
 
+    StreamBuffer& GetDownloadBuffer() {
+        return download_buffer;
+    }
+
     /// Gets an opaque tick-value used to indicate to the garbage collector when a surface was made.
     u64 GetResourceTick();
 

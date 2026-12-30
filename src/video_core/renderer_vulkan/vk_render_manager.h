@@ -76,7 +76,7 @@ private:
     std::mutex cache_mutex;
     std::array<vk::Image, 4> images;
     std::array<vk::ImageAspectFlags, 4> aspects;
-    bool shadow_rendering{};
+    bool color_storage{};
     RenderPass pass{};
     u32 num_draws{};
 };

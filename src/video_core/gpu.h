@@ -66,6 +66,9 @@ public:
     /// Executes the provided GSP command.
     Result Execute(const Service::GSP::Command& command);
 
+    /// Sets GPUREG_GAS_ACCMAX from the gas accumulation feedback, for GX_CMDLIST_UPDATE_GAS_ACC
+    void UpdateGasAccMax();
+
     /// Updates GPU display framebuffer configuration using the specified parameters.
     void SetBufferSwap(u32 screen_id, const Service::GSP::FrameBufferInfo& info);
 

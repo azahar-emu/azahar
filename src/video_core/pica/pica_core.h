@@ -168,6 +168,8 @@ private:
 
     void WriteInternalReg(u32 id, u32 value, u32 mask, bool& stop_requested);
 
+    void WriteGasLut(u32 value);
+
     void SubmitImmediate(u32 data);
 
     void DrawImmediate();
@@ -410,6 +412,42 @@ public:
         }
     };
 
+    struct Gas {
+        union ColorDifferenceEntry {
+            u32 raw;
+            // Sign and magnitude (bit 7 is the sign), a full step is twice the magnitude
+            BitField<0, 8, u32> r;
+            BitField<8, 8, u32> g;
+            BitField<16, 8, u32> b;
+        };
+
+        std::array<ColorDifferenceEntry, 8> color_diff_table;
+        std::array<ProcTex::ColorEntry, 8> color_table;
+        bool lut_dirty = true;
+
+        /// Value of GPUREG_GAS_ACCMAX_FEEDBACK (float1.5.10)
+        u16 acc_max_feedback = 0;
+        /// Set by a write to GPUREG_GAS_ACCMAX_FEEDBACK
+        bool acc_max_reset = false;
+        /// GPUREG_GAS_ACCMAX holds the reciprocal of the feedback that GSP computed
+        bool acc_max_from_feedback = false;
+
+    private:
+        friend class boost::serialization::access;
+        template <class Archive>
+        void serialize(Archive& ar, const u32 file_version) {
+            ar& boost::serialization::make_binary_object(this, sizeof(Gas));
+            if (Archive::is_loading::value) {
+                lut_dirty = true;
+            }
+        }
+    };
+
+    void SetGasAccMaxFeedback(u16 value) {
+        gas.acc_max_feedback = value;
+        regs.internal.framebuffer.gas.raw_acc_max_feedback = static_cast<u32>(value) << 16;
+    }
+
     RegsLcd regs_lcd{};
     Regs regs{};
     DirtyRegs dirty_regs{};
@@ -419,6 +457,7 @@ public:
     ProcTex proctex{};
     Lighting lighting{};
     Fog fog{};
+    Gas gas{};
     AttributeBuffer input_default_attributes{};
     ImmediateModeState immediate{};
 
@@ -440,6 +479,7 @@ private:
         ar & proctex;
         ar & lighting;
         ar & fog;
+        ar & gas;
         ar & input_default_attributes;
         ar & immediate;
         ar & delay_generator;

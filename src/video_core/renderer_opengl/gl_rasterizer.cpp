@@ -163,6 +163,19 @@ RasterizerOpenGL::RasterizerOpenGL(Memory::MemorySystem& memory, Pica::PicaCore&
     state.Apply();
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, index_buffer.GetHandle());
 
+    // The gas density max, and the copy of it that the gas shading reads
+    gas_feedback_buffer.Create();
+    glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 0, gas_feedback_buffer.handle);
+    glBufferData(GL_SHADER_STORAGE_BUFFER, 2 * sizeof(u32), nullptr, GL_DYNAMIC_DRAW);
+    WriteGasFeedback(0);
+    CopyGasFeedback();
+
+    gas_depth_sampler.Create();
+    glSamplerParameteri(gas_depth_sampler.handle, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glSamplerParameteri(gas_depth_sampler.handle, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glSamplerParameteri(gas_depth_sampler.handle, GL_TEXTURE_COMPARE_MODE, GL_NONE);
+    state.gas_depth.sampler = gas_depth_sampler.handle;
+
     glEnable(GL_BLEND);
 
     // GL_MULTISAMPLE is enabled by default by the OpenGL spec
@@ -562,9 +575,11 @@ bool RasterizerOpenGL::Draw(bool accelerate, bool is_indexed) {
     SyncDrawState();
 
     const bool shadow_rendering = regs.framebuffer.IsShadowRendering();
+    const bool gas_accumulation = regs.framebuffer.IsGasAccumulation();
+    const bool color_storage = shadow_rendering || gas_accumulation;
     const bool has_stencil = regs.framebuffer.HasStencil();
 
-    const bool write_color_fb = shadow_rendering || state.color_mask.red_enabled == GL_TRUE ||
+    const bool write_color_fb = color_storage || state.color_mask.red_enabled == GL_TRUE ||
                                 state.color_mask.green_enabled == GL_TRUE ||
                                 state.color_mask.blue_enabled == GL_TRUE ||
                                 state.color_mask.alpha_enabled == GL_TRUE;
@@ -575,14 +590,16 @@ bool RasterizerOpenGL::Draw(bool accelerate, bool is_indexed) {
 
     const bool using_color_fb =
         regs.framebuffer.framebuffer.GetColorBufferPhysicalAddress() != 0 && write_color_fb;
-    const bool using_depth_fb =
-        !shadow_rendering && regs.framebuffer.framebuffer.GetDepthBufferPhysicalAddress() != 0 &&
-        (write_depth_fb || regs.framebuffer.output_merger.depth_test_enable != 0 ||
-         (has_stencil && state.stencil.test_enabled));
+    // Gas accumulation reads the depth buffer without testing or writing it
+    const bool using_depth_fb = !shadow_rendering &&
+                                regs.framebuffer.framebuffer.GetDepthBufferPhysicalAddress() != 0 &&
+                                (gas_accumulation || write_depth_fb ||
+                                 regs.framebuffer.output_merger.depth_test_enable != 0 ||
+                                 (has_stencil && state.stencil.test_enabled));
 
     const auto fb_helper = res_cache.GetFramebufferSurfaces(using_color_fb, using_depth_fb);
     const Framebuffer* framebuffer = fb_helper.Framebuffer();
-    if (!framebuffer->color_id && framebuffer->shadow_rendering) {
+    if (!framebuffer->color_id && framebuffer->color_storage) {
         return true;
     }
 
@@ -592,12 +609,20 @@ bool RasterizerOpenGL::Draw(bool accelerate, bool is_indexed) {
     }
 
     // Bind the framebuffer surfaces
-    if (shadow_rendering) {
+    if (color_storage) {
         state.image_shadow_buffer = framebuffer->Attachment(SurfaceType::Color);
     } else {
         state.image_shadow_buffer = res_cache.GetSurface(VideoCore::NULL_SURFACE_ID).Handle();
     }
+    if (gas_accumulation && framebuffer->depth_id) {
+        state.gas_depth.texture_2d = framebuffer->Attachment(SurfaceType::Depth);
+    } else {
+        state.gas_depth.texture_2d = res_cache.GetSurface(VideoCore::NULL_SURFACE_ID).Handle();
+    }
     state.draw.draw_framebuffer = framebuffer->Handle();
+    if (gas_accumulation) {
+        PrepareGasAccumulation();
+    }
 
     // Update scissor uniforms
     const auto [scissor_x1, scissor_y2, scissor_x2, scissor_y1] = fb_helper.Scissor();
@@ -689,12 +714,39 @@ bool RasterizerOpenGL::Draw(bool accelerate, bool is_indexed) {
 
     vertex_batch.clear();
 
-    if (shadow_rendering) {
-        glMemoryBarrier(GL_TEXTURE_FETCH_BARRIER_BIT | GL_SHADER_IMAGE_ACCESS_BARRIER_BIT |
-                        GL_TEXTURE_UPDATE_BARRIER_BIT | GL_FRAMEBUFFER_BARRIER_BIT);
+    if (color_storage) {
+        glMemoryBarrier(
+            GL_TEXTURE_FETCH_BARRIER_BIT | GL_SHADER_IMAGE_ACCESS_BARRIER_BIT |
+            GL_TEXTURE_UPDATE_BARRIER_BIT | GL_FRAMEBUFFER_BARRIER_BIT |
+            (gas_accumulation ? GL_SHADER_STORAGE_BARRIER_BIT | GL_BUFFER_UPDATE_BARRIER_BIT : 0));
     }
 
     return succeeded;
+}
+
+void RasterizerOpenGL::WriteGasFeedback(u16 value) {
+    const u32 data = value;
+    glBindBuffer(GL_SHADER_STORAGE_BUFFER, gas_feedback_buffer.handle);
+    glBufferSubData(GL_SHADER_STORAGE_BUFFER, 0, sizeof(data), &data);
+}
+
+void RasterizerOpenGL::CopyGasFeedback() {
+    glBindBuffer(GL_COPY_READ_BUFFER, gas_feedback_buffer.handle);
+    glBindBuffer(GL_COPY_WRITE_BUFFER, gas_feedback_buffer.handle);
+    glCopyBufferSubData(GL_COPY_READ_BUFFER, GL_COPY_WRITE_BUFFER, 0, sizeof(u32), sizeof(u32));
+}
+
+std::array<u16, 2> RasterizerOpenGL::ReadGasFeedback() {
+    glBindBuffer(GL_SHADER_STORAGE_BUFFER, gas_feedback_buffer.handle);
+    const auto* data = static_cast<const u32*>(
+        glMapBufferRange(GL_SHADER_STORAGE_BUFFER, 0, 2 * sizeof(u32), GL_MAP_READ_BIT));
+    if (!data) {
+        LOG_ERROR(Render_OpenGL, "Failed to read the gas density max");
+        return {};
+    }
+    const std::array<u16, 2> feedback = {static_cast<u16>(data[0]), static_cast<u16>(data[1])};
+    glUnmapBuffer(GL_SHADER_STORAGE_BUFFER);
+    return feedback;
 }
 
 void RasterizerOpenGL::SyncTextureUnits(const Framebuffer* framebuffer) {

@@ -927,7 +927,8 @@ FramebufferHelper<T> RasterizerCache<T>::GetFramebufferSurfaces(bool using_color
         .depth_id = depth_id,
         .color_level = color_level,
         .depth_level = depth_level,
-        .shadow_rendering = regs.framebuffer.IsShadowRendering(),
+        .color_storage =
+            regs.framebuffer.IsShadowRendering() || regs.framebuffer.IsGasAccumulation(),
     };
 
     auto [it, new_framebuffer] = framebuffers.try_emplace(fb_params);

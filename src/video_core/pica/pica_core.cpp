@@ -154,6 +154,10 @@ static consteval std::array<RegImplInfo, RegsInternal::NUM_REGS> BuildRegImplFla
     mark_special(PICA_REG_INDEX(gs.bool_uniforms));
     mark_special(PICA_REG_INDEX(vs.output_mask));
     mark_special(PICA_REG_INDEX(vs.bool_uniforms));
+    mark_special(PICA_REG_INDEX(texturing.gas_acc_max));
+    mark_special(PICA_REG_INDEX(framebuffer.gas.lut_data));
+    mark_batch(PICA_REG_INDEX(framebuffer.gas.lut_data));
+    mark_special(PICA_REG_INDEX(framebuffer.gas.acc_max_feedback));
 
     // Array based registers
     for (u32 i = 0; i < 2; ++i) {
@@ -522,6 +526,11 @@ void PicaCore::HandleSpecialRegBatch(u32 id, const u32* values, u32 count) {
                                                       count);
         break;
     }
+    case PICA_REG_INDEX(framebuffer.gas.lut_data):
+        for (u32 i = 0; i < count; i++) {
+            WriteGasLut(values[i]);
+        }
+        break;
     case PICA_REG_INDEX(texturing.proctex_lut_data[0]):
     case PICA_REG_INDEX(texturing.proctex_lut_data[1]):
     case PICA_REG_INDEX(texturing.proctex_lut_data[2]):
@@ -807,6 +816,19 @@ void PicaCore::HandleSpecialReg(u32 id, u32 value, bool& stop_requested) {
         break;
     }
 
+    case PICA_REG_INDEX(framebuffer.gas.lut_data):
+        WriteGasLut(value);
+        break;
+
+    case PICA_REG_INDEX(framebuffer.gas.acc_max_feedback):
+        SetGasAccMaxFeedback(gas.acc_max_feedback);
+        gas.acc_max_reset = true;
+        break;
+
+    case PICA_REG_INDEX(texturing.gas_acc_max):
+        gas.acc_max_from_feedback = false;
+        break;
+
     case PICA_REG_INDEX(texturing.proctex_lut_data[0]):
     case PICA_REG_INDEX(texturing.proctex_lut_data[1]):
     case PICA_REG_INDEX(texturing.proctex_lut_data[2]):
@@ -968,6 +990,15 @@ void PicaCore::WriteInternalReg(u32 id, u32 value, u32 mask, bool& stop_requeste
     if (debug_context) [[unlikely]] {
         debug_context->OnEvent(DebugContext::Event::PicaCommandProcessed, &id);
     }
+}
+
+void PicaCore::WriteGasLut(u32 value) {
+    // The first 8 entries are the differences, the next 8 the colors
+    auto& index = regs.internal.framebuffer.gas.lut_index;
+    const u32 entry = index % 16;
+    u32& dst = entry < 8 ? gas.color_diff_table[entry].raw : gas.color_table[entry - 8].raw;
+    gas.lut_dirty |= std::exchange(dst, value) != value;
+    index.Assign(index + 1);
 }
 
 void PicaCore::SubmitImmediate(u32 value) {
