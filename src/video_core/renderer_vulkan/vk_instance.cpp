@@ -400,9 +400,15 @@ void Instance::CreateCustomFormatTable() {
                           vk::ImageUsageFlagBits::eTransferSrc;
         }
 
+        const bool supports_host_image_copy = IsFormatHostCopySupported(format, best_usage);
+        if (supports_host_image_copy) {
+            best_usage |= vk::ImageUsageFlagBits::eHostTransferEXT;
+        }
+
         const u32 index = static_cast<u32>(custom_format);
         custom_format_table[index] = FormatTraits{
             .transfer_support = supports_transfer,
+            .host_image_copy_support = supports_host_image_copy,
             .usage = best_usage,
             .aspect = vk::ImageAspectFlagBits::eColor,
             .native = format,
