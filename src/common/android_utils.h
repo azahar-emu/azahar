@@ -1,6 +1,6 @@
 // Copyright 2026 Citra Emulator Project / Azahar Emulator Project
-// Licensed under GPLv2 or any later version
-// Refer to the misc/licenses/gplv2.txt file included.
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
 
 #pragma once
 
@@ -32,6 +32,8 @@
       update_document_location, "updateDocumentLocation",                                          \
       "(Ljava/lang/String;Ljava/lang/String;)Z")                                                   \
     V(GetBuildFlavor, std::string, (), get_build_flavor, "getBuildFlavor", "()Ljava/lang/String;") \
+    V(GetApplicationId, std::string, (), get_application_id, "getApplicationId",                   \
+      "()Ljava/lang/String;")                                                                      \
     V(IsPortraitMode, bool, (), is_portrait_mode, "isPortraitMode", "()Z")                         \
     V(IsUsingAngleForOpenGL, bool, (), is_using_angle_for_opengl, "isUsingAngleForOpenGL", "()Z")  \
     V(MoveFile, bool,                                                                              \
