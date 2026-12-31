@@ -560,7 +560,8 @@ void LightConfig::Normalize() {
     // If all lights have shadowing disabled, then this should be considered as shadowing disabled
     // globally
     const auto is_any_light_shadowing = [this]() -> bool {
-        for (const Light& light : lights) {
+        for (u32 light_index = 0; light_index < src_num; ++light_index) {
+            const Light& light = lights[light_index];
             if (light.shadow_enable) {
                 return true;
             }
