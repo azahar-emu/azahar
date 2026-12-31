@@ -701,19 +701,19 @@ void RasterizerVulkan::SyncTextureUnits(const Framebuffer* framebuffer) {
     using TextureType = Pica::TexturingRegs::TextureConfig::TextureType;
 
     const auto pica_textures = regs.texturing.GetTextures();
-    const bool use_cube_heap =
-        pica_textures[0].enabled && pica_textures[0].config.type == TextureType::ShadowCube;
-    const auto texture_set = pipeline_cache.Acquire(use_cube_heap ? DescriptorHeapType::Texture
-                                                                  : DescriptorHeapType::Texture);
+    const auto texture_set = pipeline_cache.Acquire(DescriptorHeapType::Texture);
 
     for (u32 texture_index = 0; texture_index < pica_textures.size(); ++texture_index) {
         const auto& texture = pica_textures[texture_index];
 
         // If the texture unit is disabled bind a null surface to it
         if (!texture.enabled) {
+            if (texture_index == 0 && texture.config.type == TextureType::ShadowCube) {
+                BindNullShadowCube(texture_set);
+                continue;
+            }
             switch (texture.config.type.Value()) {
-            case TextureType::TextureCube:
-            case TextureType::ShadowCube: {
+            case TextureType::TextureCube: {
                 const Sampler& null_sampler = res_cache.GetSampler(VideoCore::NULL_SAMPLER_ID);
                 if (instance.IsNullDescriptorSupported()) {
                     update_queue.AddImageSampler(texture_set, texture_index, 0, vk::ImageView{},
@@ -919,14 +919,25 @@ void RasterizerVulkan::BindShadowCube(const Pica::TexturingRegs::FullTextureConf
     Sampler& sampler = res_cache.GetSampler(texture.config);
 
     for (CubeFace face : faces) {
-        const u32 binding = static_cast<u32>(face);
+        const u8 array_index = static_cast<u8>(face);
         info.physical_address = regs.texturing.GetCubePhysicalAddress(face);
 
         const VideoCore::SurfaceId surface_id = res_cache.GetTextureSurface(info);
         Surface& surface = res_cache.GetSurface(surface_id);
         surface.flags |= VideoCore::SurfaceFlagBits::ShadowSource;
-        update_queue.AddImageSampler(texture_set, 0, binding, surface.StorageView(),
+        update_queue.AddImageSampler(texture_set, 4, array_index, surface.StorageView(),
                                      sampler.Handle());
+    }
+}
+
+void RasterizerVulkan::BindNullShadowCube(vk::DescriptorSet texture_set) {
+    const Sampler& null_sampler = res_cache.GetSampler(VideoCore::NULL_SAMPLER_ID);
+    vk::ImageView null_view{};
+    if (!instance.IsNullDescriptorSupported()) {
+        null_view = res_cache.GetSurface(VideoCore::NULL_SURFACE_ID).StorageView();
+    }
+    for (u8 face = 0; face < 6; face++) {
+        update_queue.AddImageSampler(texture_set, 4, face, null_view, null_sampler.Handle());
     }
 }
 

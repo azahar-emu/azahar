@@ -1461,7 +1461,6 @@ void FragmentModule::DefineBindingsVK() {
     const auto sampler_tex0 = [&] {
         switch (texture_type) {
         case TextureType::Shadow2D:
-        case TextureType::ShadowCube:
             return "usampler2D";
         case TextureType::TextureCube:
             return "samplerCube";
@@ -1469,12 +1468,14 @@ void FragmentModule::DefineBindingsVK() {
             return "sampler2D";
         }
     }();
-    for (u32 i = 0; i < 3; i++) {
-        const auto sampler = i == 0 ? sampler_tex0 : "sampler2D";
-        const auto num_descriptors = i == 0 && texture_type == TextureType::ShadowCube ? "[6]" : "";
-        out += fmt::format("layout(set = 1, binding = {0}) uniform {1} tex{0}{2};\n", i, sampler,
-                           num_descriptors);
+    if (texture_type == TextureType::ShadowCube) {
+        // The shadow cube six faces have a binding of their own
+        out += "layout(set = 1, binding = 4) uniform usampler2D tex0[6];\n";
+    } else {
+        out += fmt::format("layout(set = 1, binding = 0) uniform {} tex0;\n", sampler_tex0);
     }
+    out += "layout(set = 1, binding = 1) uniform sampler2D tex1;\n";
+    out += "layout(set = 1, binding = 2) uniform sampler2D tex2;\n";
 
     if (use_blend_fallback) {
         out += "layout(set = 1, binding = 3) uniform sampler2D tex_color;\n";
