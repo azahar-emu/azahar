@@ -1,6 +1,6 @@
-// Copyright 2018-2025 Citra Emulator Project / Azahar Emulator Project
-// Licensed under GPLv2 or any later version
-// Refer to the misc/licenses/gplv2.txt file included.
+// Copyright 2018-2026 Citra Emulator Project / Azahar Emulator Project
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
 
 #pragma once
 
@@ -46,6 +46,9 @@ public:
 
     /// Loads the cheat file from disk for the specified title id.
     void LoadCheatFile(u64 title_id);
+
+    /// Reads the cheat file of the current title again. Replaces all cheats in the list.
+    void ReloadCheatFile();
 
     /// Saves currently active cheats to file for the specified title id.
     void SaveCheatFile(u64 title_id) const;
