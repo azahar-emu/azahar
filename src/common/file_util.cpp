@@ -363,6 +363,12 @@ bool CreateFullPath(const std::string& fullPath) {
     if (SUCCEEDED(PathCchSkipRoot(wfullPath.c_str(), &wpathRootEnd))) {
         position =
             Common::UTF16ToUTF8(wfullPath.substr(0, wpathRootEnd - wfullPath.c_str())).size();
+
+        // The path is the root, which is not valid.
+        if (position == fullPath.size()) {
+            LOG_ERROR(Common_Filesystem, "path is not valid: {}", fullPath);
+            return false;
+        }
     }
 #endif
     while (true) {
