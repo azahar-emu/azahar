@@ -1681,6 +1681,15 @@ void RasterizerCache<T>::InvalidateRegion(PAddr addr, u32 size, SurfaceId region
             return;
         }
         const auto interval = surface.GetInterval() & invalid_interval;
+        const bool is_custom = surface.IsCustom();
+        if (is_custom) {
+            // The surface may still own dirty regions outside of the invalidated range. Flush them
+            // now, otherwise dirty_regions would keep referencing the removed surface.
+            const PAddr interval_start = boost::icl::first(interval);
+            const PAddr interval_end = boost::icl::last_next(interval);
+            FlushRegion(surface.addr, interval_start - surface.addr, surface_id);
+            FlushRegion(interval_end, surface.end - interval_end, surface_id);
+        }
 #ifdef ENABLE_SURFACE_VIEWER
         // Recorded only when part of the interval was valid
         if (debug_tracking && !boost::icl::contains(surface.invalid_regions, interval))
@@ -1690,7 +1699,7 @@ void RasterizerCache<T>::InvalidateRegion(PAddr addr, u32 size, SurfaceId region
         }
 #endif
         surface.MarkInvalid(interval);
-        if (!surface.IsFullyInvalid()) {
+        if (!surface.IsFullyInvalid() && !is_custom) {
             return;
         }
         remove_surfaces.push_back(surface_id);
