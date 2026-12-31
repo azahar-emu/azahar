@@ -1,6 +1,6 @@
 // Copyright 2014-2026 Citra Emulator Project / Azahar Emulator Project
-// Licensed under GPLv2 or any later version
-// Refer to the misc/licenses/gplv2.txt file included.
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
 
 #pragma once
 
@@ -90,6 +90,10 @@ public:
 
     /// Notify CPU emulation that page tables have changed
     virtual void SetPageTable(const std::shared_ptr<Memory::PageTable>& page_table) = 0;
+
+    /// Notify CPU emulation that a page table is being deleted, so any state tied to it is released
+    virtual void UnregisterPageTable(
+        [[maybe_unused]] const std::shared_ptr<Memory::PageTable>& page_table) {}
 
     /**
      * Set the Program Counter to an address

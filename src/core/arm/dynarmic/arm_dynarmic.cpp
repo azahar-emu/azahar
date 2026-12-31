@@ -354,6 +354,16 @@ void ARM_Dynarmic::SetPageTable(const std::shared_ptr<Memory::PageTable>& page_t
     jits.emplace(current_page_table, std::move(new_jit));
 }
 
+void ARM_Dynarmic::UnregisterPageTable(const std::shared_ptr<Memory::PageTable>& page_table) {
+    if (page_table == current_page_table) {
+        // Switch away from the JIT if it is the current one before destroying it (in the case the
+        // kernel dropped the last reference to a process before switching to the next one).
+        ASSERT_MSG(!jit->IsExecuting(), "Unregistering the page table of a running JIT");
+        SetPageTable(nullptr);
+    }
+    jits.erase(page_table);
+}
+
 void ARM_Dynarmic::ServeBreak([[maybe_unused]] int signal) {
 #ifdef ENABLE_GDBSTUB
     GDBStub::Break(signal);
