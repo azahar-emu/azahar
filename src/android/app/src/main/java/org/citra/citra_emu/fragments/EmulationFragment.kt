@@ -805,8 +805,9 @@ class EmulationFragment :
                 }
 
                 R.id.menu_enable_per_app_controller_overlay -> {
-                    perAppOverlay = !perAppOverlay
-                    if (perAppOverlay) {
+                    if (!perAppOverlay) {
+                        perAppOverlay = true
+                        it.isChecked = true
                         ensurePerAppOrCopyToPerApp()
                         saveOnDrawerClose = true
                     } else {
@@ -821,6 +822,8 @@ class EmulationFragment :
                                     _: DialogInterface?,
                                     _: Int
                                 ->
+                                perAppOverlay = false
+                                it.isChecked = false
                                 (InputOverlaySetting.entries + otherOverlaySettings).forEach {
                                     CitraSettings.activeSettings.clearOverride(it)
                                 }
@@ -833,17 +836,13 @@ class EmulationFragment :
                                     _: DialogInterface?,
                                     _: Int
                                 ->
+                                perAppOverlay = false
+                                it.isChecked = false
                                 copyPerAppOverridesToGlobal()
                                 binding.surfaceInputOverlay.refreshControls()
                                 saveOnDrawerClose = true
                             }
-                            .setNegativeButton(android.R.string.cancel) {
-                                    _: DialogInterface?,
-                                    _: Int
-                                ->
-                                it.isChecked = true
-                                perAppOverlay = true
-                            }
+                            .setNegativeButton(android.R.string.cancel, null)
                             .show()
                     }
                     true
