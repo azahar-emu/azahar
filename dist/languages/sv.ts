@@ -40,22 +40,22 @@
     <message>
         <location filename="../../src/citra_qt/debugger/graphics/graphics_breakpoints.cpp" line="125"/>
         <source>Incoming primitive batch</source>
-        <translation>Inkommande primitiv batch</translation>
+        <translation>Inkommande primitivbatch</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/debugger/graphics/graphics_breakpoints.cpp" line="127"/>
         <source>Finished primitive batch</source>
-        <translation>Färdigställde primitiv batch</translation>
+        <translation>Primitivbatch klar</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/debugger/graphics/graphics_breakpoints.cpp" line="129"/>
         <source>Vertex shader invocation</source>
-        <translation>Anrop av vertex shader</translation>
+        <translation>Anrop av vertexskuggprogram</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/debugger/graphics/graphics_breakpoints.cpp" line="131"/>
         <source>Incoming display transfer</source>
-        <translation>Överföring av inkommande skärm</translation>
+        <translation>Inkommande bildskärmsöverföring</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/debugger/graphics/graphics_breakpoints.cpp" line="133"/>
@@ -103,7 +103,7 @@
     <message>
         <location filename="../../src/citra_qt/configuration/configure_motion_touch.cpp" line="56"/>
         <source>OK</source>
-        <translation>Ok</translation>
+        <translation>OK</translation>
     </message>
 </context>
 <context>
@@ -141,17 +141,17 @@
     <message>
         <location filename="../../src/citra_qt/multiplayer/chat_room.cpp" line="304"/>
         <source>%1 has been kicked</source>
-        <translation>%1 har blivit utsparkad</translation>
+        <translation>%1 har sparkats ut</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/multiplayer/chat_room.cpp" line="307"/>
         <source>%1 has been banned</source>
-        <translation>%1 har blivit bannlyst</translation>
+        <translation>%1 har stängts av</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/multiplayer/chat_room.cpp" line="310"/>
         <source>%1 has been unbanned</source>
-        <translation>%1 är inte bannlyst längre</translation>
+        <translation>Avstängningen för %1 har hävts</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/multiplayer/chat_room.cpp" line="434"/>
@@ -182,7 +182,7 @@
     <message>
         <location filename="../../src/citra_qt/multiplayer/chat_room.cpp" line="467"/>
         <source>Are you sure you would like to &lt;b&gt;kick&lt;/b&gt; %1?</source>
-        <translation>Är du säker på att du vill &lt;b&gt;sparka&lt;/b&gt; %1?</translation>
+        <translation>Vill du verkligen &lt;b&gt;kasta ut&lt;/b&gt; %1?</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/multiplayer/chat_room.cpp" line="475"/>
@@ -194,9 +194,9 @@
         <source>Are you sure you would like to &lt;b&gt;kick and ban&lt;/b&gt; %1?
 
 This would ban both their forum username and their IP address.</source>
-        <translation>Är du säker på att du vill &lt;b&gt;sparka och bannlysa&lt;/b&gt; %1?
+        <translation>Är du säker på att du vill &lt;b&gt;kasta ut och blockera&lt;/b&gt; %1?
 
-Detta skulle bannlysa både deras forumanvändarnamn och deras IP-adress.</translation>
+Detta blockerar både forumkontot och IP-adressen.</translation>
     </message>
 </context>
 <context>
@@ -253,7 +253,7 @@ Detta skulle bannlysa både deras forumanvändarnamn och deras IP-adress.</trans
     <message>
         <location filename="../../src/citra_qt/configuration/configure_audio.ui" line="17"/>
         <source>Output</source>
-        <translation>Utmatning</translation>
+        <translation>Utdata</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_audio.ui" line="38"/>
@@ -358,7 +358,7 @@ Detta skulle bannlysa både deras forumanvändarnamn och deras IP-adress.</trans
     <message>
         <location filename="../../src/citra_qt/configuration/configure_audio.ui" line="244"/>
         <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Scales audio playback speed to account for drops in emulation framerate. This means that audio will play at full speed even while the application framerate is low. May cause audio desync issues.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
-        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Anpassar ljuduppspelningshastigheten för att kompensera för minskad bildfrekvens i emuleringen. Detta innebär att ljudet spelas upp i full hastighet även när applikationens bildfrekvens är låg. Kan orsaka problem med ljudsynkronisering.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
+        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Anpassar ljuduppspelningshastigheten för att kompensera för minskad bildfrekvens i emuleringen. Detta innebär att ljudet spelas upp i full hastighet även när programmets bildfrekvens är låg. Kan orsaka problem med ljudsynkronisering.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_audio.ui" line="247"/>
@@ -419,12 +419,12 @@ Detta skulle bannlysa både deras forumanvändarnamn och deras IP-adress.</trans
     <message>
         <location filename="../../src/citra_qt/configuration/configure_camera.ui" line="39"/>
         <source>Front</source>
-        <translation>Fram</translation>
+        <translation>Framsida</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_camera.ui" line="44"/>
         <source>Rear</source>
-        <translation>Bak</translation>
+        <translation>Baksida</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_camera.ui" line="56"/>
@@ -487,7 +487,7 @@ Detta skulle bannlysa både deras forumanvändarnamn och deras IP-adress.</trans
     <message>
         <location filename="../../src/citra_qt/configuration/configure_camera.ui" line="141"/>
         <source>Blank (blank)</source>
-        <translation>Blank (blank)</translation>
+        <translation>Tom (tom)</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_camera.ui" line="146"/>
@@ -519,7 +519,7 @@ Detta skulle bannlysa både deras forumanvändarnamn och deras IP-adress.</trans
         <location filename="../../src/citra_qt/configuration/configure_camera.ui" line="228"/>
         <location filename="../../src/citra_qt/configuration/configure_camera.ui" line="256"/>
         <source>Select the image flip to apply</source>
-        <translation>Välj bildvändning av tillämpa</translation>
+        <translation>Välj hur bilden ska vändas</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_camera.ui" line="234"/>
@@ -549,7 +549,7 @@ Detta skulle bannlysa både deras forumanvändarnamn och deras IP-adress.</trans
     <message>
         <location filename="../../src/citra_qt/configuration/configure_camera.ui" line="285"/>
         <source>Select an image file every time before the camera is loaded</source>
-        <translation>Välj en bildfil varje gång innan kameran laddas</translation>
+        <translation>Välj en bildfil varje gång kameran läses in</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_camera.ui" line="288"/>
@@ -643,7 +643,7 @@ Detta skulle bannlysa både deras forumanvändarnamn och deras IP-adress.</trans
     <message>
         <location filename="../../src/citra_qt/configuration/configure_cheats.cpp" line="73"/>
         <source>Would you like to save the current cheat?</source>
-        <translation>Vill du spara aktuellt fusk?</translation>
+        <translation>Vill du spara den aktuella fuskkoden?</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_cheats.cpp" line="85"/>
@@ -681,7 +681,7 @@ Vill du ignorera felet och fortsätta?</translation>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_hotkeys_controller.ui" line="19"/>
         <source>Double-click on a binding to change it. You can use two-button chords as well.</source>
-        <translation>Dubbelklicka på en bindning för att ändra den. Du kan också använda tvåknappskombinationer.</translation>
+        <translation>Dubbelklicka på en knappkoppling för att ändra den. Du kan också använda kombinationer av två knappar.</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_hotkeys_controller.ui" line="39"/>
@@ -691,7 +691,7 @@ Vill du ignorera felet och fortsätta?</translation>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_hotkeys_controller.ui" line="71"/>
         <source>Some mappings cannot be applied to all controllers, such as back buttons</source>
-        <translation>Vissa mappningar kan inte tillämpas på alla handkontroller, till exempel bakre knappar</translation>
+        <translation>Vissa mappningar kan inte användas med alla handkontroller, till exempel bakåtknappar</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_hotkeys_controller.ui" line="74"/>
@@ -706,12 +706,12 @@ Vill du ignorera felet och fortsätta?</translation>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_hotkeys_controller.ui" line="102"/>
         <source>Controllers of the mapped type</source>
-        <translation>Handkontroller av den mappade typen</translation>
+        <translation>Handkontroller av den typ som kopplingen gäller</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_hotkeys_controller.ui" line="107"/>
         <source>Only the mapped controller</source>
-        <translation>Endast den mappade handkontrollen</translation>
+        <translation>Endast handkontrollen som kopplingen gäller</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_hotkeys_controller.cpp" line="28"/>
@@ -739,7 +739,7 @@ Vill du ignorera felet och fortsätta?</translation>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_debug.ui" line="27"/>
         <source>Enable GDB Stub</source>
-        <translation>Aktivera GDB Stub</translation>
+        <translation>Aktivera GDB-stubben</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_debug.ui" line="47"/>
@@ -774,7 +774,7 @@ Vill du ignorera felet och fortsätta?</translation>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_debug.ui" line="118"/>
         <source>Open Log Location</source>
-        <translation>Öppna loggplats</translation>
+        <translation>Öppna loggens plats</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_debug.ui" line="127"/>
@@ -784,7 +784,7 @@ Vill du ignorera felet och fortsätta?</translation>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_debug.ui" line="130"/>
         <source>&lt;html&gt;&lt;body&gt;Immediately commits the debug log to file. Use this if Azahar crashes and the log output is being cut.&lt;br&gt;Enabling this feature will decrease performance, only use it for debugging purposes.&lt;/body&gt;&lt;/html&gt;</source>
-        <translation>&lt;html&gt;&lt;body&gt;Skriver omedelbart ner felsökningsloggen till fil. Använd detta om Azahar kraschar och loggutmatningen skärs av.&lt;br&gt;Om du aktiverar den här funktionen kommer prestandan att minska, använd den endast för felsökningsändamål.&lt;/body&gt;&lt;/html&gt;</translation>
+        <translation>&lt;html&gt;&lt;body&gt;Skriver omedelbart felsökningsloggen till fil. Använd detta om Azahar kraschar och loggen kapas.&lt;br&gt;Funktionen försämrar prestandan. Använd den bara vid felsökning.&lt;/body&gt;&lt;/html&gt;</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_debug.ui" line="140"/>
@@ -859,12 +859,12 @@ Vill du ignorera felet och fortsätta?</translation>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_debug.ui" line="286"/>
         <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Introduces a delay to the first ever launched app thread if LLE modules are enabled, to allow them to initialize.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
-        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Introducerar en fördröjning i den första apptråden som startas om LLE-moduler är aktiverade, så att de hinner initieras.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
+        <translation>Inför en fördröjning i den första programtråden som startas om LLE-moduler är aktiverade.</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_debug.ui" line="289"/>
         <source>Delay app start for LLE module initialization</source>
-        <translation>Fördröj appstart för initialisering av LLE-modul</translation>
+        <translation>Fördröj programstarten för initiering av LLE-modulen</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_debug.ui" line="296"/>
@@ -874,7 +874,7 @@ Vill du ignorera felet och fortsätta?</translation>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_debug.ui" line="299"/>
         <source>Toggle unique data console type</source>
-        <translation>Växla mellan unika datakonsoltyper</translation>
+        <translation>Växla konsoltyp för unika data</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_debug.ui" line="306"/>
@@ -1062,92 +1062,92 @@ Vill du ignorera felet och fortsätta?</translation>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_enhancements.ui" line="57"/>
         <source>Native (400x240)</source>
-        <translation>Inbyggd (400x240)</translation>
+        <translation>Ursprunglig upplösning (400×240)</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_enhancements.ui" line="62"/>
         <source>2x Native (800x480)</source>
-        <translation>2x inbyggd (800x480)</translation>
+        <translation>2× ursprunglig upplösning (800×480)</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_enhancements.ui" line="67"/>
         <source>3x Native (1200x720)</source>
-        <translation>3x inbyggd (1200x720)</translation>
+        <translation>3× ursprunglig upplösning (1200×720)</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_enhancements.ui" line="72"/>
         <source>4x Native (1600x960)</source>
-        <translation>4x inbyggd (1600x960)</translation>
+        <translation>4× ursprunglig upplösning (1600×960)</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_enhancements.ui" line="77"/>
         <source>5x Native (2000x1200)</source>
-        <translation>5x inbyggd (2000x1200)</translation>
+        <translation>5× ursprunglig upplösning (2000×1200)</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_enhancements.ui" line="82"/>
         <source>6x Native (2400x1440)</source>
-        <translation>6x inbyggd (2400x1440)</translation>
+        <translation>6× ursprunglig upplösning (2400×1440)</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_enhancements.ui" line="87"/>
         <source>7x Native (2800x1680)</source>
-        <translation>7x inbyggd (2800x1680)</translation>
+        <translation>7× ursprunglig upplösning (2800×1680)</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_enhancements.ui" line="92"/>
         <source>8x Native (3200x1920)</source>
-        <translation>8x inbyggd (3200x1920)</translation>
+        <translation>8× ursprunglig upplösning (3200×1920)</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_enhancements.ui" line="97"/>
         <source>9x Native (3600x2160)</source>
-        <translation>9x inbyggd (3600x2160)</translation>
+        <translation>9× ursprunglig upplösning (3600×2160)</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_enhancements.ui" line="102"/>
         <source>10x Native (4000x2400)</source>
-        <translation>10x inbyggd (4000x2400)</translation>
+        <translation>10× ursprunglig upplösning (4000×2400)</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_enhancements.ui" line="107"/>
         <source>11x Native (4400x2640)</source>
-        <translation>11× inbyggd (4400×2640)</translation>
+        <translation>11× ursprunglig upplösning (4400×2640)</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_enhancements.ui" line="112"/>
         <source>12x Native (4800x2880)</source>
-        <translation>12× inbyggd (4800×2880)</translation>
+        <translation>12× ursprunglig upplösning (4800×2880)</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_enhancements.ui" line="117"/>
         <source>13x Native (5200x3120)</source>
-        <translation>13× inbyggd (5200×3120)</translation>
+        <translation>13× ursprunglig upplösning (5200×3120)</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_enhancements.ui" line="122"/>
         <source>14x Native (5600x3360)</source>
-        <translation>14× inbyggd (5600×3360)</translation>
+        <translation>14× ursprunglig upplösning (5600×3360)</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_enhancements.ui" line="127"/>
         <source>15x Native (6000x3600)</source>
-        <translation>15× inbyggd (6000×3600)</translation>
+        <translation>15× ursprunglig upplösning (6000×3600)</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_enhancements.ui" line="132"/>
         <source>16x Native (6400x3840)</source>
-        <translation>16× inbyggd (6400×3840)</translation>
+        <translation>16× ursprunglig upplösning (6400×3840)</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_enhancements.ui" line="137"/>
         <source>17x Native (6800x4080)</source>
-        <translation>17× inbyggd (6800×4080)</translation>
+        <translation>17× ursprunglig upplösning (6800×4080)</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_enhancements.ui" line="142"/>
         <source>18x Native (7200x4320)</source>
-        <translation>18× inbyggd (7200×4320)</translation>
+        <translation>18× ursprunglig upplösning (7200×4320)</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_enhancements.ui" line="168"/>
@@ -1178,7 +1178,7 @@ Vill du ignorera felet och fortsätta?</translation>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_enhancements.ui" line="239"/>
         <source>Post-Processing Shader</source>
-        <translation>Shader för efterbehandling</translation>
+        <translation>Skuggprogram för efterbehandling</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_enhancements.ui" line="267"/>
@@ -1208,22 +1208,22 @@ Vill du ignorera felet och fortsätta?</translation>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_enhancements.ui" line="340"/>
         <source>Side by Side Full Width</source>
-        <translation>Sida vid sida full bredd</translation>
+        <translation>Sida vid sida i full bredd</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_enhancements.ui" line="345"/>
         <source>Anaglyph</source>
-        <translation>Anaglyfisk</translation>
+        <translation>Anaglyf</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_enhancements.ui" line="350"/>
         <source>Interlaced</source>
-        <translation>Interlaced</translation>
+        <translation>Sammanflätad</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_enhancements.ui" line="355"/>
         <source>Reverse Interlaced</source>
-        <translation>Omvänd interlaced</translation>
+        <translation>Omvänd sammanflätning</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_enhancements.ui" line="367"/>
@@ -1273,7 +1273,7 @@ Vill du ignorera felet och fortsätta?</translation>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_enhancements.ui" line="450"/>
         <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Replace textures with PNG files.&lt;/p&gt;&lt;p&gt;Textures are loaded from load/textures/[Title ID]/.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
-        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Ersätt texturer med PNG- filer.&lt;/p&gt;&lt;p&gt;Texturer läses in från load/textures/[Title ID]/.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
+        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Ersätt texturer med PNG-filer.&lt;/p&gt;&lt;p&gt;Texturer läses in från load/textures/[Title ID]/.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_enhancements.ui" line="453"/>
@@ -1293,17 +1293,17 @@ Vill du ignorera felet och fortsätta?</translation>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_enhancements.ui" line="470"/>
         <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Load all custom textures into memory on boot, instead of loading them when the application requires them.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
-        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Läs in alla anpassade texturer i minnet vid uppstart, istället för att läsa in dem när programmet kräver dem.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
+        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Läs in alla anpassade texturer i minnet vid uppstart, i stället för att läsa in dem när programmet kräver dem.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_enhancements.ui" line="473"/>
         <source>Preload custom textures</source>
-        <translation>Förladda anpassade texturer</translation>
+        <translation>Läs in anpassade texturer i förväg</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_enhancements.ui" line="480"/>
         <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Load custom textures asynchronously with background threads to reduce loading stutter&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
-        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Läs in anpassade texturer asynkront med bakgrundstrådar för att minska inläsningsskakning&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
+        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Läs in anpassade texturer asynkront med bakgrundstrådar för att minska hackningar vid inläsning&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_enhancements.ui" line="483"/>
@@ -1346,17 +1346,17 @@ Vill du ignorera felet och fortsätta?</translation>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_general.ui" line="62"/>
         <source>Confirm exit while emulation is running</source>
-        <translation>Bekräfta avsluta när emuleringen körs</translation>
+        <translation>Bekräfta innan emuleringen avslutas</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_general.ui" line="69"/>
         <source>Pause emulation when in background</source>
-        <translation>Pausa emulering när i bakgrunden</translation>
+        <translation>Pausa emuleringen i bakgrunden</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_general.ui" line="76"/>
         <source>Mute audio when in background</source>
-        <translation>Inget ljud när i bakgrunden</translation>
+        <translation>Tysta ljudet i bakgrunden</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_general.ui" line="83"/>
@@ -1391,7 +1391,7 @@ Vill du ignorera felet och fortsätta?</translation>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_general.ui" line="195"/>
         <source>Turbo Speed Limit:</source>
-        <translation>Begränsa turbohastighet:</translation>
+        <translation>Gräns för turbohastighet:</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_general.ui" line="259"/>
@@ -1416,7 +1416,7 @@ Vill du ignorera felet och fortsätta?</translation>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_general.ui" line="320"/>
         <source>Reset All Settings</source>
-        <translation>Nollställ alla inställningar</translation>
+        <translation>Återställ alla inställningar</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_general.cpp" line="39"/>
@@ -1425,7 +1425,7 @@ Vill du ignorera felet och fortsätta?</translation>
         <location filename="../../src/citra_qt/configuration/configure_general.cpp" line="110"/>
         <location filename="../../src/citra_qt/configuration/configure_general.cpp" line="115"/>
         <source>unthrottled</source>
-        <translation>full hastighet</translation>
+        <translation>obegränsad</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_general.cpp" line="70"/>
@@ -1435,7 +1435,7 @@ Vill du ignorera felet och fortsätta?</translation>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_general.cpp" line="156"/>
         <source>Are you sure you want to &lt;b&gt;reset your settings&lt;/b&gt; and close Azahar?</source>
-        <translation>Är du säker att du vill &lt;b&gt;återställa dina inställningar&lt;/b&gt; och stänga Azahar?</translation>
+        <translation>Är du säker på att du vill &lt;b&gt;återställa dina inställningar&lt;/b&gt; och stänga Azahar?</translation>
     </message>
 </context>
 <context>
@@ -1483,7 +1483,7 @@ Vill du ignorera felet och fortsätta?</translation>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_graphics.ui" line="142"/>
         <source>Disable GLSL -&gt; SPIR-V optimizer</source>
-        <translation>Inaktivera GLSL -&gt; SPIR-V-optimerare</translation>
+        <translation>Inaktivera optimeraren för GLSL till SPIR-V</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_graphics.ui" line="152"/>
@@ -1498,12 +1498,12 @@ Vill du ignorera felet och fortsätta?</translation>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_graphics.ui" line="176"/>
         <source>Enable hardware shader</source>
-        <translation>Aktivera hårdvaru-shader</translation>
+        <translation>Aktivera skuggprogram med hårdvaruacceleration</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_graphics.ui" line="198"/>
         <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Correctly handle all edge cases in multiplication operation in shaders. &lt;/p&gt;&lt;p&gt;Some applications require this to be enabled for the hardware shader to render properly.&lt;/p&gt;&lt;p&gt;However this would reduce performance in most applications.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
-        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Hantera alla kantfall korrekt i shaders multipliceringsoperationer. &lt;/p&gt;&lt;p&gt;Vissa program kräver att detta är aktiverat för att hårdvarusshadern ska rendera korrekt.&lt;/p&gt;&lt;p&gt;Detta försämrar dock prestandan i de flesta program.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
+        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Hantera alla gränsfall korrekt vid multiplikation i skuggprogrammen.&lt;/p&gt;&lt;p&gt;Vissa program kräver att alternativet är aktiverat för att skuggprogrammet med hårdvaruacceleration ska återges korrekt.&lt;/p&gt;&lt;p&gt;Det försämrar dock prestandan i de flesta program.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_graphics.ui" line="201"/>
@@ -1513,42 +1513,42 @@ Vill du ignorera felet och fortsätta?</translation>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_graphics.ui" line="208"/>
         <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Use reduced precision in shaders in exchange for better throughput and efficiency.&lt;/p&gt;&lt;p&gt;This primarily benefits platforms that can process types such as 16-bit floating point values faster than 32-bit.&lt;/p&gt;&lt;p&gt;Can help with performance when upscaling.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
-        <translation type="unfinished"/>
+        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Använd lägre precision i skuggprogrammen för högre beräkningshastighet och effektivitet.&lt;/p&gt;&lt;p&gt;Det gynnar främst plattformar som kan bearbeta till exempel 16-bitars flyttalsvärden snabbare än 32-bitars.&lt;/p&gt;&lt;p&gt;Det kan förbättra prestandan vid uppskalning.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_graphics.ui" line="211"/>
         <source>Fast precision</source>
-        <translation type="unfinished"/>
+        <translation>Snabb beräkning med lägre precision</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_graphics.ui" line="224"/>
         <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Use the JIT engine instead of the interpreter for software shader emulation. &lt;/p&gt;&lt;p&gt;Enable this for better performance.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
-        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Använd JIT-motorn istället för tolken för emulering av programvaru-shaders. &lt;/p&gt; &lt;p&gt;Aktivera detta för bättre prestanda.&lt;/p&gt; &lt;/body&gt;&lt;/html&gt;</translation>
+        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Använd JIT-motorn i stället för tolken för att emulera skuggprogram i programvara.&lt;/p&gt;&lt;p&gt;Aktivera alternativet för bättre prestanda.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_graphics.ui" line="227"/>
         <source>Enable shader JIT</source>
-        <translation>Aktivera shader JIT</translation>
+        <translation>Aktivera JIT för skuggprogram</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_graphics.ui" line="234"/>
         <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Compile shaders using background threads to avoid shader compilation stutter. Expect temporary graphical glitches&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
-        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Kompilera shaders med hjälp av bakgrundstrådar för att undvika hackningar vid shaderkompilering. Räkna med tillfälliga grafikfel&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
+        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Kompilera skuggprogram med hjälp av bakgrundstrådar för att undvika hackningar vid shaderkompilering. Räkna med tillfälliga grafikfel&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_graphics.ui" line="237"/>
         <source>Enable async shader compilation</source>
-        <translation>Aktivera asynkron shader-kompilering</translation>
+        <translation>Aktivera asynkron kompilering av skuggprogram</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_graphics.ui" line="244"/>
         <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Perform presentation on separate threads. Improves performance when using Vulkan in most applications. Adds ~1 frame of input lag.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
-        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Utför presentation på separata trådar. Förbättrar prestandan vid användning av Vulkan i de flesta applikationer. Lägger till ~1 bildruta i inmatningsfördröjning.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
+        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Utför bildvisningen i separata trådar. Förbättrar prestandan med Vulkan i de flesta program. Ökar inmatningsfördröjningen med cirka en bildruta.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_graphics.ui" line="247"/>
         <source>Enable async presentation</source>
-        <translation>Aktivera async-presentation</translation>
+        <translation>Aktivera asynkron bildvisning</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_graphics.ui" line="257"/>
@@ -1558,7 +1558,7 @@ Vill du ignorera felet och fortsätta?</translation>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_graphics.ui" line="278"/>
         <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Overrides the sampling filter used by applications. This can be useful in certain cases with poorly behaved applications when upscaling. If unsure, set this to Application Controlled&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
-        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Åsidosätter det samplingsfilter som används av programmen. Detta kan vara användbart i vissa fall med applikationer som beter sig illa vid uppskalning. Om du är osäker, ställ in detta till Applikationskontrollerad&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
+        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Åsidosätter samplingsfiltret som programmen använder. Det kan vara användbart vid uppskalning i vissa program som inte hanterar detta korrekt. Välj Programstyrt om du är osäker&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_graphics.ui" line="281"/>
@@ -1568,7 +1568,7 @@ Vill du ignorera felet och fortsätta?</translation>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_graphics.ui" line="289"/>
         <source>Application Controlled</source>
-        <translation>Applikationskontrollerad</translation>
+        <translation>Programstyrt</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_graphics.ui" line="294"/>
@@ -1583,17 +1583,17 @@ Vill du ignorera felet och fortsätta?</translation>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_graphics.ui" line="310"/>
         <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Reduce stuttering by storing and loading generated shaders to disk.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
-        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Minska hackningar genom att spara genererade shaders på disk och läsa in dem därifrån.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
+        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Minska hackningar genom att spara genererade skuggprogram på disk och läsa in dem därifrån.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_graphics.ui" line="313"/>
         <source>Use disk shader cache</source>
-        <translation>Använd diskcache för shader</translation>
+        <translation>Använd diskcache för skuggprogram</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_graphics.ui" line="320"/>
         <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;VSync prevents the screen from tearing, but some graphics cards have lower performance with VSync enabled. Keep it enabled if you don&apos;t notice a performance difference.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
-        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;VSync förhindrar att skärmen flimrar, men vissa grafikkort har sämre prestanda när VSync är aktiverat. Låt det vara aktiverat om du inte märker någon skillnad i prestanda.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
+        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;VSync förhindrar bildrivning, men vissa grafikkort har sämre prestanda när VSync är aktiverat. Låt det vara aktiverat om du inte märker någon skillnad i prestanda.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_graphics.ui" line="323"/>
@@ -1638,17 +1638,17 @@ Vill du ignorera felet och fortsätta?</translation>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_graphics.ui" line="381"/>
         <source>Use per-application</source>
-        <translation>Använd per-applikation</translation>
+        <translation>Använd inställningar för varje program</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_graphics.ui" line="389"/>
         <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Delays the emulated application render thread the specified amount of milliseconds every time it submits render commands to the GPU.&lt;/p&gt;&lt;p&gt;Adjust this feature in the (very few) dynamic framerate applications to fix performance issues.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
-        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Fördröjer det emulerade programmets renderingstråd med det angivna antalet millisekunder varje gång den skickar renderingskommandon till GPU:n.&lt;/p&gt;&lt;p&gt;Justera den här funktionen i de (mycket få) dynamiska bildfrekvensapplikationerna för att åtgärda prestandaproblem.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
+        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Fördröjer det emulerade programmets renderingstråd med det angivna antalet millisekunder varje gång den skickar renderingskommandon till GPU:n.&lt;/p&gt;&lt;p&gt;Justera den här funktionen i de (mycket få) programmen med dynamisk bildfrekvens för att åtgärda prestandaproblem.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_graphics.ui" line="392"/>
         <source>Delay Application Render Thread</source>
-        <translation>Fördröj applikationsrenderingstråd</translation>
+        <translation>Fördröj programmets renderingstråd</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_graphics.ui" line="437"/>
@@ -1671,7 +1671,7 @@ Vill du ignorera felet och fortsätta?</translation>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_hotkeys.ui" line="39"/>
         <source>Clear All</source>
-        <translation>Töm allt</translation>
+        <translation>Rensa alla</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_hotkeys.ui" line="46"/>
@@ -1698,17 +1698,17 @@ Vill du ignorera felet och fortsätta?</translation>
         <location filename="../../src/citra_qt/configuration/configure_hotkeys.cpp" line="111"/>
         <location filename="../../src/citra_qt/configuration/configure_hotkeys.cpp" line="115"/>
         <source>Toggle Per-Application Speed</source>
-        <translation>Växla hastighet per-applikation</translation>
+        <translation>Växla hastighet per program</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_hotkeys.cpp" line="131"/>
         <source>Conflicting Hotkeys</source>
-        <translation>Kortkommandon i konflikt</translation>
+        <translation>Snabbtangenter i konflikt</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_hotkeys.cpp" line="132"/>
         <source>The per-application speed and turbo speed hotkeys cannot be bound at the same time.</source>
-        <translation>Snabbknapparna för hastighet för per-applikation och turbo kan inte vara bundna samtidigt.</translation>
+        <translation>Snabbtangenterna för hastighet per program och turbohastighet kan inte tilldelas samtidigt.</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_hotkeys.cpp" line="140"/>
@@ -1800,7 +1800,7 @@ Om du fortsätter tas den tidigare kopplingen bort. Vill du fortsätta?</transla
     <message>
         <location filename="../../src/citra_qt/configuration/configure_input.ui" line="271"/>
         <source>Face Buttons</source>
-        <translation>Handlingsknappar</translation>
+        <translation>Knappar på framsidan</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_input.ui" line="358"/>
@@ -1863,7 +1863,7 @@ Om du fortsätter tas den tidigare kopplingen bort. Vill du fortsätta?</transla
     <message>
         <location filename="../../src/citra_qt/configuration/configure_input.ui" line="531"/>
         <source>Circle Mod:</source>
-        <translation>Cirkelmod:</translation>
+        <translation>Cirkelmodifierare:</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_input.ui" line="567"/>
@@ -1933,12 +1933,12 @@ Om du fortsätter tas den tidigare kopplingen bort. Vill du fortsätta?</transla
     <message>
         <location filename="../../src/citra_qt/configuration/configure_input.ui" line="1098"/>
         <source>Auto Map</source>
-        <translation>Automatisk mappning</translation>
+        <translation>Tilldela automatiskt</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_input.ui" line="1126"/>
         <source>Clear All</source>
-        <translation>Töm allt</translation>
+        <translation>Rensa alla</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_input.ui" line="1154"/>
@@ -2058,7 +2058,7 @@ Om du fortsätter tas den tidigare kopplingen bort. Vill du fortsätta?</transla
     <message>
         <location filename="../../src/citra_qt/configuration/configure_input.cpp" line="106"/>
         <source>Select Button</source>
-        <translation>Väljknapp</translation>
+        <translation>Select-knapp</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_input.cpp" line="107"/>
@@ -2095,7 +2095,7 @@ Om du fortsätter tas den tidigare kopplingen bort. Vill du fortsätta?</transla
         <location filename="../../src/citra_qt/configuration/configure_input.cpp" line="196"/>
         <location filename="../../src/citra_qt/configuration/configure_input.cpp" line="257"/>
         <source>Clear</source>
-        <translation>Töm</translation>
+        <translation>Rensa</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_input.cpp" line="164"/>
@@ -2143,7 +2143,7 @@ Om du fortsätter tas den tidigare kopplingen bort. Vill du fortsätta?</transla
     <message>
         <location filename="../../src/citra_qt/configuration/configure_input.cpp" line="557"/>
         <source>Circle Mod</source>
-        <translation>Cirkelmod</translation>
+        <translation>Cirkelmodifierare</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_input.cpp" line="602"/>
@@ -2160,12 +2160,12 @@ Om du fortsätter tas den tidigare kopplingen bort. Vill du fortsätta?</transla
     <message>
         <location filename="../../src/citra_qt/configuration/configure_input.cpp" line="701"/>
         <source>Auto mapping failed. Your controller may not have a corresponding mapping</source>
-        <translation>Automatisk mappning misslyckades. Din styrenhet kanske inte har en motsvarande mappning</translation>
+        <translation>Automatisk mappning misslyckades. Handkontrollen kanske saknar en motsvarande mappning</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_input.cpp" line="708"/>
         <source>Auto map Controller</source>
-        <translation>Mappa handkontroll automatiskt</translation>
+        <translation>Tilldela handkontroll automatiskt</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_input.cpp" line="709"/>
@@ -2175,7 +2175,7 @@ Om du fortsätter tas den tidigare kopplingen bort. Vill du fortsätta?</transla
     <message>
         <location filename="../../src/citra_qt/configuration/configure_input.cpp" line="737"/>
         <source>[press key]</source>
-        <translation>[tryck knapp]</translation>
+        <translation>[tryck på en tangent]</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_input.cpp" line="802"/>
@@ -2210,7 +2210,7 @@ Om du fortsätter tas den tidigare kopplingen bort. Vill du fortsätta?</transla
     <message>
         <location filename="../../src/citra_qt/configuration/configure_input.cpp" line="862"/>
         <source>Duplicate profile name</source>
-        <translation>Dubbletta profilnamn</translation>
+        <translation>Dubbelt profilnamn</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_input.cpp" line="863"/>
@@ -2269,7 +2269,7 @@ Om du fortsätter tas den tidigare kopplingen bort. Vill du fortsätta?</transla
     <message>
         <location filename="../../src/citra_qt/configuration/configure_layout.ui" line="136"/>
         <source>Rotate screens upright</source>
-        <translation>Rotera skärmar upprätt</translation>
+        <translation>Rotera skärmarna till upprätt läge</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_layout.ui" line="143"/>
@@ -2279,7 +2279,7 @@ Om du fortsätter tas den tidigare kopplingen bort. Vill du fortsätta?</transla
     <message>
         <location filename="../../src/citra_qt/configuration/configure_layout.ui" line="158"/>
         <source>Customize layout cycling</source>
-        <translation>Anpassa layoutväxling</translation>
+        <translation>Anpassa växling mellan layouter</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_layout.ui" line="182"/>
@@ -2289,7 +2289,7 @@ Om du fortsätter tas den tidigare kopplingen bort. Vill du fortsätta?</transla
     <message>
         <location filename="../../src/citra_qt/configuration/configure_layout.ui" line="220"/>
         <source>Large Screen Proportion</source>
-        <translation>Proportion på stor skärm</translation>
+        <translation>Förhållande mellan stor och liten skärm</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_layout.ui" line="258"/>
@@ -2304,7 +2304,7 @@ Om du fortsätter tas den tidigare kopplingen bort. Vill du fortsätta?</transla
     <message>
         <location filename="../../src/citra_qt/configuration/configure_layout.ui" line="271"/>
         <source>Middle Right</source>
-        <translation>Mellan höger</translation>
+        <translation>Mitten till höger</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_layout.ui" line="276"/>
@@ -2319,7 +2319,7 @@ Om du fortsätter tas den tidigare kopplingen bort. Vill du fortsätta?</transla
     <message>
         <location filename="../../src/citra_qt/configuration/configure_layout.ui" line="286"/>
         <source>Middle Left</source>
-        <translation>Mellan vänster</translation>
+        <translation>Mitten till vänster</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_layout.ui" line="291"/>
@@ -2401,7 +2401,7 @@ Om du fortsätter tas den tidigare kopplingen bort. Vill du fortsätta?</transla
     <message>
         <location filename="../../src/citra_qt/configuration/configure_layout.ui" line="589"/>
         <source>Single Screen Layout</source>
-        <translation>Layout för En skärm</translation>
+        <translation>Layout för en skärm</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_layout.ui" line="603"/>
@@ -2413,13 +2413,13 @@ Om du fortsätter tas den tidigare kopplingen bort. Vill du fortsätta?</transla
         <location filename="../../src/citra_qt/configuration/configure_layout.ui" line="623"/>
         <location filename="../../src/citra_qt/configuration/configure_layout.ui" line="672"/>
         <source>Left/Right Padding</source>
-        <translation>Vänster/höger utfyllnad</translation>
+        <translation>Vänster-/högerutfyllnad</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_layout.ui" line="630"/>
         <location filename="../../src/citra_qt/configuration/configure_layout.ui" line="679"/>
         <source>Top/Bottom Padding</source>
-        <translation>Överst/nederst utfyllnad</translation>
+        <translation>Utfyllnad upptill och nedtill</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_layout.ui" line="733"/>
@@ -2487,7 +2487,7 @@ Om du fortsätter tas den tidigare kopplingen bort. Vill du fortsätta?</transla
     <message>
         <location filename="../../src/citra_qt/configuration/configure_layout_cycle.cpp" line="80"/>
         <source>Please select at least one layout option to cycle through.</source>
-        <translation>Välj minst ett layoutalternativ för att bläddra igenom dem.</translation>
+        <translation>Välj minst en layout att växla mellan.</translation>
     </message>
 </context>
 <context>
@@ -2500,7 +2500,7 @@ Om du fortsätter tas den tidigare kopplingen bort. Vill du fortsätta?</transla
     <message>
         <location filename="../../src/citra_qt/configuration/configure_motion_touch.ui" line="25"/>
         <source>Motion Provider:</source>
-        <translation>Rörelseleverantör:</translation>
+        <translation>Rörelsekälla:</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_motion_touch.ui" line="39"/>
@@ -2531,7 +2531,7 @@ Om du fortsätter tas den tidigare kopplingen bort. Vill du fortsätta?</transla
     <message>
         <location filename="../../src/citra_qt/configuration/configure_motion_touch.ui" line="99"/>
         <source>Touch Provider:</source>
-        <translation>Tryckleverantör:</translation>
+        <translation>Pekskärmskälla:</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_motion_touch.ui" line="113"/>
@@ -2546,7 +2546,7 @@ Om du fortsätter tas den tidigare kopplingen bort. Vill du fortsätta?</transla
     <message>
         <location filename="../../src/citra_qt/configuration/configure_motion_touch.ui" line="180"/>
         <source>Map touchpads on controllers like the DualSense directly to touch</source>
-        <translation>Mappa pekplattor på kontroller som DualSense direkt till pekskärmen</translation>
+        <translation>Koppla pekplattor på handkontroller som DualSense direkt till pekinmatning</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_motion_touch.ui" line="183"/>
@@ -2633,7 +2633,7 @@ Om du fortsätter tas den tidigare kopplingen bort. Vill du fortsätta?</transla
     <message>
         <location filename="../../src/citra_qt/configuration/configure_motion_touch.cpp" line="211"/>
         <source>After pressing OK, press a button on the controller whose motion you want to track.</source>
-        <translation>När du har tryckt på OK trycker du på en knapp på kontrollern vars rörelse du vill följa.</translation>
+        <translation>När du har tryckt på OK trycker du på en knapp på handkontrollen vars rörelse du vill följa.</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_motion_touch.cpp" line="214"/>
@@ -2643,7 +2643,7 @@ Om du fortsätter tas den tidigare kopplingen bort. Vill du fortsätta?</transla
     <message>
         <location filename="../../src/citra_qt/configuration/configure_motion_touch.cpp" line="242"/>
         <source>After pressing OK, tap the touchpad on the controller you want to track.</source>
-        <translation>När du har tryckt på OK trycker du på pekplattan på den kontroller som du vill spåra.</translation>
+        <translation>När du har tryckt på OK trycker du på pekplattan på handkontrollen som du vill spåra.</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_motion_touch.cpp" line="245"/>
@@ -2683,7 +2683,7 @@ Om du fortsätter tas den tidigare kopplingen bort. Vill du fortsätta?</transla
     <message>
         <location filename="../../src/citra_qt/configuration/configure_motion_touch.cpp" line="376"/>
         <source>UDP Test or calibration configuration is in progress.&lt;br&gt;Please wait for them to finish.</source>
-        <translation>UDP-test eller kalibreringskonfiguration pågår.&lt;br&gt;Vänta tills de är klara.</translation>
+        <translation>UDP-testet eller kalibreringen pågår.&lt;br&gt;Vänta tills det är klart.</translation>
     </message>
 </context>
 <context>
@@ -2716,12 +2716,12 @@ Om du fortsätter tas den tidigare kopplingen bort. Vill du fortsätta?</transla
     <message>
         <location filename="../../src/citra_qt/configuration/configure_per_game.ui" line="128"/>
         <source>Title ID</source>
-        <translation>Titel id</translation>
+        <translation>Titel-ID</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_per_game.ui" line="180"/>
         <source>Reset Per-Application Settings</source>
-        <translation>Återställ inställningar per-applikation</translation>
+        <translation>Återställ inställningar per program</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configuration_shared.cpp" line="92"/>
@@ -2776,7 +2776,7 @@ Om du fortsätter tas den tidigare kopplingen bort. Vill du fortsätta?</transla
     <message>
         <location filename="../../src/citra_qt/configuration/configure_per_game.cpp" line="90"/>
         <source>Are you sure you want to &lt;b&gt;reset your settings for this application&lt;/b&gt;?</source>
-        <translation>Är du säker på att du vill &lt;b&gt;återställa dina inställningar för den här applikationen&lt;/b&gt;?</translation>
+        <translation>Är du säker på att du vill &lt;b&gt;återställa dina inställningar för det här programmet&lt;/b&gt;?</translation>
     </message>
 </context>
 <context>
@@ -2847,7 +2847,7 @@ Om du fortsätter tas den tidigare kopplingen bort. Vill du fortsätta?</transla
     <message>
         <location filename="../../src/citra_qt/configuration/configure_storage.ui" line="197"/>
         <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Makes emulated filesystem accesses asynchronous. Greatly reduces filesystem related stutter, but may slightly increase load times.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
-        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Gör åtkomst till det emulerade filsystemet asynkron. Minskar kraftigt hack som beror på filsystemet, men kan öka laddningstiderna något.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
+        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Gör åtkomsten till det emulerade filsystemet asynkron. Minskar kraftigt ryckighet som orsakas av filsystemet, men kan öka inläsningstiden något.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_storage.cpp" line="26"/>
@@ -2870,12 +2870,12 @@ Om du fortsätter tas den tidigare kopplingen bort. Vill du fortsätta?</transla
     <message>
         <location filename="../../src/citra_qt/configuration/configure_system.ui" line="67"/>
         <source>Enable New 3DS mode</source>
-        <translation>Aktivera Nytt 3DS-läge</translation>
+        <translation>Aktivera New 3DS-läge</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_system.ui" line="74"/>
         <source>Use LLE applets (if installed)</source>
-        <translation>Använda LLE-applets (om installerade)</translation>
+        <translation>Använd LLE-appletar (om installerade)</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_system.ui" line="81"/>
@@ -2989,7 +2989,7 @@ installerade program.</translation>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_system.ui" line="259"/>
         <source>Note: this can be overridden when region setting is auto-select</source>
-        <translation>Obs: detta kan åsidosättas när regioninställningen är automatiskt vald</translation>
+        <translation>Obs! Detta kan åsidosättas när regionen väljs automatiskt.</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_system.ui" line="263"/>
@@ -3089,7 +3089,7 @@ installerade program.</translation>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_system.ui" line="409"/>
         <source>Initial System Ticks</source>
-        <translation>Initiala systemticks</translation>
+        <translation>Inledande systemtick</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_system.ui" line="417"/>
@@ -3105,7 +3105,7 @@ installerade program.</translation>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_system.ui" line="430"/>
         <source>Initial System Ticks Override</source>
-        <translation>Åsidosätt Initial System Ticks</translation>
+        <translation>Åsidosättning av inledande systemtick</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_system.ui" line="450"/>
@@ -3155,7 +3155,7 @@ installerade program.</translation>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_system.ui" line="541"/>
         <source>Pedometer Steps per Hour</source>
-        <translation>Stegmätare steg per timme</translation>
+        <translation>Steg per timme enligt stegmätaren</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_system.ui" line="555"/>
@@ -3171,7 +3171,7 @@ installerade program.</translation>
         <location filename="../../src/citra_qt/configuration/configure_system.ui" line="578"/>
         <location filename="../../src/citra_qt/configuration/configure_system.ui" line="601"/>
         <source>Regenerate</source>
-        <translation>Generera om</translation>
+        <translation>Skapa nytt</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_system.ui" line="585"/>
@@ -3181,27 +3181,27 @@ installerade program.</translation>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_system.ui" line="608"/>
         <source>3GX Plugin Loader</source>
-        <translation>3GX-insticksläsare</translation>
+        <translation>Inläsare för 3GX-insticksmoduler</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_system.ui" line="615"/>
         <source>Enable 3GX plugin loader</source>
-        <translation>Aktivera inläsare för 3GX-insticksmodul</translation>
+        <translation>Aktivera inläsaren för 3GX-insticksmoduler</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_system.ui" line="622"/>
         <source>Allow applications to change plugin loader state</source>
-        <translation>Tillåt applikationer att ändra tillståndet för inläsaren av insticksmoduler</translation>
+        <translation>Tillåt program att ändra insticksmodulinläsarens status</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_system.ui" line="632"/>
         <source>Real Console Unique Data</source>
-        <translation>Unikt data från riktig konsoll</translation>
+        <translation>Unika data från den riktiga konsolen</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_system.ui" line="644"/>
         <source>Your real console is linked to Azahar.</source>
-        <translation>Din riktiga konsoll är länkad till Azahar.</translation>
+        <translation>Din riktiga konsol är länkad till Azahar.</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_system.ui" line="660"/>
@@ -3284,7 +3284,7 @@ installerade program.</translation>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_system.cpp" line="59"/>
         <source>Cayman Islands</source>
-        <translation>Cayman Islands</translation>
+        <translation>Caymanöarna</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_system.cpp" line="60"/>
@@ -3324,7 +3324,7 @@ installerade program.</translation>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_system.cpp" line="67"/>
         <source>French Guiana</source>
-        <translation>Franska Guiana</translation>
+        <translation>Franska Guyana</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_system.cpp" line="68"/>
@@ -3379,7 +3379,7 @@ installerade program.</translation>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_system.cpp" line="78"/>
         <source>Netherlands Antilles</source>
-        <translation>Netherlands Antilles</translation>
+        <translation>Nederländska Antillerna</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_system.cpp" line="79"/>
@@ -3429,12 +3429,12 @@ installerade program.</translation>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_system.cpp" line="88"/>
         <source>Turks and Caicos Islands</source>
-        <translation>Turks och Caicos Islands</translation>
+        <translation>Turk- och Caicosöarna</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_system.cpp" line="89"/>
         <source>United States</source>
-        <translation>United States</translation>
+        <translation>USA</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_system.cpp" line="90"/>
@@ -3574,7 +3574,7 @@ installerade program.</translation>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_system.cpp" line="128"/>
         <source>Luxembourg</source>
-        <translation>Luxembourg</translation>
+        <translation>Luxemburg</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_system.cpp" line="129"/>
@@ -3594,7 +3594,7 @@ installerade program.</translation>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_system.cpp" line="132"/>
         <source>Mozambique</source>
-        <translation>Mozambique</translation>
+        <translation>Moçambique</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_system.cpp" line="133"/>
@@ -3664,7 +3664,7 @@ installerade program.</translation>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_system.cpp" line="146"/>
         <source>Swaziland</source>
-        <translation>Swaziland</translation>
+        <translation>Eswatini</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_system.cpp" line="147"/>
@@ -3684,7 +3684,7 @@ installerade program.</translation>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_system.cpp" line="150"/>
         <source>United Kingdom</source>
-        <translation>United Kingdom</translation>
+        <translation>Förenade kungariket</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_system.cpp" line="151"/>
@@ -3699,7 +3699,7 @@ installerade program.</translation>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_system.cpp" line="153"/>
         <source>Azerbaijan</source>
-        <translation>Azerbaijan</translation>
+        <translation>Azerbajdzjan</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_system.cpp" line="154"/>
@@ -3714,7 +3714,7 @@ installerade program.</translation>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_system.cpp" line="156"/>
         <source>Niger</source>
-        <translation>Nigeria</translation>
+        <translation>Niger</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_system.cpp" line="157"/>
@@ -3789,7 +3789,7 @@ installerade program.</translation>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_system.cpp" line="185"/>
         <source>Macau</source>
-        <translation>Macau</translation>
+        <translation>Macao</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_system.cpp" line="192"/>
@@ -3939,7 +3939,7 @@ installerade program.</translation>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_system.cpp" line="581"/>
         <source>This will replace your current virtual 3DS console ID with a new one. Your current virtual 3DS console ID will not be recoverable. This might have unexpected effects in applications. This might fail if you use an outdated config save. Continue?</source>
-        <translation>Detta kommer att ersätta ditt nuvarande virtuella 3DS-konsol-ID med ett nytt. Ditt nuvarande virtuella 3DS-konsol-ID kommer inte att kunna återställas. Detta kan ha oväntade effekter i applikationer. Detta kan misslyckas om du använder en föråldrad konfigurationssparning. Fortsätta?</translation>
+        <translation>Detta ersätter ditt nuvarande virtuella 3DS-konsol-ID med ett nytt. Det gamla ID:t kan inte återställas. Det kan få oväntade följder i program. Åtgärden kanske misslyckas om du använder en föråldrad konfigurationsfil. Vill du fortsätta?</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_system.cpp" line="586"/>
@@ -3951,7 +3951,7 @@ installerade program.</translation>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_system.cpp" line="603"/>
         <source>This will replace your current MAC address with a new one. It is not recommended to do this if you got the MAC address from your real console using the setup tool. Continue?</source>
-        <translation>Detta kommer att ersätta din nuvarande MAC-adress med en ny. Det är inte rekommenderat att göra detta om du fick MAC-adressen från din riktiga konsol med hjälp av installationsverktyget. Fortsätta?</translation>
+        <translation>Detta ersätter din nuvarande MAC-adress med en ny. Det rekommenderas inte om du använder samma konsol för onlinespel på en riktig 3DS.</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_system.cpp" line="622"/>
@@ -3966,7 +3966,7 @@ installerade program.</translation>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_system.cpp" line="658"/>
         <source>Invalid country for console unique data</source>
-        <translation>Ogiltigt land för konsollunikt data</translation>
+        <translation>Ogiltigt land i konsolens unika data</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_system.cpp" line="683"/>
@@ -4001,7 +4001,7 @@ installerade program.</translation>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_system.cpp" line="695"/>
         <source>Status: IO Error</source>
-        <translation>Status: In/ut-fel</translation>
+        <translation>Status: I/O-fel</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_system.cpp" line="697"/>
@@ -4035,8 +4035,8 @@ installerade program.</translation>
         <location filename="../../src/citra_qt/configuration/configure_touch_from_button.ui" line="89"/>
         <source>Click the bottom area to add a point, then press a button to bind.
 Drag points to change position, or double-click table cells to edit values.</source>
-        <translation>Klicka på det nedre området för att lägga till en punkt och tryck sedan på en knapp för att binda.
-Dra punkterna för att ändra position, eller dubbelklicka på tabellcellerna för att redigera värden.</translation>
+        <translation>Klicka i det nedre området för att lägga till en punkt och tryck sedan på en knapp för att koppla den.
+Dra punkterna för att ändra deras position eller dubbelklicka på tabellcellerna för att redigera värdena.</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_touch_from_button.ui" line="113"/>
@@ -4068,7 +4068,7 @@ Dra punkterna för att ändra position, eller dubbelklicka på tabellcellerna f�
     <message>
         <location filename="../../src/citra_qt/configuration/configure_touch_from_button.cpp" line="199"/>
         <source>Enter the name for the new profile.</source>
-        <translation>Ange namnet för nya profilen.</translation>
+        <translation>Ange ett namn för den nya profilen.</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_touch_from_button.cpp" line="210"/>
@@ -4093,7 +4093,7 @@ Dra punkterna för att ändra position, eller dubbelklicka på tabellcellerna f�
     <message>
         <location filename="../../src/citra_qt/configuration/configure_touch_from_button.cpp" line="232"/>
         <source>[press key]</source>
-        <translation>[tryck knapp]</translation>
+        <translation>[tryck på en tangent]</translation>
     </message>
 </context>
 <context>
@@ -4106,7 +4106,7 @@ Dra punkterna för att ändra position, eller dubbelklicka på tabellcellerna f�
     <message>
         <location filename="../../src/citra_qt/configuration/configure_ui.ui" line="25"/>
         <source>Note: Changing language will apply your configuration.</source>
-        <translation>Observera: Om du ändrar språk kommer din konfiguration att tillämpas.</translation>
+        <translation>Obs: När du byter språk tillämpas dina inställningar.</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_ui.ui" line="37"/>
@@ -4121,7 +4121,7 @@ Dra punkterna för att ändra position, eller dubbelklicka på tabellcellerna f�
     <message>
         <location filename="../../src/citra_qt/configuration/configure_ui.ui" line="68"/>
         <source>Application List</source>
-        <translation>Applikationslista</translation>
+        <translation>Programlista</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_ui.ui" line="78"/>
@@ -4147,7 +4147,7 @@ Dra punkterna för att ändra position, eller dubbelklicka på tabellcellerna f�
     <message>
         <location filename="../../src/citra_qt/configuration/configure_ui.ui" line="108"/>
         <source>Row 1 Text</source>
-        <translation>Rad 1-text</translation>
+        <translation>Text på rad 1</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_ui.ui" line="116"/>
@@ -4182,7 +4182,7 @@ Dra punkterna för att ändra position, eller dubbelklicka på tabellcellerna f�
     <message>
         <location filename="../../src/citra_qt/configuration/configure_ui.ui" line="148"/>
         <source>Row 2 Text</source>
-        <translation>Rad 2-text</translation>
+        <translation>Text på rad 2</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_ui.ui" line="191"/>
@@ -4215,12 +4215,12 @@ Dra punkterna för att ändra position, eller dubbelklicka på tabellcellerna f�
     <message>
         <location filename="../../src/citra_qt/configuration/configure_network.ui" line="17"/>
         <source>Discord Presence</source>
-        <translation>Discord Presence</translation>
+        <translation>Discord-närvaro</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_network.ui" line="23"/>
         <source>Show current application in your Discord status</source>
-        <translation>Visa aktuell applikation i din Discord-status</translation>
+        <translation>Visa aktuellt program i din Discord-status</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_network.ui" line="33"/>
@@ -4345,13 +4345,13 @@ Dra punkterna för att ändra position, eller dubbelklicka på tabellcellerna f�
         <location filename="../../src/citra_qt/dumping/dumping_dialog.ui" line="79"/>
         <location filename="../../src/citra_qt/dumping/dumping_dialog.ui" line="146"/>
         <source>Encoder:</source>
-        <translation>Enkodare:</translation>
+        <translation>Kodare:</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/dumping/dumping_dialog.ui" line="113"/>
         <location filename="../../src/citra_qt/dumping/dumping_dialog.ui" line="180"/>
         <source>Bitrate:</source>
-        <translation>Bitfrekvens:</translation>
+        <translation>Bithastighet:</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/dumping/dumping_dialog.ui" line="140"/>
@@ -4382,8 +4382,8 @@ Dra punkterna för att ändra position, eller dubbelklicka på tabellcellerna f�
         <location filename="../../src/citra_qt/dumping/dumping_dialog.cpp" line="87"/>
         <source>Could not find any available %1.
 Please check your FFmpeg installation used for compilation.</source>
-        <translation>Kunde inte hitta någon tillgänglig %1.
-Kontrollera din FFmpeg-installation som användes för kompilering.</translation>
+        <translation>Det gick inte att hitta någon tillgänglig %1.
+Kontrollera den FFmpeg-installation som användes vid kompileringen.</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/dumping/dumping_dialog.cpp" line="178"/>
@@ -4406,946 +4406,951 @@ When run this way, the app may be missing certain functionality such as camera e
 
 It is recommended to instead run Azahar using the `open` command, e.g.:
 `open ./Azahar.app`</source>
-        <translation>Den körbara filen `azahar` körs direkt istället för via Azahar.app-paketet.
+        <translation>Den körbara filen `azahar` startas direkt i stället för via Azahar.app-paketet.
 
-När appen körs på detta sätt kan vissa funktioner, såsom kameraemulering, saknas.
+När appen startas på detta sätt kan vissa funktioner, till exempel kameraemulering, saknas.
 
-Det rekommenderas istället att köra Azahar med kommandot `open`, t.ex.:
+Vi rekommenderar att du i stället startar Azahar med kommandot `open`, till exempel:
 `open ./Azahar.app`</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="629"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="630"/>
         <source>Current Artic traffic speed. Higher values indicate bigger transfer loads.</source>
-        <translation>Aktuell hastighet för Artic-trafiken. Högre värden indikerar större överföringslaster.</translation>
+        <translation>Aktuell hastighet för Artic-trafiken. Högre värden innebär större överföringsmängder.</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="632"/>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="4735"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="633"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="4742"/>
         <source>Current emulation speed. Values higher or lower than 100% indicate emulation is running faster or slower than a 3DS.</source>
         <translation>Aktuell emuleringshastighet. Värden som är högre eller lägre än 100 % indikerar att emuleringen körs snabbare eller långsammare än 3DS.</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="635"/>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="4737"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="636"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="4744"/>
         <source>How many frames per second the app is currently displaying. This will vary from app to app and scene to scene.</source>
         <translation>Hur många bilder per sekund som appen visar för närvarande. Detta varierar från app till app och från scen till scen.</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="639"/>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="4740"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="640"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="4747"/>
         <source>Time taken to emulate a 3DS frame, not counting framelimiting or v-sync. For full-speed emulation this should be at most 16.67 ms.</source>
-        <translation>Tidsåtgång för att emulera en 3DS-bildruta, utan att räkna med framelimiting eller v-sync. För emulering med full hastighet bör detta vara högst 16,67 ms.</translation>
+        <translation>Tiden det tar att emulera en 3DS-bildruta, utan bildfrekvensbegränsning eller vertikal synkronisering (V-sync). Vid full hastighet bör den vara högst 16,67 ms.</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="702"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="703"/>
         <source>Emulated notification LED</source>
         <translation>Emulerad aviserings-LED</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="828"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="829"/>
         <source>Clear Recent Files</source>
-        <translation>Töm senaste filer</translation>
+        <translation>Rensa listan över senaste filer</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="1379"/>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="4187"/>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="4286"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="1380"/>
+        <source>Pause emulation to advance frames</source>
+        <translation>Pausa emuleringen för att gå fram bildruta för bildruta</translation>
+    </message>
+    <message>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="1386"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="4194"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="4293"/>
         <source>Continue</source>
         <translation>Fortsätt</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="1381"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="1388"/>
         <source>Pause</source>
         <translation>Pausa</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="1428"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="1435"/>
         <source>Azahar is running an application</source>
         <extracomment>TRANSLATORS: This string is shown to the user to explain why Citra needs to prevent the computer from sleeping</extracomment>
-        <translation>Azahar kör en applikation</translation>
+        <translation>Azahar kör ett program</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="1500"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="1507"/>
         <source>Invalid application format</source>
-        <translation>Ogiltigt applikationsformat</translation>
+        <translation>Ogiltigt programformat</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="1502"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="1509"/>
         <source>The application file format not supported.&lt;br&gt;Please make sure you are using one of the compatible file formats:&lt;ul&gt;&lt;li&gt;Cartridge images: &lt;b&gt;.cci/.zcci/.bcci/.3ds&lt;/b&gt;&lt;/li&gt;&lt;li&gt;Installable archives: &lt;b&gt;.cia/.zcia/.bcia&lt;/b&gt;&lt;/li&gt;&lt;li&gt;Homebrew titles: &lt;b&gt;.3dsx/.z3dsx&lt;/b&gt;&lt;/li&gt;&lt;li&gt;NCCH containers: &lt;b&gt;.cxi/.zcxi/.bcxi/.app&lt;/b&gt;&lt;/li&gt;&lt;li&gt;ELF files: &lt;b&gt;.elf/.axf&lt;/b&gt;&lt;/li&gt;&lt;/ul&gt;</source>
         <translation>Programfilformatet stöds inte.&lt;br&gt;Kontrollera att du använder ett av de kompatibla filformaten:&lt;ul&gt;&lt;li&gt;Spelavbildningar: &lt;b&gt;.cci/.zcci/.bcci/.3ds&lt;/b&gt;&lt;/li&gt;&lt;li&gt;Installerbara arkiv: &lt;b&gt;.cia/.zcia/.bcia&lt;/b&gt;&lt;/li&gt;&lt;li&gt;Homebrew-titlar: &lt;b&gt;.3dsx/.z3dsx&lt;/b&gt;&lt;/li&gt;&lt;li&gt;NCCH-behållare: &lt;b&gt;.cxi/.zcxi/.bcxi/.app&lt;/b&gt;&lt;/li&gt;&lt;li&gt;ELF-filer: &lt;b&gt;.elf/.axf&lt;/b&gt;&lt;/li&gt;&lt;/ul&gt;</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="1521"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="1528"/>
         <source>Encrypted application</source>
-        <translation>Krypterad applikation</translation>
+        <translation>Krypterat program</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="1522"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="1529"/>
         <source>Encrypted applications are not supported.&lt;br/&gt;&lt;a href=&apos;https://azahar-emu.org/blog/game-loading-changes/&apos;&gt;Please check our blog for more info.&lt;/a&gt;</source>
         <translation>Krypterade program stöds inte.&lt;br/&gt;&lt;a href=&apos;https://azahar-emu.org/blog/game-loading-changes/&apos;&gt;Mer information finns i vårt blogginlägg.&lt;/a&gt;</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="1533"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="1540"/>
         <source>Unsupported application</source>
-        <translation>Applikation som inte stöds</translation>
+        <translation>Program som inte stöds</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="1534"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="1541"/>
         <source>GBA Virtual Console is not supported by Azahar.</source>
         <translation>GBA Virtual Console stöds inte av Azahar.</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="1539"/>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="4244"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="1546"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="4251"/>
         <source>Artic Server</source>
         <translation>Artic-server</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="1546"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="1553"/>
         <source>Invalid system mode</source>
         <translation>Ogiltigt systemläge</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="1547"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="1554"/>
         <source>New 3DS exclusive applications cannot be loaded without enabling the New 3DS mode.</source>
-        <translation>Nya 3DS-exklusiva applikationer kan inte läsas in utan att aktivera Ny 3DS-läget.</translation>
+        <translation>Program som är exklusiva för New 3DS kan inte läsas in utan att New 3DS-läget är aktiverat.</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="1551"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="1558"/>
         <source>Generic load error</source>
         <translation>Allmänt inläsningsfel</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="1552"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="1559"/>
         <source>A generic load error occurred while loading the application.&lt;br/&gt;Please check the log for more details.</source>
         <translation>Ett allmänt inläsningsfel inträffade när programmet lästes in.&lt;br/&gt;Läs loggen för mer information.</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="1556"/>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="1562"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="1563"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="1569"/>
         <source>Error applying patches</source>
         <translation>Fel vid tillämpning av programfixar</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="1557"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="1564"/>
         <source>A generic error occurred while applying a patch to the application.&lt;br/&gt;Please check the log for more details.</source>
-        <translation>Ett allmänt fel inträffade när en programfix tillämpades på programmet.&lt;br/&gt;Läs loggen för mer information.</translation>
+        <translation>Ett allmänt fel inträffade när en korrigeringsfil tillämpades på programmet.&lt;br/&gt;Läs loggen för mer information.</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="1563"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="1570"/>
         <source>Failed to apply a patch because it is designed for a different application.&lt;br/&gt;Please make sure you are using the patches for the right application, region and version.</source>
-        <translation>Det gick inte att tillämpa en programfix eftersom den är avsedd för ett annat program.&lt;br/&gt;Kontrollera att du använder programfixar för rätt program, region och version.</translation>
+        <translation>Det gick inte att använda korrigeringsfilen eftersom den är avsedd för ett annat program.&lt;br/&gt;Kontrollera att du använder korrigeringsfiler för rätt program, region och version.</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="1569"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="1576"/>
         <source>Error while loading application</source>
         <translation>Fel vid inläsning av program</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="1570"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="1577"/>
         <source>An unknown error occurred.&lt;br/&gt;Please see the log for more details.</source>
         <translation>Ett okänt fel inträffade.&lt;br/&gt;Läs loggen för mer information.</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="1601"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="1608"/>
         <source>CIA must be installed before usage</source>
         <translation>CIA måste installeras före användning</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="1602"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="1609"/>
         <source>Before using this CIA, you must install it. Do you want to install it now?</source>
         <translation>Innan du använder denna CIA måste du installera den. Vill du installera den nu?</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="1926"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="1933"/>
         <source>Quick Load</source>
         <translation>Snabbinläsning</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="1927"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="1934"/>
         <source>Quick Save</source>
         <translation>Snabbsparning</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="1929"/>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="1930"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="1936"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="1937"/>
         <source>Slot %1</source>
         <translation>Plats %1</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="1943"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="1950"/>
         <source>Quick Save - %1</source>
         <translation>Snabbsparning: %1</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="1944"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="1951"/>
         <source>Quick Load - %1</source>
         <translation>Snabbinläsning: %1</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="1947"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="1954"/>
         <source>Slot %1 - %2</source>
-        <translation>Plats %1 till %2</translation>
+        <translation>Plats %1 – %2</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="2052"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="2059"/>
         <source>Error Opening %1 Folder</source>
-        <translation>Fel vid öppning av mappen %1</translation>
+        <translation>Fel när %1-mappen öppnades</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="2053"/>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="2388"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="2060"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="2395"/>
         <source>Folder does not exist!</source>
         <translation>Mappen finns inte!</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="2063"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="2070"/>
         <source>Remove Play Time Data</source>
         <translation>Ta bort data om speltid</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="2063"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="2070"/>
         <source>Reset play time?</source>
         <translation>Återställ speltid?</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="2187"/>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="2191"/>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="2197"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="2194"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="2198"/>
         <location filename="../../src/citra_qt/citra_qt.cpp" line="2204"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="2211"/>
         <source>Create Shortcut</source>
         <translation>Skapa genväg</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="2188"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="2195"/>
         <source>Do you want to launch the application in fullscreen?</source>
-        <translation>Vill du starta applikationen i helskärm?</translation>
+        <translation>Vill du starta programmet i helskärm?</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="2192"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="2199"/>
         <source>Successfully created a shortcut to %1</source>
-        <translation>Skapade framgångsrikt en genväg till %1</translation>
-    </message>
-    <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="2198"/>
-        <source>This will create a shortcut to the current AppImage. This may not work well if you update. Continue?</source>
-        <translation>Detta kommer att skapa en genväg till den aktuella AppImage. Detta kanske inte fungerar så bra om du uppdaterar. Fortsätta?</translation>
+        <translation>En genväg till %1 har skapats</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/citra_qt.cpp" line="2205"/>
+        <source>This will create a shortcut to the current AppImage. This may not work well if you update. Continue?</source>
+        <translation>En genväg till den aktuella AppImage-filen skapas. Den kanske inte fungerar som väntat om du uppdaterar. Fortsätta?</translation>
+    </message>
+    <message>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="2212"/>
         <source>Failed to create a shortcut to %1</source>
         <translation>Misslyckades med att skapa en genväg till %1</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="2224"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="2231"/>
         <source>Create Icon</source>
         <translation>Skapa ikon</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="2225"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="2232"/>
         <source>Cannot create icon file. Path &quot;%1&quot; does not exist and cannot be created.</source>
         <translation>Det går inte att skapa en ikonfil. Sökvägen &quot;%1&quot; finns inte och kan inte skapas.</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="2335"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="2342"/>
         <source>Dumping...</source>
         <translation>Dumpar…</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="2335"/>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="2698"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="2342"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="2705"/>
         <source>Cancel</source>
         <translation>Avbryt</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="2357"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="2364"/>
         <source>Could not dump base RomFS.
 Refer to the log for details.</source>
         <translation>Kunde inte dumpa RomFS-basen.
 Se loggen för mer information.</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="2388"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="2395"/>
         <source>Error Opening %1</source>
         <translation>Fel vid öppning av %1</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="2395"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="2402"/>
         <source>Select Directory</source>
         <translation>Välj katalog</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="2419"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="2426"/>
         <source>Properties</source>
         <translation>Egenskaper</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="2420"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="2427"/>
         <source>The application properties could not be loaded.</source>
-        <translation>Applikationsegenskaperna kunde inte läsas in.</translation>
+        <translation>Programegenskaperna kunde inte läsas in.</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="2430"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="2437"/>
         <source>3DS Executable</source>
-        <translation>3DS-körbar fil</translation>
+        <translation>Körbar 3DS-fil</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="2431"/>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="2545"/>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="3216"/>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="3449"/>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="3564"/>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="3676"/>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="3718"/>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="3762"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="2438"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="2552"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="3223"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="3456"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="3571"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="3683"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="3725"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="3769"/>
         <source>All Files</source>
         <translation>Alla filer</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="2433"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="2440"/>
         <source>Load File</source>
         <translation>Läs in fil</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="2445"/>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="2526"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="2452"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="2533"/>
         <source>Set Up System Files</source>
         <translation>Konfigurera systemfiler</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="2450"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="2457"/>
         <source>&lt;p&gt;Azahar needs console unique data and firmware files from a real console to be able to use some of its features.&lt;br&gt;Such files and data can be set up with the &lt;a href=https://github.com/azahar-emu/ArticSetupTool&gt;Azahar Artic Setup Tool&lt;/a&gt;&lt;br&gt;Notes:&lt;ul&gt;&lt;li&gt;&lt;b&gt;This operation will install console unique data to Azahar, do not share your user or nand folders&lt;br&gt;after performing the setup process!&lt;/b&gt;&lt;/li&gt;&lt;li&gt;While doing the setup process, Azahar will link to the console running the setup tool. You can unlink the&lt;br&gt;console later from the System tab in the emulator configuration menu.&lt;/li&gt;&lt;li&gt;Do not go online with both Azahar and your 3DS console at the same time after setting up system files,&lt;br&gt;as it could cause issues.&lt;/li&gt;&lt;li&gt;Old 3DS setup is needed for the New 3DS setup to work (doing both setup modes is recommended).&lt;/li&gt;&lt;li&gt;Both setup modes will work regardless of the model of the console running the setup tool.&lt;/li&gt;&lt;/ul&gt;&lt;hr&gt;&lt;/p&gt;</source>
-        <translation>&lt;p&gt;Azahar behöver konsolunika data och firmware-filer från en riktig konsol för att kunna använda vissa av dess funktioner. &lt;br&gt;Sådana filer och data kan konfigureras med &lt;a href=https://github.com/azahar-emu/ArticSetupTool&gt;Azahar Artic Setup Tool &lt;/a&gt;&lt;br&gt;Observera:&lt;ul&gt;&lt;li&gt;&lt;b&gt; Den här åtgärden installerar konsolunika data till Azahar, dela inte dina användar- eller nand-mappar&lt;br&gt; efter att du har utfört installationsprocessen!&lt;/b&gt;&lt;/li&gt;&lt;li&gt; Under installationsprocessen kommer Azahar att länkas till den konsol som kör installationsverktyget. Du kan koppla bort &lt;br&gt;konsolen senare från fliken System i emulatorns konfigurationsmeny. &lt;/li&gt;&lt;li&gt;Gå inte online med både Azahar och din 3DS-konsol samtidigt efter att du har konfigurerat systemfiler, &lt;br&gt;eftersom det kan orsaka problem.&lt;/li&gt;&lt;li&gt; En installation av den gamla 3DS:en behövs för att installationen av den nya 3DS:en ska fungera (vi rekommenderar att du gör båda installationslägena).&lt;/li&gt;&lt;li&gt; Båda installationslägena fungerar oavsett vilken konsolmodell som kör installationsverktyget.&lt;/li&gt;&lt;/ul&gt;&lt;hr&gt;&lt;/p&gt;</translation>
+        <translation>&lt;p&gt;Azahar behöver unika konsoldata och firmwarefiler från en riktig konsol för att kunna använda vissa funktioner.&lt;br&gt;Sådana filer och data kan konfigureras med &lt;a href=https://github.com/azahar-emu/ArticSetupTool&gt;Azahar Artic Setup Tool&lt;/a&gt;&lt;br&gt;Obs:&lt;ul&gt;&lt;li&gt;&lt;b&gt;Den här åtgärden installerar konsolspecifika data i Azahar. Dela inte dina användar- eller NAND-mappar&lt;br&gt;efter konfigurationen!&lt;/b&gt;&lt;/li&gt;&lt;li&gt;Under konfigurationen ansluter Azahar till konsolen där verktyget körs. Du kan koppla från konsolen senare&lt;br&gt;under fliken System i emulatorns inställningar.&lt;/li&gt;&lt;li&gt;Använd inte Azahar och din 3DS-konsol online samtidigt efter att systemfilerna har konfigurerats,&lt;br&gt;eftersom det kan orsaka problem.&lt;/li&gt;&lt;li&gt;Du måste konfigurera en äldre 3DS-modell först för att konfigurationen av en nyare 3DS-modell ska fungera (vi rekommenderar att du konfigurerar båda).&lt;/li&gt;&lt;li&gt;Båda konfigurationslägena fungerar oavsett modell på konsolen som kör konfigurationsverktyget.&lt;/li&gt;&lt;/ul&gt;&lt;hr&gt;&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="2469"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="2476"/>
         <source>Enter Azahar Artic Setup Tool address:</source>
         <translation>Ange adressen till Azahar Artic Setup Tool:</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="2476"/>
-        <source>Choose setup mode:</source>
-        <translation>Välj installationsläge:</translation>
-    </message>
-    <message>
         <location filename="../../src/citra_qt/citra_qt.cpp" line="2483"/>
+        <source>Choose setup mode:</source>
+        <translation>Välj konfigurationsläge:</translation>
+    </message>
+    <message>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="2490"/>
         <source>New 3DS setup</source>
-        <translation>New 3DS-konfiguration</translation>
+        <translation>Konfiguration för New 3DS</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="2484"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="2491"/>
         <source>Old 3DS setup</source>
-        <translation>Old 3DS-konfiguration</translation>
+        <translation>Konfiguration för äldre 3DS</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="2492"/>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="2505"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="2499"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="2512"/>
         <source>Setup is possible.</source>
         <translation>Konfiguration är möjlig.</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="2495"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="2502"/>
         <source>Old 3DS setup is required first.</source>
-        <translation>Gammal 3DS-konfiguration krävs först.</translation>
+        <translation>Konfiguration av äldre 3DS krävs först.</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="2499"/>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="2510"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="2506"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="2517"/>
         <source>Setup completed.</source>
         <translation>Konfigurationen är färdig.</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="2527"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="2534"/>
         <source>The system files for the selected mode are already set up.
 Reinstall the files anyway?</source>
         <translation>Systemfilerna för det valda läget är redan konfigurerade.
 Installera om filerna i alla fall?</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="2544"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="2551"/>
         <source>Load Files</source>
         <translation>Läs in filer</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="2545"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="2552"/>
         <source>3DS Installation File</source>
         <translation>3DS-installationsfil</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="2558"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="2565"/>
         <source>Connect to Artic Base</source>
         <translation>Anslut till Artic Base</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="2559"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="2566"/>
         <source>Enter Artic Base server address:</source>
-        <translation>Ange Artic Base-serveradress:</translation>
+        <translation>Ange Artic Base-serverns adress:</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="2604"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="2611"/>
         <source>%1 has been installed successfully.</source>
         <translation>%1 har installerats.</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="2607"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="2614"/>
         <source>Unable to open File</source>
         <translation>Kunde inte öppna filen</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="2608"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="2615"/>
         <source>Could not open %1</source>
         <translation>Kunde inte öppna %1</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="2612"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="2619"/>
         <source>Installation aborted</source>
         <translation>Installationen avbröts</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="2613"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="2620"/>
         <source>The installation of %1 was aborted. Please see the log for more details</source>
         <translation>Installationen av %1 avbröts. Se loggen för mer information</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="2617"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="2624"/>
         <source>Invalid File</source>
         <translation>Ogiltig fil</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="2617"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="2624"/>
         <source>%1 is not a valid CIA</source>
-        <translation>%1 är inte en giltig CIA</translation>
+        <translation>%1 är inte en giltig CIA-fil</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="2620"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="2627"/>
         <source>CIA Encrypted</source>
-        <translation>CIA-krypterad</translation>
+        <translation>CIA-filen är krypterad</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="2621"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="2628"/>
         <source>Your CIA file is encrypted.&lt;br/&gt;&lt;a href=&apos;https://azahar-emu.org/blog/game-loading-changes/&apos;&gt;Please check our blog for more info.&lt;/a&gt;</source>
         <translation>Din CIA-fil är krypterad.&lt;br/&gt;&lt;a href=&apos;https://azahar-emu.org/blog/game-loading-changes/&apos;&gt;Se bloggen för mer information.&lt;/a&gt;</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="2627"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="2634"/>
         <source>Unable to find File</source>
         <translation>Det går inte att hitta filen</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="2628"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="2635"/>
         <source>Could not find %1</source>
         <translation>Kunde inte hitta %1</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="2641"/>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="2644"/>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="2649"/>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="2652"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="2648"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="2651"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="2656"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="2659"/>
         <source>Z3DS Compression</source>
         <translation>Z3DS-komprimering</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="2642"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="2649"/>
         <source>Failed to compress some files, check log for details.</source>
-        <translation>Misslyckades med att komprimera några filer. Kontrollera loggen.</translation>
+        <translation>Det gick inte att komprimera några filer. Läs loggen för mer information.</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="2645"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="2652"/>
         <source>Failed to decompress some files, check log for details.</source>
-        <translation>Misslyckades med att packa upp några filer. Kontrollera loggen.</translation>
+        <translation>Det gick inte att dekomprimera vissa filer. Läs loggen för mer information.</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="2650"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="2657"/>
         <source>All files have been compressed successfully.</source>
         <translation>Alla filer har komprimerats utan problem.</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="2653"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="2660"/>
         <source>All files have been decompressed successfully.</source>
         <translation>Alla filer har packats upp utan problem.</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="2664"/>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="2667"/>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="2672"/>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="2675"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="2671"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="2674"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="2679"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="2682"/>
         <source>Bundle File</source>
         <translation>Paketfil</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="2665"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="2672"/>
         <source>Failed to create the bundle, check log for details.</source>
         <translation>Det gick inte att skapa paketet. Läs loggen för mer information.</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="2668"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="2675"/>
         <source>Failed to extract the bundle, check log for details.</source>
         <translation>Det gick inte att extrahera paketet. Läs loggen för mer information.</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="2673"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="2680"/>
         <source>Bundle has been created successfully.</source>
         <translation>Paketet har skapats.</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="2676"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="2683"/>
         <source>Bundle has been extracted successfully.</source>
         <translation>Paketet har extraherats.</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="2698"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="2705"/>
         <source>Uninstalling &apos;%1&apos;...</source>
-        <translation>Avinstallation av &quot;%1&quot;…</translation>
+        <translation>Avinstallerar ”%1”…</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="2734"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="2741"/>
         <source>Failed to uninstall &apos;%1&apos;.</source>
         <translation>Misslyckades med att avinstallera &quot;%1&quot;.</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="2737"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="2744"/>
         <source>Successfully uninstalled &apos;%1&apos;.</source>
-        <translation>Avinstallationen av &quot;%1&quot; har lyckats.</translation>
+        <translation>”%1” har avinstallerats.</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="2751"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="2758"/>
         <source>File not found</source>
         <translation>Filen hittades inte</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="2752"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="2759"/>
         <source>File &quot;%1&quot; not found</source>
         <translation>Filen &quot;%1&quot; hittades inte</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="3120"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="3127"/>
         <source>Savestates</source>
         <translation>Sparade tillstånd</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="3121"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="3128"/>
         <source>Warning: Savestates are NOT a replacement for in-application saves, and are not meant to be reliable.
 
 Use at your own risk!</source>
-        <translation>Varning: Sparade tillstånd är INTE en ersättning för sparningar i applikationer och är inte avsedda att vara tillförlitliga.
+        <translation>Varning: Sparade tillstånd ersätter INTE sparningar som görs i programmet och är inte avsedda att vara tillförlitliga.
 
 Använd på egen risk!</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="3203"/>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="3209"/>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="3235"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="3210"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="3216"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="3242"/>
         <source>Error opening amiibo data file</source>
-        <translation>Fel vid öppning av amiibo datafil</translation>
+        <translation>Fel vid öppning av amiibo-datafil</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="3204"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="3211"/>
         <source>A tag is already in use.</source>
         <translation>En tagg är redan i bruk.</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="3210"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="3217"/>
         <source>Application is not looking for amiibos.</source>
-        <translation>Applikationen letar inte efter amiibos.</translation>
+        <translation>Programmet letar inte efter amiibo.</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="3215"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="3222"/>
         <source>Amiibo File</source>
         <translation>Amiibo-fil</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="3217"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="3224"/>
         <source>Load Amiibo</source>
-        <translation>Läs in Amiibo</translation>
+        <translation>Läs in amiibo</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="3236"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="3243"/>
         <source>Unable to open amiibo file &quot;%1&quot; for reading.</source>
-        <translation>Det gick inte att öppna amiibo-filen &quot;%1&quot; för läsning.</translation>
+        <translation>Det gick inte att öppna amiibo-filen ”%1” för läsning.</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="3341"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="3348"/>
         <source>Record Movie</source>
         <translation>Spela in film</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="3341"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="3348"/>
         <source>Movie recording cancelled.</source>
-        <translation>Filminspelning avbruten.</translation>
+        <translation>Videoinspelningen avbröts.</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="3354"/>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="3375"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="3361"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="3382"/>
         <source>Movie Saved</source>
         <translation>Filmen sparades</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="3355"/>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="3375"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="3362"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="3382"/>
         <source>The movie is successfully saved.</source>
         <translation>Filmen sparades.</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="3392"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="3399"/>
         <source>Application will unpause</source>
-        <translation>Applikationen kommer att återupptas</translation>
+        <translation>Programmet återupptas</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="3393"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="3400"/>
         <source>The application will be unpaused, and the next frame will be captured. Is this okay?</source>
-        <translation>Applikationen kommer att återupptas och nästa bildruta kommer att fångas. Är det här okej?</translation>
+        <translation>Programmet återupptas och nästa bildruta fångas. Vill du fortsätta?</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="3404"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="3411"/>
         <source>Invalid Screenshot Directory</source>
         <translation>Ogiltig katalog för skärmbilder</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="3405"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="3412"/>
         <source>Cannot create specified screenshot directory. Screenshot path is set back to its default value.</source>
         <translation>Det går inte att skapa angiven skärmbildskatalog. Sökvägen för skärmbilder återställs till sitt standardvärde.</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="3447"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="3454"/>
         <source>Load 3DS ROM Files</source>
-        <translation>Läs in 3DS ROM-filer</translation>
+        <translation>Läs in 3DS-ROM-filer</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="3448"/>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="3675"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="3455"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="3682"/>
         <source>3DS ROM Files</source>
         <translation>3DS-ROM-filer</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="3483"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="3490"/>
         <source>3DS Compressed ROM File</source>
         <translation>Komprimerad 3DS-ROM-fil</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="3485"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="3492"/>
         <source>Save 3DS Compressed ROM File</source>
-        <translation>Spara komprimerad 3DS ROM-fil</translation>
+        <translation>Spara komprimerad 3DS-ROM-fil</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="3493"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="3500"/>
         <source>Select Output 3DS Compressed ROM Folder</source>
-        <translation>Välj utdatamapp för 3DS-komprimerad ROM</translation>
+        <translation>Välj utdatamapp för komprimerade 3DS-ROM-filer</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="3562"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="3569"/>
         <source>Load 3DS Compressed ROM Files</source>
-        <translation>Läs in 3DS-komprimerade ROM-filer</translation>
+        <translation>Läs in komprimerade 3DS-ROM-filer</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="3563"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="3570"/>
         <source>3DS Compressed ROM Files</source>
         <translation>Komprimerade 3DS-ROM-filer</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="3597"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="3604"/>
         <source>3DS ROM File</source>
         <translation>3DS-ROM-fil</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="3601"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="3608"/>
         <source>Save 3DS ROM File</source>
-        <translation>Spara 3DS ROM-fil</translation>
+        <translation>Spara 3DS-ROM-fil</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="3607"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="3614"/>
         <source>Select Output 3DS ROM Folder</source>
-        <translation>Välj utdatamapp för 3DS ROM</translation>
+        <translation>Välj målmapp för 3DS-ROM-filer</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="3674"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="3681"/>
         <source>Load Main 3DS ROM File</source>
         <translation>Läs in huvudfilen för 3DS-ROM</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="3705"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="3712"/>
         <source>3DS Bundle ROM File</source>
         <translation>3DS-ROM-paketfil</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="3709"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="3716"/>
         <source>Select Output 3DS Bundled ROM File</source>
         <translation>Välj 3DS-ROM-paketfil att spara</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="3716"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="3723"/>
         <source>Load CIA File Dependencies</source>
         <translation>Läs in CIA-filberoenden</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="3717"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="3724"/>
         <source>3DS CIA Files</source>
         <translation>3DS-CIA-filer</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="3761"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="3768"/>
         <source>Select 3DS Bundle File</source>
         <translation>Välj 3DS-paketfil</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="3762"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="3769"/>
         <source>3DS Bundle Files</source>
         <translation>3DS-paketfiler</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="3785"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="3792"/>
         <source>Select output folder</source>
         <translation>Välj målmapp</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="3808"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="3815"/>
         <source>Video dumping is not yet supported when using the Vulkan renderer.</source>
         <translation>Videodumpning stöds ännu inte när Vulkan-renderaren används.</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="3811"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="3818"/>
         <source>Because of this, using video dumping on macOS is not currently possible.</source>
         <translation>Därför går det för närvarande inte att använda videodumpning på macOS.</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="3821"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="3828"/>
         <source>Video dumping is not yet supported when using the Software renderer.</source>
         <translation>Videodumpning stöds ännu inte när mjukvarurenderaren används.</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="3850"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="3857"/>
         <source>Could not start video dumping.&lt;br&gt;Please ensure that the video encoder is configured correctly.&lt;br&gt;Refer to the log for details.</source>
         <translation>Det gick inte att starta videodumpningen.&lt;br&gt;Kontrollera att videokodaren är korrekt konfigurerad.&lt;br&gt;Se loggen för mer information.</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="3898"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="3905"/>
         <source>Recording %1</source>
         <translation>Spelar in %1</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="3902"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="3909"/>
         <source>Playing %1 / %2</source>
         <translation>Spelar %1 / %2</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="3906"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="3913"/>
         <source>Movie Finished</source>
         <translation>Filmen är färdig</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="3924"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="3931"/>
         <source>(Accessing SharedExtData)</source>
         <translation>(Åtkomst till SharedExtData)</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="3926"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="3933"/>
         <source>(Accessing SystemSaveData)</source>
         <translation>(Åtkomst till SystemSaveData)</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="3928"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="3935"/>
         <source>(Accessing BossExtData)</source>
         <translation>(Åtkomst till BossExtData)</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="3930"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="3937"/>
         <source>(Accessing ExtData)</source>
         <translation>(Åtkomst till ExtData)</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="3932"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="3939"/>
         <source>(Accessing SaveData)</source>
         <translation>(Åtkomst till SaveData)</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="3963"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="3970"/>
         <source>Artic Traffic: %1 %2%3</source>
         <translation>Artic-trafik: %1 %2%3</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="3968"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="3975"/>
         <source>Speed: %1%</source>
         <translation>Hastighet: %1 %</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="3970"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="3977"/>
         <source>Speed: %1% / %2%</source>
         <translation>Hastighet: %1 % / %2 %</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="3974"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="3981"/>
         <source>App: %1 FPS</source>
         <translation>App: %1 bilder/s</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="3977"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="3984"/>
         <source>Frame: %1 ms (GPU: [CMD: %2 ms, SWP: %3 ms], IPC: %4 ms, SVC: %5 ms, Rem: %6 ms)</source>
         <translation>Bildruta: %1 ms (GPU: [CMD: %2 ms, SWP: %3 ms], IPC: %4 ms, SVC: %5 ms, Rem: %6 ms)</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="3986"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="3993"/>
         <source>Frame: %1 ms</source>
         <translation>Bildruta: %1 ms</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="4074"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="4081"/>
         <source>VOLUME: MUTE</source>
         <translation>VOLYM: TYST</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="4077"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="4084"/>
         <source>VOLUME: %1%</source>
         <comment>Volume percentage (e.g. 50%)</comment>
         <translation>VOLYM: %1 %</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="4153"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="4160"/>
         <source>An exception occurred</source>
         <translation>Ett undantag inträffade</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="4154"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="4161"/>
         <source>An invalid memory access occurred</source>
         <translation>En ogiltig minnesåtkomst inträffade</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="4162"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="4169"/>
         <source>An exception occurred while executing the emulated application.</source>
         <translation>Ett undantag inträffade när det emulerade programmet kördes.</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="4163"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="4170"/>
         <source>An invalid memory access occurred while executing the emulated application.</source>
         <translation>En ogiltig minnesåtkomst inträffade när det emulerade programmet kördes.</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="4179"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="4186"/>
         <source>Ignore for this Session</source>
-        <translation>Ignorera för denna session</translation>
+        <translation>Ignorera under den här sessionen</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="4191"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="4198"/>
         <source>Stop Emulation</source>
-        <translation>Stoppa emulering</translation>
+        <translation>Stoppa emuleringen</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="4225"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="4232"/>
         <source>%1 is missing. Please &lt;a href=&apos;https://github.com/azahar-emu/azahar/wiki/Dumping-System-Files&apos;&gt;dump your system archives&lt;/a&gt;.&lt;br/&gt;Continuing emulation may result in crashes and bugs.</source>
         <translation>%1 saknas. &lt;a href=&apos;https://github.com/azahar-emu/azahar/wiki/Dumping-System-Files&apos;&gt;Dumpa dina systemarkiv&lt;/a&gt;.&lt;br/&gt;Om emuleringen fortsätter kan det leda till krascher och fel.</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="4232"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="4239"/>
         <source>A system archive</source>
         <translation>Ett systemarkiv</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="4235"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="4242"/>
         <source>System Archive Not Found</source>
         <translation>Systemarkiv hittades inte</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="4236"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="4243"/>
         <source>System Archive Missing</source>
         <translation>Systemarkiv saknas</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="4239"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="4246"/>
         <source>Save/load Error</source>
-        <translation>Fel vid spara/läs in</translation>
+        <translation>Fel vid sparning eller inläsning</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="4240"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="4247"/>
         <source>The savestate could not be created or restored.&lt;br/&gt;&lt;br/&gt;%1</source>
-        <translation>Det gick inte att skapa eller återställa snabbsparningen.&lt;br/&gt;&lt;br/&gt;%1</translation>
+        <translation>Det gick inte att skapa eller återställa det sparade tillståndet.&lt;br/&gt;&lt;br/&gt;%1</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="4251"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="4258"/>
         <source>Shader Cache Crash</source>
         <translation>Krasch i shadercachen</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="4253"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="4260"/>
         <source>Azahar closed unexpectedly the last time it built the Vulkan shader cache of the current title. The graphics driver may have crashed on one of the cached shaders, and continuing may crash it again.&lt;br/&gt;&lt;br/&gt;To reset the shader cache, right-click the application in the game list and select &lt;b&gt;Disk Shader Cache &amp;gt; Delete Vulkan Shader Cache&lt;/b&gt;.</source>
         <translation>Azahar stängdes oväntat förra gången emulatorn byggde Vulkan-shadercachen för det aktuella spelet. Grafikdrivrutinen kan ha kraschat på grund av en shader i cachen och kan krascha igen om du fortsätter.&lt;br/&gt;&lt;br/&gt;Återställ shadercachen genom att högerklicka på spelet i spellistan och välja &lt;b&gt;Shadercache på disk &amp;gt; Ta bort Vulkan-shadercache&lt;/b&gt;.</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="4258"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="4265"/>
         <source>Shader cache crash</source>
         <translation>Krasch i shadercachen</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="4261"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="4268"/>
         <source>Savestate version mismatch</source>
-        <translation>Versionerna av sparat tillstånd matchar inte</translation>
+        <translation>Versionen av det sparade tillståndet stämmer inte</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="4262"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="4269"/>
         <source>Could not load savestate because it was created on a different Azahar version:&lt;br/&gt;&lt;b&gt;Azahar %1&lt;/b&gt;.&lt;br/&gt;&lt;br/&gt;Please read our blog entry &lt;a href=&apos;https://azahar-emu.org/blog/understanding-save-states/&apos;&gt;understanding savestates&lt;/a&gt; for more information.&lt;br/&gt;&lt;br/&gt;To recover your progress, downgrade to &lt;b&gt;Azahar %1&lt;/b&gt;, load this savestate and use the application&apos;s built-in save functionality.</source>
         <translation>Det gick inte att läsa in det sparade tillståndet eftersom det skapades med en annan Azahar-version:&lt;br/&gt;&lt;b&gt;Azahar %1&lt;/b&gt;.&lt;br/&gt;&lt;br/&gt;Läs vårt blogginlägg &lt;a href=&apos;https://azahar-emu.org/blog/understanding-save-states/&apos;&gt;om att förstå sparade tillstånd&lt;/a&gt; för mer information.&lt;br/&gt;&lt;br/&gt;För att återställa dina framsteg, nedgradera till &lt;b&gt;Azahar %1&lt;/b&gt;, läs in detta sparade tillstånd och använd programmets inbyggda sparfunktion.</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="4272"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="4279"/>
         <source>Fatal Error</source>
-        <translation>Ödesdigert fel</translation>
+        <translation>Allvarligt fel</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="4273"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="4280"/>
         <source>A fatal error occurred. Check the log for details.&lt;br/&gt;Continuing emulation may result in crashes and bugs.</source>
         <translation>Ett allvarligt fel inträffade. Läs loggen för mer information.&lt;br/&gt;Om emuleringen fortsätter kan det leda till krascher och fel.</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="4276"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="4283"/>
         <source>Fatal Error encountered</source>
         <translation>Allvarligt fel uppstod</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="4289"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="4296"/>
         <source>Quit Application</source>
-        <translation>Avsluta applikation</translation>
+        <translation>Avsluta program</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="4303"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="4310"/>
         <source>OK</source>
-        <translation>Ok</translation>
+        <translation>OK</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="4326"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="4333"/>
         <source>Would you like to exit now?</source>
         <translation>Vill du avsluta nu?</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="4424"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="4431"/>
         <source>The application is still running. Would you like to stop emulation?</source>
-        <translation>Applikationen körs fortfarande. Vill du stoppa emuleringen?</translation>
+        <translation>Programmet körs fortfarande. Vill du stoppa emuleringen?</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="4609"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="4616"/>
         <source>Playback Completed</source>
         <translation>Uppspelningen är färdig</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="4609"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="4616"/>
         <source>Movie playback completed.</source>
-        <translation>Uppspelning av film slutförd.</translation>
+        <translation>Filmuppspelningen är klar.</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="4619"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="4626"/>
         <source>Update Available</source>
         <translation>Uppdatering tillgänglig</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="4623"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="4630"/>
         <source>Update %1 for Azahar is available.
 Would you like to download it?</source>
         <translation>Uppdatering %1 för Azahar finns tillgänglig.
-Vill du hämta ner den?</translation>
+Vill du hämta den?</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="4659"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="4666"/>
         <source>Primary Window</source>
         <translation>Primärt fönster</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/citra_qt.cpp" line="4661"/>
+        <location filename="../../src/citra_qt/citra_qt.cpp" line="4668"/>
         <source>Secondary Window</source>
         <translation>Sekundärt fönster</translation>
     </message>
@@ -5378,7 +5383,7 @@ Vill du hämta ner den?</translation>
     <message>
         <location filename="../../src/citra_qt/debugger/graphics/graphics_cmdlists.cpp" line="185"/>
         <source>Pica Command List</source>
-        <translation>Pica kommandolista</translation>
+        <translation>Pica-kommandolista</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/debugger/graphics/graphics_cmdlists.cpp" line="203"/>
@@ -5402,7 +5407,7 @@ Vill du hämta ner den?</translation>
     <message>
         <location filename="../../src/citra_qt/debugger/graphics/graphics.cpp" line="67"/>
         <source>Graphics Debugger</source>
-        <translation>Grafikdebugger</translation>
+        <translation>Grafikfelsökare</translation>
     </message>
 </context>
 <context>
@@ -5451,243 +5456,243 @@ Vill du hämta ner den?</translation>
 <context>
     <name>GameList</name>
     <message>
-        <location filename="../../src/citra_qt/game_list.cpp" line="641"/>
-        <location filename="../../src/citra_qt/game_list.cpp" line="1127"/>
+        <location filename="../../src/citra_qt/game_list.cpp" line="651"/>
+        <location filename="../../src/citra_qt/game_list.cpp" line="1137"/>
         <source>Compatibility</source>
         <translation>Kompatibilitet</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/game_list.cpp" line="642"/>
-        <location filename="../../src/citra_qt/game_list.cpp" line="1128"/>
+        <location filename="../../src/citra_qt/game_list.cpp" line="652"/>
+        <location filename="../../src/citra_qt/game_list.cpp" line="1138"/>
         <source>Region</source>
         <translation>Region</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/game_list.cpp" line="643"/>
-        <location filename="../../src/citra_qt/game_list.cpp" line="1129"/>
+        <location filename="../../src/citra_qt/game_list.cpp" line="653"/>
+        <location filename="../../src/citra_qt/game_list.cpp" line="1139"/>
         <source>File type</source>
         <translation>Filtyp</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/game_list.cpp" line="644"/>
-        <location filename="../../src/citra_qt/game_list.cpp" line="1130"/>
+        <location filename="../../src/citra_qt/game_list.cpp" line="654"/>
+        <location filename="../../src/citra_qt/game_list.cpp" line="1140"/>
         <source>Size</source>
         <translation>Storlek</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/game_list.cpp" line="645"/>
-        <location filename="../../src/citra_qt/game_list.cpp" line="1131"/>
+        <location filename="../../src/citra_qt/game_list.cpp" line="655"/>
+        <location filename="../../src/citra_qt/game_list.cpp" line="1141"/>
         <source>Play time</source>
         <translation>Speltid</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/game_list.cpp" line="715"/>
+        <location filename="../../src/citra_qt/game_list.cpp" line="725"/>
         <source>Favorite</source>
         <translation>Favorit</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/game_list.cpp" line="721"/>
+        <location filename="../../src/citra_qt/game_list.cpp" line="731"/>
         <source>Eject Cartridge</source>
-        <translation>Mata ut cartridge</translation>
+        <translation>Mata ut kassett</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/game_list.cpp" line="721"/>
+        <location filename="../../src/citra_qt/game_list.cpp" line="731"/>
         <source>Insert Cartridge</source>
-        <translation>Mata in cartridge</translation>
+        <translation>Mata in kassett</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/game_list.cpp" line="724"/>
+        <location filename="../../src/citra_qt/game_list.cpp" line="734"/>
         <source>Open</source>
         <translation>Öppna</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/game_list.cpp" line="725"/>
+        <location filename="../../src/citra_qt/game_list.cpp" line="735"/>
         <source>Application Location</source>
         <translation>Programplats</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/game_list.cpp" line="727"/>
+        <location filename="../../src/citra_qt/game_list.cpp" line="737"/>
         <source>Save Data Location</source>
-        <translation>Plats för sparat data</translation>
+        <translation>Plats för sparade data</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/game_list.cpp" line="728"/>
+        <location filename="../../src/citra_qt/game_list.cpp" line="738"/>
         <source>Extra Data Location</source>
         <translation>Plats för extradata</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/game_list.cpp" line="729"/>
+        <location filename="../../src/citra_qt/game_list.cpp" line="739"/>
         <source>Update Data Location</source>
         <translation>Plats för uppdateringsdata</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/game_list.cpp" line="730"/>
+        <location filename="../../src/citra_qt/game_list.cpp" line="740"/>
         <source>DLC Data Location</source>
         <translation>Plats för DLC-data</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/game_list.cpp" line="732"/>
+        <location filename="../../src/citra_qt/game_list.cpp" line="742"/>
         <source>Texture Dump Location</source>
         <translation>Plats för texturdumpar</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/game_list.cpp" line="733"/>
+        <location filename="../../src/citra_qt/game_list.cpp" line="743"/>
         <source>Custom Texture Location</source>
         <translation>Plats för anpassade texturer</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/game_list.cpp" line="734"/>
+        <location filename="../../src/citra_qt/game_list.cpp" line="744"/>
         <source>Mods Location</source>
-        <translation>Plats för mods</translation>
+        <translation>Plats för moddar</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/game_list.cpp" line="736"/>
+        <location filename="../../src/citra_qt/game_list.cpp" line="746"/>
         <source>Dump RomFS</source>
         <translation>Dumpa RomFS</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/game_list.cpp" line="738"/>
+        <location filename="../../src/citra_qt/game_list.cpp" line="748"/>
         <source>Disk Shader Cache</source>
         <translation>Shadercache på disk</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/game_list.cpp" line="739"/>
+        <location filename="../../src/citra_qt/game_list.cpp" line="749"/>
         <source>Open Shader Cache Location</source>
-        <translation>Öppna plats för shadercache</translation>
+        <translation>Öppna platsen för skuggprogramscachen</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/game_list.cpp" line="743"/>
+        <location filename="../../src/citra_qt/game_list.cpp" line="753"/>
         <source>Delete OpenGL Shader Cache</source>
-        <translation>Ta bort OpenGL-shadercache</translation>
+        <translation>Ta bort OpenGL-cachen för skuggprogram</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/game_list.cpp" line="747"/>
+        <location filename="../../src/citra_qt/game_list.cpp" line="757"/>
         <source>Delete Vulkan Shader Cache</source>
-        <translation>Ta bort Vulkan Shader-cache</translation>
+        <translation>Ta bort Vulkan-cachen för skuggprogram</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/game_list.cpp" line="750"/>
+        <location filename="../../src/citra_qt/game_list.cpp" line="760"/>
         <source>Uninstall</source>
         <translation>Avinstallera</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/game_list.cpp" line="751"/>
+        <location filename="../../src/citra_qt/game_list.cpp" line="761"/>
         <source>Everything</source>
-        <translation>Allting</translation>
+        <translation>Allt</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/game_list.cpp" line="753"/>
+        <location filename="../../src/citra_qt/game_list.cpp" line="763"/>
         <source>Application</source>
-        <translation>Applikation</translation>
+        <translation>Program</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/game_list.cpp" line="754"/>
+        <location filename="../../src/citra_qt/game_list.cpp" line="764"/>
         <source>Update</source>
         <translation>Uppdatering</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/game_list.cpp" line="755"/>
+        <location filename="../../src/citra_qt/game_list.cpp" line="765"/>
         <source>DLC</source>
         <translation>DLC</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/game_list.cpp" line="757"/>
+        <location filename="../../src/citra_qt/game_list.cpp" line="767"/>
         <source>Remove Play Time Data</source>
         <translation>Ta bort data för speltid</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/game_list.cpp" line="760"/>
+        <location filename="../../src/citra_qt/game_list.cpp" line="770"/>
         <source>Create Shortcut</source>
         <translation>Skapa genväg</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/game_list.cpp" line="761"/>
+        <location filename="../../src/citra_qt/game_list.cpp" line="771"/>
         <source>Add to Desktop</source>
         <translation>Lägg till på skrivbordet</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/game_list.cpp" line="763"/>
+        <location filename="../../src/citra_qt/game_list.cpp" line="773"/>
         <source>Add to Applications Menu</source>
         <translation>Lägg till i programmenyn</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/game_list.cpp" line="768"/>
+        <location filename="../../src/citra_qt/game_list.cpp" line="778"/>
         <source>Stress Test: App Launch</source>
         <translation>Stresstest: Appstart</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/game_list.cpp" line="772"/>
+        <location filename="../../src/citra_qt/game_list.cpp" line="782"/>
         <source>Properties</source>
         <translation>Egenskaper</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/game_list.cpp" line="926"/>
+        <location filename="../../src/citra_qt/game_list.cpp" line="936"/>
         <source>Are you sure you want to completely uninstall '%1'?
 
 This will delete the application if installed, as well as any installed updates or DLC.</source>
-        <translation>Är du säker att du vill avinstallera &quot;%1&quot; helt?
+        <translation>Vill du verkligen avinstallera ”%1” helt?
 
-Detta kommer att radera programmet om det är installerat, samt alla installerade uppdateringar eller DLC.</translation>
+Detta tar bort programmet om det är installerat, samt alla installerade uppdateringar och allt nedladdningsbart innehåll (DLC).</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/game_list.cpp" line="937"/>
-        <location filename="../../src/citra_qt/game_list.cpp" line="965"/>
+        <location filename="../../src/citra_qt/game_list.cpp" line="947"/>
+        <location filename="../../src/citra_qt/game_list.cpp" line="975"/>
         <source>%1 (Update)</source>
         <translation>%1 (Uppdatering)</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/game_list.cpp" line="941"/>
-        <location filename="../../src/citra_qt/game_list.cpp" line="977"/>
+        <location filename="../../src/citra_qt/game_list.cpp" line="951"/>
+        <location filename="../../src/citra_qt/game_list.cpp" line="987"/>
         <source>%1 (DLC)</source>
         <translation>%1 (DLC)</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/game_list.cpp" line="949"/>
+        <location filename="../../src/citra_qt/game_list.cpp" line="959"/>
         <source>Are you sure you want to uninstall &apos;%1&apos;?</source>
-        <translation>Är du säker att du vill avinstallera &quot;%1&quot;?</translation>
+        <translation>Är du säker på att du vill avinstallera ”%1”?</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/game_list.cpp" line="960"/>
+        <location filename="../../src/citra_qt/game_list.cpp" line="970"/>
         <source>Are you sure you want to uninstall the update for &apos;%1&apos;?</source>
-        <translation>Är du säker på att du vill avinstallera uppdateringen för &quot;%1&quot;?</translation>
+        <translation>Är du säker på att du vill avinstallera uppdateringen för ”%1”?</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/game_list.cpp" line="972"/>
+        <location filename="../../src/citra_qt/game_list.cpp" line="982"/>
         <source>Are you sure you want to uninstall all DLC for &apos;%1&apos;?</source>
-        <translation>Är du säker på att du vill avinstallera alla DLC för &quot;%1&quot;?</translation>
+        <translation>Är du säker på att du vill avinstallera alla DLC för ”%1”?</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/game_list.cpp" line="996"/>
+        <location filename="../../src/citra_qt/game_list.cpp" line="1006"/>
         <source>Scan Subfolders</source>
         <translation>Sök igenom undermappar</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/game_list.cpp" line="997"/>
+        <location filename="../../src/citra_qt/game_list.cpp" line="1007"/>
         <source>Remove Application Directory</source>
-        <translation>Ta bort applikationskatalog</translation>
+        <translation>Ta bort programmappen</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/game_list.cpp" line="1016"/>
+        <location filename="../../src/citra_qt/game_list.cpp" line="1026"/>
         <source>Move Up</source>
         <translation>Flytta upp</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/game_list.cpp" line="1018"/>
+        <location filename="../../src/citra_qt/game_list.cpp" line="1028"/>
         <source>Move Down</source>
         <translation>Flytta ner</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/game_list.cpp" line="1019"/>
+        <location filename="../../src/citra_qt/game_list.cpp" line="1029"/>
         <source>Open Directory Location</source>
-        <translation>Öppna katalogplats</translation>
+        <translation>Öppna katalogen</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/game_list.cpp" line="1062"/>
+        <location filename="../../src/citra_qt/game_list.cpp" line="1072"/>
         <source>Clear</source>
         <translation>Töm</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/game_list.cpp" line="1126"/>
+        <location filename="../../src/citra_qt/game_list.cpp" line="1136"/>
         <source>Name</source>
         <translation>Namn</translation>
     </message>
@@ -5703,8 +5708,7 @@ Detta kommer att radera programmet om det är installerat, samt alla installerad
         <location filename="../../src/citra_qt/game_list_p.h" line="271"/>
         <source>App functions flawlessly with no audio or graphical glitches, all tested functionality works as intended without
 any workarounds needed.</source>
-        <translation>Programmet fungerar felfritt utan ljud- eller grafikfel; all testad funktionalitet fungerar som avsett utan
-behov av några tillfälliga lösningar.</translation>
+        <translation>Programmet fungerar felfritt utan ljud- eller grafikfel. Alla testade funktioner fungerar som avsett.</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/game_list_p.h" line="272"/>
@@ -5733,14 +5737,14 @@ tillfälliga lösningar.</translation>
     <message>
         <location filename="../../src/citra_qt/game_list_p.h" line="274"/>
         <source>Bad</source>
-        <translation>Dåligt</translation>
+        <translation>Dålig</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/game_list_p.h" line="274"/>
         <source>App functions, but with major graphical or audio glitches. Unable to progress in specific areas due to glitches
 even with workarounds.</source>
-        <translation>Appen fungerar, men har stora grafiska eller ljudmässiga problem. Vissa områden går inte att ta sig vidare på grund av grafikfel, inte ens med
-tillfälliga lösningar.</translation>
+        <translation>Programmet fungerar, men har stora grafik- eller ljudfel. Det går inte att komma vidare i vissa områden på grund av felen,
+även med tillfälliga lösningar.</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/game_list_p.h" line="275"/>
@@ -5762,12 +5766,12 @@ startskärmen.</translation>
     <message>
         <location filename="../../src/citra_qt/game_list_p.h" line="276"/>
         <source>The app crashes when attempting to startup.</source>
-        <translation>Appen kraschar när den försöker starta upp.</translation>
+        <translation>Appen kraschar när den startas.</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/game_list_p.h" line="277"/>
         <source>Not Tested</source>
-        <translation>Inte testat</translation>
+        <translation>Inte testad</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/game_list_p.h" line="277"/>
@@ -5778,22 +5782,22 @@ startskärmen.</translation>
 <context>
     <name>GameListPlaceholder</name>
     <message>
-        <location filename="../../src/citra_qt/game_list.cpp" line="1303"/>
+        <location filename="../../src/citra_qt/game_list.cpp" line="1312"/>
         <source>Double-click to add a new folder to the application list</source>
-        <translation>Dubbelklicka för att lägga till en ny mapp i applikationslistan</translation>
+        <translation>Dubbelklicka för att lägga till en ny mapp i programlistan</translation>
     </message>
 </context>
 <context>
     <name>GameListSearchField</name>
     <message>
-        <location filename="../../src/citra_qt/game_list.cpp" line="1143"/>
+        <location filename="../../src/citra_qt/game_list.cpp" line="1153"/>
         <source>Filter:</source>
         <translation>Filtrera:</translation>
     </message>
     <message>
-        <location filename="../../src/citra_qt/game_list.cpp" line="1144"/>
+        <location filename="../../src/citra_qt/game_list.cpp" line="1154"/>
         <source>Enter pattern to filter</source>
-        <translation>Ange mönster att filtrera</translation>
+        <translation>Ange ett mönster att filtrera efter</translation>
     </message>
 </context>
 <context>
@@ -5855,7 +5859,7 @@ startskärmen.</translation>
         <location filename="../../src/citra_qt/debugger/graphics/graphics_breakpoints.cpp" line="148"/>
         <location filename="../../src/citra_qt/debugger/graphics/graphics_breakpoints.cpp" line="210"/>
         <source>Emulation running</source>
-        <translation>Emulering körs</translation>
+        <translation>Emuleringen körs</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/debugger/graphics/graphics_breakpoints.cpp" line="149"/>
@@ -5873,7 +5877,7 @@ startskärmen.</translation>
     <message>
         <location filename="../../src/citra_qt/debugger/graphics/graphics_surface.cpp" line="59"/>
         <source>Pica Surface Viewer</source>
-        <translation>Pica ytvisare</translation>
+        <translation>Pica-ytvisare</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/debugger/graphics/graphics_surface.cpp" line="64"/>
@@ -6042,7 +6046,7 @@ startskärmen.</translation>
     <message>
         <location filename="../../src/citra_qt/debugger/graphics/graphics_surface.cpp" line="824"/>
         <source>Failed to completely write surface data to file. The saved data will likely be corrupt.</source>
-        <translation>Misslyckades med att helt skriva ytdata till filen. De sparade uppgifterna kommer troligen att vara korrupta.</translation>
+        <translation>Det gick inte att skriva alla data för bildytan till filen. Den sparade filen kan vara skadad.</translation>
     </message>
 </context>
 <context>
@@ -6085,7 +6089,7 @@ startskärmen.</translation>
     <message>
         <location filename="../../src/citra_qt/debugger/graphics/graphics_tracing.cpp" line="168"/>
         <source>A CiTrace is still being recorded. Do you want to save it? If not, all recorded data will be discarded.</source>
-        <translation>En CiTrace håller fortfarande på att spelas in. Vill du spara den? Om inte, kommer alla inspelade data att förkastas.</translation>
+        <translation>En CiTrace-inspelning pågår fortfarande. Vill du spara den? Annars kasseras alla inspelade data.</translation>
     </message>
 </context>
 <context>
@@ -6103,7 +6107,7 @@ startskärmen.</translation>
     <message>
         <location filename="../../src/citra_qt/debugger/graphics/graphics_vertex_shader.cpp" line="50"/>
         <source>Disassembly</source>
-        <translation>Disassembly</translation>
+        <translation>Disassemblering</translation>
     </message>
 </context>
 <context>
@@ -6111,22 +6115,22 @@ startskärmen.</translation>
     <message>
         <location filename="../../src/citra_qt/debugger/graphics/graphics_vertex_shader.cpp" line="347"/>
         <source>Save Shader Dump</source>
-        <translation>Spara shader-dump</translation>
+        <translation>Spara dump av skuggprogram</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/debugger/graphics/graphics_vertex_shader.cpp" line="348"/>
         <source>Shader Binary</source>
-        <translation>Binär shader</translation>
+        <translation>Binärt skuggprogram</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/debugger/graphics/graphics_vertex_shader.cpp" line="362"/>
         <source>Pica Vertex Shader</source>
-        <translation>Pica Vertex-shader</translation>
+        <translation>Pica-vertexskuggprogram</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/debugger/graphics/graphics_vertex_shader.cpp" line="381"/>
         <source>(data only available at vertex shader invocation breakpoints)</source>
-        <translation>(data endast tillgängliga vid brytpunkter för anrop av vertex shader)</translation>
+        <translation>(data finns endast vid brytpunkter för anrop av vertexskuggprogram)</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/debugger/graphics/graphics_vertex_shader.cpp" line="392"/>
@@ -6159,8 +6163,7 @@ startskärmen.</translation>
         <location filename="../../src/citra_qt/debugger/graphics/graphics_vertex_shader.cpp" line="601"/>
         <source>Compare Result: %1, %2
 </source>
-        <translation>Jämför resultat: %1, %2
-</translation>
+        <translation>Jämförelseresultat: %1, %2\n</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/debugger/graphics/graphics_vertex_shader.cpp" line="606"/>
@@ -6180,8 +6183,7 @@ startskärmen.</translation>
         <location filename="../../src/citra_qt/debugger/graphics/graphics_vertex_shader.cpp" line="612"/>
         <source>Loop Parameters: %1 (repeats), %2 (initializer), %3 (increment), %4
 </source>
-        <translation>Loop-parametrar: %1 (upprepningar), %2 (initiering), %3 (ökning), %4
-</translation>
+        <translation>Slingparametrar: %1 (upprepningar), %2 (initierare), %3 (ökning), %4\n</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/debugger/graphics/graphics_vertex_shader.cpp" line="619"/>
@@ -6209,7 +6211,7 @@ startskärmen.</translation>
     <message>
         <location filename="../../src/citra_qt/multiplayer/host_room.ui" line="51"/>
         <source>Preferred Application</source>
-        <translation>Föredragen applikation</translation>
+        <translation>Önskat program</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/multiplayer/host_room.ui" line="61"/>
@@ -6264,7 +6266,7 @@ startskärmen.</translation>
     <message>
         <location filename="../../src/citra_qt/multiplayer/host_room.ui" line="201"/>
         <source>Host Room</source>
-        <translation>Stå värd för rum</translation>
+        <translation>Var värd för ett rum</translation>
     </message>
 </context>
 <context>
@@ -6278,7 +6280,7 @@ startskärmen.</translation>
         <location filename="../../src/citra_qt/multiplayer/host_room.cpp" line="172"/>
         <source>Failed to announce the room to the public lobby.
 Debug Message: </source>
-        <translation>Misslyckades med att tillkännage rummet till den publika lobbyn.
+        <translation>Det gick inte att registrera rummet i den offentliga lobbyn.
 Felsökningsmeddelande: </translation>
     </message>
 </context>
@@ -6345,7 +6347,7 @@ Felsökningsmeddelande: </translation>
     <message>
         <location filename="../../src/citra_qt/debugger/ipc/recorder.cpp" line="59"/>
         <source>Success</source>
-        <translation>Lyckades</translation>
+        <translation>Klart</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/debugger/ipc/recorder.cpp" line="61"/>
@@ -6391,12 +6393,12 @@ Felsökningsmeddelande: </translation>
     <message>
         <location filename="../../src/citra_qt/loading_screen.ui" line="111"/>
         <source>Loading Shaders 0 out of 0</source>
-        <translation>Läser in shaders 0 av 0</translation>
+        <translation>Läser in skuggprogram 0 av 0</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/loading_screen.ui" line="148"/>
         <source>Loading Shaders %v out of %m</source>
-        <translation>Läser in shaders %v utav %m</translation>
+        <translation>Läser in skuggprogram %v av %m</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/loading_screen.ui" line="162"/>
@@ -6411,12 +6413,12 @@ Felsökningsmeddelande: </translation>
     <message>
         <location filename="../../src/citra_qt/loading_screen.cpp" line="68"/>
         <source>Preloading Textures %1 / %2</source>
-        <translation>Förinläsning av texturer %1 / %2</translation>
+        <translation>Läser in texturer i förväg %1 / %2</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/loading_screen.cpp" line="70"/>
         <source>Preparing Shaders %1 / %2</source>
-        <translation>Förbereder shaders %1 / %2</translation>
+        <translation>Förbereder skuggprogram %1 / %2</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/loading_screen.cpp" line="71"/>
@@ -6446,7 +6448,7 @@ Felsökningsmeddelande: </translation>
     <message>
         <location filename="../../src/citra_qt/multiplayer/lobby.ui" line="14"/>
         <source>Public Room Browser</source>
-        <translation>Bläddra i publika rum</translation>
+        <translation>Bläddra bland offentliga rum</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/multiplayer/lobby.ui" line="32"/>
@@ -6471,7 +6473,7 @@ Felsökningsmeddelande: </translation>
     <message>
         <location filename="../../src/citra_qt/multiplayer/lobby.ui" line="76"/>
         <source>Applications I Own</source>
-        <translation>Applikationer jag äger</translation>
+        <translation>Mina program</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/multiplayer/lobby.ui" line="83"/>
@@ -6491,7 +6493,7 @@ Felsökningsmeddelande: </translation>
     <message>
         <location filename="../../src/citra_qt/multiplayer/lobby.cpp" line="110"/>
         <source>Password Required to Join</source>
-        <translation>Lösenord krävs för att gå in i</translation>
+        <translation>Lösenord krävs för att gå med</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/multiplayer/lobby.cpp" line="110"/>
@@ -6506,7 +6508,7 @@ Felsökningsmeddelande: </translation>
     <message>
         <location filename="../../src/citra_qt/multiplayer/lobby.cpp" line="199"/>
         <source>Preferred Application</source>
-        <translation>Föredragen applikation</translation>
+        <translation>Föredraget program</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/multiplayer/lobby.cpp" line="201"/>
@@ -6531,7 +6533,7 @@ Felsökningsmeddelande: </translation>
     <message>
         <location filename="../../src/citra_qt/multiplayer/lobby.cpp" line="268"/>
         <source>Refresh List</source>
-        <translation>Uppdatera lista</translation>
+        <translation>Uppdatera listan</translation>
     </message>
 </context>
 <context>
@@ -6679,12 +6681,12 @@ Felsökningsmeddelande: </translation>
     <message>
         <location filename="../../src/citra_qt/main.ui" line="367"/>
         <source>Single Window Mode</source>
-        <translation>Enstaka fönsterläge</translation>
+        <translation>Enfönsterläge</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/main.ui" line="372"/>
         <source>Save to Oldest Slot</source>
-        <translation>Spara till äldsta plats</translation>
+        <translation>Spara på äldsta sparplatsen</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/main.ui" line="377"/>
@@ -6709,7 +6711,7 @@ Felsökningsmeddelande: </translation>
     <message>
         <location filename="../../src/citra_qt/main.ui" line="403"/>
         <source>Display Dock Widget Headers</source>
-        <translation>Visa dockwidgetrubriker</translation>
+        <translation>Visa rubriker för dockningspaneler</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/main.ui" line="411"/>
@@ -6724,7 +6726,7 @@ Felsökningsmeddelande: </translation>
     <message>
         <location filename="../../src/citra_qt/main.ui" line="424"/>
         <source>Create Pica Surface Viewer</source>
-        <translation>Skapa Pica Surface-visare</translation>
+        <translation>Skapa Pica-ytvisare</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/main.ui" line="429"/>
@@ -6754,12 +6756,12 @@ Felsökningsmeddelande: </translation>
     <message>
         <location filename="../../src/citra_qt/main.ui" line="469"/>
         <source>Advance Frame</source>
-        <translation>Framåt en bildruta</translation>
+        <translation>Stega en bildruta framåt</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/main.ui" line="477"/>
         <source>Capture Screenshot</source>
-        <translation>Fånga skärmbild</translation>
+        <translation>Ta skärmbild</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/main.ui" line="485"/>
@@ -6799,7 +6801,7 @@ Felsökningsmeddelande: </translation>
     <message>
         <location filename="../../src/citra_qt/main.ui" line="535"/>
         <source>Decompress ROM File...</source>
-        <translation>Avkomprimera ROM-fil…</translation>
+        <translation>Dekomprimera ROM-fil…</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/main.ui" line="540"/>
@@ -6814,7 +6816,7 @@ Felsökningsmeddelande: </translation>
     <message>
         <location filename="../../src/citra_qt/main.ui" line="553"/>
         <source>Browse Public Rooms</source>
-        <translation>Bläddra bland publika rum</translation>
+        <translation>Bläddra bland offentliga rum</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/main.ui" line="561"/>
@@ -6829,7 +6831,7 @@ Felsökningsmeddelande: </translation>
     <message>
         <location filename="../../src/citra_qt/main.ui" line="574"/>
         <source>Direct Connect to Room</source>
-        <translation>Direktanslut till rum</translation>
+        <translation>Anslut direkt till rum</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/main.ui" line="582"/>
@@ -6844,12 +6846,12 @@ Felsökningsmeddelande: </translation>
     <message>
         <location filename="../../src/citra_qt/main.ui" line="595"/>
         <source>Open Log Folder</source>
-        <translation>Öppna loggmapp</translation>
+        <translation>Öppna loggmappen</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/main.ui" line="598"/>
         <source>Opens the Azahar Log folder</source>
-        <translation>Öppnar Azahar-loggmappen</translation>
+        <translation>Öppnar Azahars loggmapp</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/main.ui" line="606"/>
@@ -6894,7 +6896,7 @@ Felsökningsmeddelande: </translation>
     <message>
         <location filename="../../src/citra_qt/main.ui" line="670"/>
         <source>Middle Right</source>
-        <translation>Mellan höger</translation>
+        <translation>Mitten till höger</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/main.ui" line="678"/>
@@ -6909,7 +6911,7 @@ Felsökningsmeddelande: </translation>
     <message>
         <location filename="../../src/citra_qt/main.ui" line="694"/>
         <source>Middle Left</source>
-        <translation>Mellan vänster</translation>
+        <translation>Mitten till vänster</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/main.ui" line="702"/>
@@ -6974,7 +6976,7 @@ Felsökningsmeddelande: </translation>
     <message>
         <location filename="../../src/citra_qt/main.ui" line="786"/>
         <source>Configure Current Application...</source>
-        <translation>Konfigurera aktuell applikation…</translation>
+        <translation>Konfigurera aktuellt program…</translation>
     </message>
 </context>
 <context>
@@ -6995,7 +6997,7 @@ Felsökningsmeddelande: </translation>
     <message>
         <location filename="../../src/citra_qt/multiplayer/moderation_dialog.ui" line="20"/>
         <source>Ban List</source>
-        <translation>Lista för bannlysta</translation>
+        <translation>Blockeringslista</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/multiplayer/moderation_dialog.ui" line="41"/>
@@ -7006,7 +7008,7 @@ Felsökningsmeddelande: </translation>
     <message>
         <location filename="../../src/citra_qt/multiplayer/moderation_dialog.ui" line="51"/>
         <source>Unban</source>
-        <translation>Bannlys inte</translation>
+        <translation>Häv avstängning</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/multiplayer/moderation_dialog.cpp" line="41"/>
@@ -7055,7 +7057,7 @@ Felsökningsmeddelande: </translation>
     <message>
         <location filename="../../src/citra_qt/movie/movie_play_dialog.ui" line="57"/>
         <source>Application:</source>
-        <translation>Applikation:</translation>
+        <translation>Program:</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/movie/movie_play_dialog.ui" line="71"/>
@@ -7080,7 +7082,7 @@ Felsökningsmeddelande: </translation>
     <message>
         <location filename="../../src/citra_qt/movie/movie_play_dialog.cpp" line="34"/>
         <source>&lt;br&gt;Current recording will be discarded.</source>
-        <translation>&lt;br&gt;Den aktuella inspelningen kommer att förkastas.</translation>
+        <translation>&lt;br&gt;Den aktuella inspelningen kasseras.</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/movie/movie_play_dialog.cpp" line="54"/>
@@ -7095,7 +7097,7 @@ Felsökningsmeddelande: </translation>
     <message>
         <location filename="../../src/citra_qt/movie/movie_play_dialog.cpp" line="89"/>
         <source>Revision dismatch, playback may desync.</source>
-        <translation>Revision matchar inte. Uppspelning kan vara ur synk.</translation>
+        <translation>Revisionerna stämmer inte överens. Uppspelningen kan hamna ur synk.</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/movie/movie_play_dialog.cpp" line="92"/>
@@ -7113,7 +7115,7 @@ Felsökningsmeddelande: </translation>
     <message>
         <location filename="../../src/citra_qt/movie/movie_play_dialog.cpp" line="106"/>
         <source>Application used in this movie is not in Applications list.</source>
-        <translation>Applikationen som används i den här filmen finns inte med i listan över applikationer.</translation>
+        <translation>Programmet som används i den här filmen finns inte med i programlistan.</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/movie/movie_play_dialog.cpp" line="124"/>
@@ -7142,17 +7144,17 @@ Felsökningsmeddelande: </translation>
     <message>
         <location filename="../../src/citra_qt/movie/movie_record_dialog.cpp" line="27"/>
         <source>Current running application will be restarted.</source>
-        <translation>Den aktuella applikationen kommer att startas om.</translation>
+        <translation>Det aktuella programmet kommer att startas om.</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/movie/movie_record_dialog.cpp" line="29"/>
         <source>&lt;br&gt;Current recording will be discarded.</source>
-        <translation>&lt;br&gt;Den aktuella inspelningen kommer att förkastas.</translation>
+        <translation>&lt;br&gt;Den aktuella inspelningen kasseras.</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/movie/movie_record_dialog.cpp" line="32"/>
         <source>Recording will start once you boot an application.</source>
-        <translation>Inspelningen startar när du har startat upp en applikation.</translation>
+        <translation>Inspelningen startar när du har startat ett program.</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/movie/movie_record_dialog.cpp" line="50"/>
@@ -7196,7 +7198,7 @@ Felsökningsmeddelande: </translation>
         <location filename="../../src/citra_qt/multiplayer/state.cpp" line="187"/>
         <source>Failed to update the room information. Please check your internet connection and try hosting the room again.
 Debug Message: </source>
-        <translation>Det gick inte att uppdatera rumsinformationen. Kontrollera din internetanslutning och försök att vara värd för rummet igen.
+        <translation>Det gick inte att uppdatera rumsinformationen. Kontrollera internetanslutningen och försök sedan vara värd för rummet igen.
 Felsökningsmeddelande: </translation>
     </message>
     <message>
@@ -7248,17 +7250,17 @@ Felsökningsmeddelande: </translation>
     <message>
         <location filename="../../src/citra_qt/multiplayer/message.cpp" line="18"/>
         <source>IP is not a valid IPv4 address.</source>
-        <translation>IP är inte en giltig IPv4-adress.</translation>
+        <translation>IP-adressen är inte en giltig IPv4-adress.</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/multiplayer/message.cpp" line="20"/>
         <source>Port must be a number between 0 to 65535.</source>
-        <translation>Port måste vara ett nummer mellan 0 och 65535.</translation>
+        <translation>Porten måste vara ett nummer mellan 0 och 65535.</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/multiplayer/message.cpp" line="21"/>
         <source>You must choose a Preferred Application to host a room. If you do not have any applications in your Applications list yet, add an applications folder by clicking on the plus icon in the Applications list.</source>
-        <translation>Du måste välja en föredragen applikation för att vara värd för ett rum. Om du inte har några applikationer i din applikationslista ännu kan du lägga till en applikationsmapp genom att klicka på plusikonen i applikationslistan.</translation>
+        <translation>Du måste välja ett föredraget program för att vara värd för ett rum. Om du inte har några program i din programlista ännu kan du lägga till en programmapp genom att klicka på plusikonen i programlistan.</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/multiplayer/message.cpp" line="26"/>
@@ -7278,7 +7280,7 @@ Felsökningsmeddelande: </translation>
     <message>
         <location filename="../../src/citra_qt/multiplayer/message.cpp" line="34"/>
         <source>Creating a room failed. Please retry. Restarting Azahar might be necessary.</source>
-        <translation>Skapandet av ett rum misslyckades. Försök igen. Det kan vara nödvändigt att starta om Azahar.</translation>
+        <translation>Det gick inte att skapa ett rum. Försök igen. Du kan behöva starta om Azahar.</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/multiplayer/message.cpp" line="36"/>
@@ -7288,7 +7290,7 @@ Felsökningsmeddelande: </translation>
     <message>
         <location filename="../../src/citra_qt/multiplayer/message.cpp" line="39"/>
         <source>Version mismatch! Please update to the latest version of Azahar. If the problem persists, contact the room host and ask them to update the server.</source>
-        <translation>Felaktig versionsmatchning! Uppdatera till den senaste versionen av Azahar. Om problemet kvarstår, kontakta rumsvärden och be dem att uppdatera servern.</translation>
+        <translation>Versionerna skiljer sig åt! Uppdatera till den senaste versionen av Azahar. Om problemet kvarstår kontaktar du rumsvärden och ber hen uppdatera servern.</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/multiplayer/message.cpp" line="41"/>
@@ -7303,7 +7305,7 @@ Felsökningsmeddelande: </translation>
     <message>
         <location filename="../../src/citra_qt/multiplayer/message.cpp" line="45"/>
         <source>Connection to room lost. Try to reconnect.</source>
-        <translation>Anslutning till rum förlorades. Försök att återansluta.</translation>
+        <translation>Anslutningen till rummet bröts. Försök ansluta igen.</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/multiplayer/message.cpp" line="47"/>
@@ -7313,16 +7315,16 @@ Felsökningsmeddelande: </translation>
     <message>
         <location filename="../../src/citra_qt/multiplayer/message.cpp" line="49"/>
         <source>MAC address is already in use. Please choose another.</source>
-        <translation>Hårdvaruadressen är redan i bruk. Välj en annan.</translation>
+        <translation>MAC-adressen används redan. Välj en annan.</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/multiplayer/message.cpp" line="50"/>
         <source>Your Console ID conflicted with someone else's in the room.
 
 Please go to Emulation &gt; Configure &gt; System to regenerate your Console ID.</source>
-        <translation>Ditt konsol-id stämde inte överens med någon annans i rummet.
+        <translation>Ditt konsol-ID är samma som en annan deltagares.
 
-Gå till Emulering &gt; Konfigurera &gt; System för att skapa ett nytt konsol-id.</translation>
+Gå till Emulering &gt; Konfigurera &gt; System för att skapa ett nytt konsol-ID.</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/multiplayer/message.cpp" line="54"/>
@@ -7352,7 +7354,7 @@ De kan ha lämnat rummet.</translation>
     <message>
         <location filename="../../src/citra_qt/dumping/option_set_dialog.ui" line="67"/>
         <source>Unset</source>
-        <translation>Ta bort</translation>
+        <translation>Ej angiven</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/dumping/option_set_dialog.cpp" line="91"/>
@@ -7486,7 +7488,7 @@ De kan ha lämnat rummet.</translation>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_touch_from_button.cpp" line="48"/>
         <source>Hat %1 %2</source>
-        <translation>Hatt %1 %2</translation>
+        <translation>Styrkors %1 %2</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/configuration/configure_touch_from_button.cpp" line="55"/>
@@ -7506,7 +7508,7 @@ De kan ha lämnat rummet.</translation>
     <message>
         <location filename="../../src/citra_qt/game_list_p.h" line="191"/>
         <source>Unsupported encrypted application</source>
-        <translation>Krypterad applikation som inte stöds</translation>
+        <translation>Krypterat program som inte stöds</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/game_list_p.h" line="309"/>
@@ -7526,7 +7528,7 @@ De kan ha lämnat rummet.</translation>
     <message>
         <location filename="../../src/citra_qt/game_list_p.h" line="472"/>
         <source>Add New Application Directory</source>
-        <translation>Lägg till ny applikationskatalog</translation>
+        <translation>Lägg till en ny programmapp</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/game_list_p.h" line="494"/>
@@ -7536,12 +7538,12 @@ De kan ha lämnat rummet.</translation>
     <message>
         <location filename="../../src/citra_qt/multiplayer/chat_room.cpp" line="134"/>
         <source>Not running an application</source>
-        <translation>Kör inte en applikation</translation>
+        <translation>Inget program körs</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/multiplayer/lobby_p.h" line="256"/>
         <source>%1 is not running an application</source>
-        <translation>%1 kör inte någon applikation</translation>
+        <translation>%1 kör inget program</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/multiplayer/lobby_p.h" line="258"/>
@@ -7693,27 +7695,27 @@ De kan ha lämnat rummet.</translation>
     <message>
         <location filename="../../src/citra_qt/debugger/ipc/record_dialog.ui" line="193"/>
         <source>Request Untranslated</source>
-        <translation>Begär oöversatt</translation>
+        <translation>Begäran ej översatt</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/debugger/ipc/record_dialog.ui" line="198"/>
         <source>Request Translated</source>
-        <translation>Begär översatt</translation>
+        <translation>Begäran översatt</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/debugger/ipc/record_dialog.ui" line="203"/>
         <source>Reply Untranslated</source>
-        <translation>Svara oöversatt</translation>
+        <translation>Svar ej översatt</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/debugger/ipc/record_dialog.ui" line="208"/>
         <source>Reply Translated</source>
-        <translation>Svara översatt</translation>
+        <translation>Svar översatt</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/debugger/ipc/record_dialog.ui" line="243"/>
         <source>OK</source>
-        <translation>Ok</translation>
+        <translation>OK</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/debugger/ipc/record_dialog.cpp" line="13"/>
@@ -7747,7 +7749,7 @@ De kan ha lämnat rummet.</translation>
     <message>
         <location filename="../../src/citra_qt/debugger/registers.cpp" line="182"/>
         <source>Vector Stride</source>
-        <translation>Vector Stride</translation>
+        <translation>Vektorsteg</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/debugger/registers.cpp" line="183"/>
@@ -7774,8 +7776,8 @@ De kan ha lämnat rummet.</translation>
         <location filename="../../src/citra_qt/user_data_migration.cpp" line="31"/>
         <source>Would you like to migrate your data for use in Azahar?
 (This may take a while; The old data will not be deleted)</source>
-        <translation>Vill du migrera ditt data för användning i Azahar?
-(Detta kan ta ett tag; gammalt data kommer inte att raderas)</translation>
+        <translation>Vill du flytta över dina data till Azahar?
+(Det kan ta en stund. Gamla data raderas inte.)</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/user_data_migration.cpp" line="40"/>
@@ -7827,7 +7829,7 @@ De kan ha lämnat rummet.</translation>
         <location filename="../../src/citra_qt/user_data_migration.cpp" line="98"/>
         <source>You can manually re-trigger this prompt by deleting the new user data directory:
 %1</source>
-        <translation>Du kan manuellt återaktivera denna prompt genom att radera den nya användardatakatalogen:
+        <translation>Du kan visa den här uppmaningen igen genom att radera den nya användardatakatalogen manuellt:
 %1</translation>
     </message>
     <message>
@@ -7836,10 +7838,7 @@ De kan ha lämnat rummet.</translation>
 
 If you wish to clean up the files which were left in the old data location, you can do so by deleting the following directory:
 %1</source>
-        <translation>Data migrerades.
-
-Om du vill rensa upp bland de filer som fanns kvar på den gamla dataplatsen kan du göra det genom att radera följande katalog:
-%1</translation>
+        <translation>Data migrerades.\n\nOm du vill rensa bort filerna som finns kvar på den gamla platsen kan du radera följande katalog:\n%1</translation>
     </message>
 </context>
 <context>
@@ -7881,7 +7880,7 @@ Om du vill rensa upp bland de filer som fanns kvar på den gamla dataplatsen kan
     <message>
         <location filename="../../src/citra_qt/debugger/wait_tree.cpp" line="163"/>
         <source>waiting for one of the following objects</source>
-        <translation>väntar på en av följande objekt</translation>
+        <translation>väntar på ett av följande objekt</translation>
     </message>
 </context>
 <context>
@@ -7932,7 +7931,7 @@ Om du vill rensa upp bland de filer som fanns kvar på den gamla dataplatsen kan
     <message>
         <location filename="../../src/citra_qt/debugger/wait_tree.cpp" line="199"/>
         <source>waiting for HLE return</source>
-        <translation>väntar på HLE return</translation>
+        <translation>väntar på HLE-retur</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/debugger/wait_tree.cpp" line="202"/>
@@ -7982,17 +7981,17 @@ Om du vill rensa upp bland de filer som fanns kvar på den gamla dataplatsen kan
     <message>
         <location filename="../../src/citra_qt/debugger/wait_tree.cpp" line="275"/>
         <source>priority = %1(current) / %2(normal)</source>
-        <translation>prioritet = %1(aktuell) / %2(normal)</translation>
+        <translation>prioritet = %1 (aktuell) / %2 (normal)</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/debugger/wait_tree.cpp" line="279"/>
         <source>last running ticks = %1</source>
-        <translation>senaste körande ticks = %1</translation>
+        <translation>senast körda tick = %1</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/debugger/wait_tree.cpp" line="282"/>
         <source>not holding mutex</source>
-        <translation>håller inte mutex</translation>
+        <translation>håller inget mutexlås</translation>
     </message>
 </context>
 <context>
@@ -8000,7 +7999,7 @@ Om du vill rensa upp bland de filer som fanns kvar på den gamla dataplatsen kan
     <message>
         <location filename="../../src/citra_qt/debugger/wait_tree.cpp" line="371"/>
         <source>waited by thread</source>
-        <translation>väntade på tråden</translation>
+        <translation>väntades på av tråden</translation>
     </message>
 </context>
 <context>
@@ -8026,17 +8025,17 @@ Om du vill rensa upp bland de filer som fanns kvar på den gamla dataplatsen kan
     <message>
         <location filename="../../src/citra_qt/debugger/wait_tree.cpp" line="136"/>
         <source>waited by no thread</source>
-        <translation>väntade på ingen tråd</translation>
+        <translation>väntades inte på av någon tråd</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/debugger/wait_tree.cpp" line="146"/>
         <source>one shot</source>
-        <translation>en gång</translation>
+        <translation>engångsvis</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/debugger/wait_tree.cpp" line="148"/>
         <source>sticky</source>
-        <translation>klistrig</translation>
+        <translation>beständig</translation>
     </message>
     <message>
         <location filename="../../src/citra_qt/debugger/wait_tree.cpp" line="150"/>
@@ -8049,7 +8048,7 @@ Om du vill rensa upp bland de filer som fanns kvar på den gamla dataplatsen kan
     <message>
         <location filename="../../src/citra_qt/debugger/wait_tree.cpp" line="443"/>
         <source>Wait Tree</source>
-        <translation>Väntträd</translation>
+        <translation>Vänteträd</translation>
     </message>
 </context>
 </TS>

@@ -2,15 +2,15 @@
 <resources>
 
     <string name="app_disclaimer">Den här programvaran kör program för den bärbara spelkonsolen Nintendo 3DS. Inga spel ingår.\n\nInnan du kan börja emulera måste du välja en mapp där Azahars användardata ska lagras.\n\nVad är detta:\n<a href='https://github.com/azahar-emu/azahar/wiki/Android-User-Data-and-Storage'>Wiki – Citra Androids användardata och lagring</a></string>
-    <string name="app_notification_channel_description">Aviseringar för Azahar 3DS-emulator</string>
+    <string name="app_notification_channel_description">Aviseringar för Azahars 3DS-emulator</string>
     <string name="app_notification_running">Azahar är igång</string>
-    <string name="app_game_install_description">Näst måste du välja en applikationsmapp. Azahar kommer att visa alla 3DS ROM i den valda mappen i appen.\n\nCIA ROM, uppdateringar och DLC måste installeras separat genom att klicka på mappikonen och välja Installera CIA.</string>
+    <string name="app_game_install_description">Välj sedan en programmapp. Azahar visar alla 3DS-ROM-filer i den valda mappen i appen.\n\nCIA-ROM-filer, uppdateringar och DLC måste installeras separat genom att du klickar på mappikonen och väljer Installera CIA.</string>
 
     <!-- Home Strings -->
     <string name="grid_menu_core_settings">Inställningar</string>
     <string name="home_options">Alternativ</string>
     <string name="home_search">Sök</string>
-    <string name="home_games">Applikationer</string>
+    <string name="home_games">Program</string>
     <string name="settings_description">Konfigurera inställningar för emulatorn</string>
     <string name="install_game_content">Installera CIA-fil</string>
     <string name="install_game_content_description">Installera program, uppdateringar eller DLC</string>
@@ -18,21 +18,21 @@
     <string name="share_log_description">Dela Azahars loggfil för att felsöka problem</string>
     <string name="gpu_driver_manager">GPU-drivrutinshanterare</string>
     <string name="install_gpu_driver">Installera GPU-drivrutin</string>
-    <string name="install_gpu_driver_description">Installera alternativa drivrutiner för potentiellt bättre prestanda eller noggrannhet</string>
+    <string name="install_gpu_driver_description">Installera alternativa drivrutiner för eventuellt bättre prestanda eller precision</string>
     <string name="driver_already_installed">Drivrutin redan installerad</string>
     <string name="custom_driver_not_supported">Anpassade drivrutiner stöds inte</string>
     <string name="custom_driver_not_supported_description">Inläsning av anpassade drivrutiner stöds för närvarande inte för den här enheten.\nKontrollera det här alternativet igen i framtiden för att se om stöd har lagts till!</string>
     <string name="custom_driver_non_adreno_warning">En annan GPU än Adreno har upptäckts</string>
     <string name="custom_driver_non_adreno_warning_description">De flesta anpassade drivrutiner är byggda för Qualcomm Adreno-GPU:er. Installera bara en drivrutin som är avsedd för din GPU. Om en drivrutin inte kan läsas in använder Azahar systemdrivrutinen i stället. Om program kraschar väljer du \"Systemets GPU-drivrutin\".</string>
     <string name="share_log_not_found">Ingen loggfil hittad</string>
-    <string name="select_games_folder">Välj applikationsmapp</string>
+    <string name="select_games_folder">Välj programkatalog</string>
     <string name="select_games_folder_description">Låter Azahar fylla i programlistan</string>
     <string name="about">Om</string>
     <string name="citra_description">En 3DS-emulator med öppen källkod\nLicensierad under GPLv3 eller senare</string>
-    <string name="about_description">Byggversion, krediter och mer</string>
-    <string name="games_dir_selected">Applikationskatalog vald</string>
-    <string name="select_citra_user_folder_home_description">Ändrar de filer som Azahar använder för att ladda applikationer</string>
-    <string name="theme_and_color_description">Modifiera utseendet på appen</string>
+    <string name="about_description">Byggversion, medverkande och annat</string>
+    <string name="games_dir_selected">Programkatalog vald</string>
+    <string name="select_citra_user_folder_home_description">Ändrar vilka filer Azahar använder för att läsa in program</string>
+    <string name="theme_and_color_description">Ändra appens utseende</string>
     <string name="install_cia_title">Installera CIA</string>
 
     <!-- Network Settings-->
@@ -49,47 +49,47 @@
     <string name="select_gpu_driver_title">Vill du ersätta din nuvarande GPU-drivrutin?</string>
     <string name="select_gpu_driver_install">Installera</string>
     <string name="select_gpu_driver_default">Standard</string>
-    <string name="select_gpu_driver_install_success">Installerade %s</string>
-    <string name="select_gpu_driver_use_default">Använder standard GPU-drivrutin</string>
-    <string name="select_gpu_driver_error">Invalid drivrutin vald, använder systemstandard!</string>
+    <string name="select_gpu_driver_install_success">Installerat %s</string>
+    <string name="select_gpu_driver_use_default">Använder systemets standarddrivrutin för GPU:n</string>
+    <string name="select_gpu_driver_error">Vald drivrutin är ogiltig. Använder systemets standarddrivrutin!</string>
     <string name="system_gpu_driver">Systemets GPU-drivrutin</string>
     <string name="installing_driver">Installerar drivrutin…</string>
 
     <!-- About screen strings -->
     <string name="copied_to_clipboard">Kopierat till urklipp</string>
-    <string name="contributors">Bidragsgivare</string>
+    <string name="contributors">Medverkande</string>
     <string name="contributors_description">Bidragsgivare som gjorde Azahar möjligt</string>
     <string name="licenses_description">Projekt som används av Azahar för Android</string>
-    <string name="build">Byggd</string>
+    <string name="build">Bygge</string>
     <string name="licenses">Licenser</string>
     <!-- Setup strings -->
     <string name="welcome">Välkommen!</string>
     <string name="welcome_description">Lär dig hur du ställer in &lt;b>Azahar&lt;/b> och börjar med emulering.</string>
-    <string name="get_started">Gå igång</string>
-    <string name="step_complete">Färdigt!</string>
-    <string name="games">Applikationer</string>
-    <string name="games_description">Välj din &lt;b>Applikationer&lt;/b>-mapp med knappen nedan.</string>
+    <string name="get_started">Kom igång</string>
+    <string name="step_complete">Klart!</string>
+    <string name="games">Program</string>
+    <string name="games_description">Välj mappen &lt;b>Program&lt;/b> med knappen nedan.</string>
     <string name="done">Klar</string>
-    <string name="done_description">Allt är klart.\nNjut av emulatorn!</string>
+    <string name="done_description">Allt är klart.\nHa så kul med emulatorn!</string>
     <string name="text_continue">Fortsätt</string>
     <string name="notifications_permission">Aviseringar</string>
-    <string name="notifications_permission_description">Ge aviseringsbehörighet med knappen nedan.</string>
-    <string name="give_permission">Ge tillstånd</string>
-    <string name="notification_warning">Hoppa över att ge tillstånd för avisering?</string>
+    <string name="notifications_permission_description">Ge appen behörighet att skicka aviseringar med knappen nedan.</string>
+    <string name="give_permission">Ge behörighet</string>
+    <string name="notification_warning">Hoppa över behörigheten för aviseringar?</string>
     <string name="notification_warning_description">Azahar kommer inte att kunna meddela dig viktig information.</string>
     <string name="filesystem_permission_warning_description">Azahar behöver behörighet för att hantera filer på den här enheten för att kunna lagra och hantera sina data. \n\nGe behörighet för ”Filsystem” innan du fortsätter.</string>
     <string name="camera_permission">Kamera</string>
-    <string name="camera_permission_description">Ge kameratillståndet nedan för att emulera 3DS-kameran.</string>
+    <string name="camera_permission_description">Ge kamerabehörighet med knappen nedan för att emulera 3DS-kameran.</string>
     <string name="microphone_permission">Mikrofon</string>
     <string name="microphone_permission_description">Ge mikrofonbehörighet nedan för att emulera 3DS-mikrofonen.</string>
     <string name="filesystem_permission">Filsystem</string>
-    <string name="filesystem_permission_description">Bevilja filsystemsbehörighet nedan för att tillåta Azahar att lagra filer.</string>
+    <string name="filesystem_permission_description">Ge åtkomst till filsystemet med knappen nedan så att Azahar kan lagra filer.</string>
     <string name="lan_permission">Åtkomst till lokalt nätverk</string>
-    <string name="lan_permission_description">Ge åtkomst till det lokala nätverket för att ansluta till riktiga 3DS-system vid systemkonfiguration och annan funktionalitet.</string>
+    <string name="lan_permission_description">Ge åtkomst till det lokala nätverket för att ansluta till riktiga 3DS-system vid systemkonfiguration och för andra funktioner.</string>
     <string name="lan_warning_description">Azahar behöver behörighet för att komma åt det lokala nätverket för att ansluta till riktiga 3DS-system vid systemkonfiguration och annan funktionalitet.</string>
-    <string name="permission_denied">Tillstånd nekat</string>
-    <string name="add_games_warning">Hoppa över att välja applikationsmapp?</string>
-    <string name="add_games_warning_description">Programvara visas inte i listan Program om en mapp inte är markerad.</string>
+    <string name="permission_denied">Åtkomst nekad</string>
+    <string name="add_games_warning">Hoppa över valet av programkatalog?</string>
+    <string name="add_games_warning_description">Inga program visas i programlistan om du inte väljer en katalog.</string>
     <string name="permissions">Behörigheter</string>
     <string name="select_emulator_data_folders">Datamappar</string>
     <string name="select_emulator_data_folders_description"><![CDATA[Välj datamappar<br/>(Användarmapp krävs)]]></string>
@@ -101,10 +101,10 @@
     <string name="select_citra_user_folder">Välj användarmapp</string>
     <string name="select_citra_user_folder_description"><![CDATA[Välj katalogen för dina <a href=\"https://github.com/azahar-emu/azahar/wiki/Android-User-Data-and-Storage\">användardata</a> med knappen nedan.]]></string>
     <string name="select_which_user_directory_to_use">Du verkar ha användarkataloger inställda för både Lime3DS och Azahar. Detta beror troligen på att du uppgraderade till Azahar och valde en annan användarkatalog än den som användes för Lime3DS.\n\nDet kan ha gjort att du trodde att du hade förlorat sparfiler eller andra inställningar. Vi ber om ursäkt om det hände.\n\nVill du återgå till den ursprungliga användarkatalogen för Lime3DS och återställa inställningar och sparfiler därifrån, eller vill du behålla den nuvarande användarkatalogen för Azahar?\n\nIngendera katalogen raderas, oavsett vad du väljer. Du kan när som helst växla mellan dem med alternativet Välj användarkatalog.</string>
-    <string name="keep_current_azahar_directory">Behåll aktuell Azahar-katalog</string>
+    <string name="keep_current_azahar_directory">Behåll nuvarande Azahar-katalog</string>
     <string name="use_prior_lime3ds_directory">Använd tidigare Lime3DS-katalog</string>
     <string name="select">Välj</string>
-    <string name="cannot_skip">Du kan inte hoppa över konfiguration av användarmappen</string>
+    <string name="cannot_skip">Du kan inte hoppa över konfigurationen av användarmappen</string>
     <string name="cannot_skip_directory_description">Detta steg krävs för att Azahar ska fungera. Välj en katalog och sedan kan du fortsätta.</string>
     <string name="selecting_user_directory_without_write_permissions">Du har förlorat skrivbehörigheten till katalogen för dina <a href="https://github.com/azahar-emu/azahar/wiki/Android-User-Data-and-Storage">användardata</a>, där sparfiler och annan information lagras. Det kan hända efter vissa app- eller Android-uppdateringar. Välj katalogen igen för att återfå behörigheten så att du kan fortsätta.</string>
     <string name="invalid_selection">Ogiltigt val</string>
@@ -117,51 +117,51 @@
     <string name="setup_set_theme">Ställ in tema</string>
 
     <!-- Search Strings -->
-    <string name="search_and_filter_games">Sök- och filterapplikationer</string>
-    <string name="home_search_games">Sökapplikationer</string>
-    <string name="search_recently_played">Nyligen spelad</string>
-    <string name="search_recently_added">Nyligen tillagd</string>
+    <string name="search_and_filter_games">Sök efter och filtrera program</string>
+    <string name="home_search_games">Sök efter program</string>
+    <string name="search_recently_played">Senast spelade</string>
+    <string name="search_recently_added">Senast tillagda</string>
     <string name="search_installed">Installerad</string>
 
     <!-- Input related strings -->
-    <string name="controller_auto_map">Automatisk kontrollermappning</string>
+    <string name="controller_auto_map">Tilldela knappar automatiskt</string>
     <string name="controller_auto_map_description">Använd standardmappning för alla knappar och axlar på spelkontrollen</string>
-    <string name="auto_map_prompt">Tryck på denna knapp på din kontroller!</string>
+    <string name="auto_map_prompt">Tryck på den här knappen på handkontrollen!</string>
     <string name="auto_map_image_description">3DS-knapp med diamantform och A-knappen markerad</string>
-    <string name="controller_clear_all">Töm alla bindningar</string>
-    <string name="controller_clear_all_confirm">Detta kommer att ta bort alla aktuella kontrollerbindningar.</string>
+    <string name="controller_clear_all">Rensa alla bindningar</string>
+    <string name="controller_clear_all_confirm">Det här tar bort alla aktuella knapp- och axeltilldelningar.</string>
     <string name="controller_reset_all">Återställ alla knappbindningar till de globala inställningarna</string>
     <string name="controller_reset_all_confirm">Detta återställer alla handkontrollens knappbindningar till den globala konfigurationen.</string>
     <string name="controller_circlepad">Circle Pad</string>
     <string name="controller_c">C-spak</string>
     <string name="controller_hotkeys">Snabbtangenter</string>
-    <string name="controller_hotkeys_description">Om tangenten ”Aktivera med snabbtangent” är mappad måste den tryckas ned utöver den mappade snabbtangenten</string>
+    <string name="controller_hotkeys_description">Om tangenten ”Aktivera med snabbtangent” är mappad måste du hålla ned den tillsammans med den mappade snabbtangenten</string>
     <string name="controller_hotkey_enable_button">Aktivera med snabbtangent</string>
     <string name="controller_triggers">Avtryckare</string>
     <string name="controller_trigger">Avtryckare</string>
     <string name="controller_dpad">Riktningsknappar</string>
     <string name="controller_dpad_axis">Riktningsknappar (axel)</string>
-    <string name="controller_dpad_axis_description">Vissa styrenheter kanske inte kan mappa sina riktningsknappar som en axel. Om så är fallet, använd avsnittet Riktningsknappar (knappar).</string>
+    <string name="controller_dpad_axis_description">Vissa handkontroller kanske inte kan mappa sina riktningsknappar som en axel. Använd i så fall avsnittet Riktningsknappar (knappar).</string>
     <string name="controller_dpad_button">Riktningsknappar (knapp)</string>
-    <string name="controller_dpad_button_description">Mappa endast D-pad till dessa om du har problem med knappmappningarna för D-pad (axel).</string>
+    <string name="controller_dpad_button_description">Mappa riktningsknapparna hit endast om du har problem med knappmappningarna för Riktningsknappar (axel).</string>
     <string name="controller_axis_vertical">Vertikal axel</string>
     <string name="controller_axis_horizontal">Horisontell axel</string>
     <string name="direction_up">Upp</string>
     <string name="direction_down">Ner</string>
     <string name="direction_left">Vänster</string>
     <string name="direction_right">Höger</string>
-    <string name="input_dialog_title">Bind %1$s %2$s</string>
-    <string name="input_dialog_description">Tryck på eller flytta en inmatning.</string>
-    <string name="input_binding">Inmatningsbindning</string>
-    <string name="input_binding_description">Tryck eller flytta en inmatning för att binda den till %1$s.</string>
-    <string name="input_binding_description_vertical_axis">Tryck UPP på din styrspak.</string>
-    <string name="input_binding_description_horizontal_axis">Tryck HÖGER på din styrspak.</string>
+    <string name="input_dialog_title">Tilldela %1$s %2$s</string>
+    <string name="input_dialog_description">Tryck på en knapp eller rör ett reglage.</string>
+    <string name="input_binding">Inmatningstilldelning</string>
+    <string name="input_binding_description">Tryck på en knapp eller rör ett reglage för att tilldela inmatningen till %1$s.</string>
+    <string name="input_binding_description_vertical_axis">För styrspaken uppåt.</string>
+    <string name="input_binding_description_horizontal_axis">För styrspaken åt höger.</string>
     <string name="button_home">HOME</string>
     <string name="button_swap">Byt skärm</string>
     <string name="button_turbo">Turbo</string>
     <string name="button_combo">Kombinationsknapp</string>
-    <string name="input_message_analog_only">Den här kontrollen måste vara bunden till en gamepad-analog spak eller D-pad-axel!</string>
-    <string name="input_message_button_only">Den här kontrollen måste vara bunden till en gamepad-knapp!</string>
+    <string name="input_message_analog_only">Den här kontrollen måste kopplas till en analog styrspak eller riktningsaxel på spelkontrollen!</string>
+    <string name="input_message_button_only">Den här kontrollen måste tilldelas en knapp på handkontrollen!</string>
     <string name="turbo_toggle_hotkey">Turbo (växla)</string>
     <string name="turbo_hold_hotkey">Turbo (håll nedtryckt)</string>
     <string name="turbo_enabled_toast">Turbohastighet aktiverad</string>
@@ -171,21 +171,21 @@
 
     <!-- System files strings -->
     <string name="setup_system_files">Systemfiler</string>
-    <string name="setup_system_files_description">Utför systemfilsoperationer som att installera systemfiler eller starta upp startmenyn</string>
+    <string name="setup_system_files_description">Hantera systemfiler, till exempel genom att installera systemfiler eller starta HOME-menyn</string>
     <string name="setup_tool_connect">Anslut till Artic Setup Tool</string>
     <string name="setup_system_files_preamble"><![CDATA[Azahar behöver konsolens unika data och firmwarefiler från en riktig konsol för att kunna använda vissa av dess funktioner. Sådana filer och data kan konfigureras med <a href=https://github.com/azahar-emu/ArticSetupTool>Azahar Artic Setup Tool</a>.<br>Anmärkningar:<ul><li><b>Denna åtgärd installerar konsolens unika data på Azahar. Dela inte dina användar- eller nand-mappar efter att du har genomfört konfigurationsprocessen!</b></li><li>Under konfigurationsprocessen kommer Azahar att länka till konsolen som kör konfigurationsverktyget. Du kan koppla bort konsolen senare från fliken Systemfiler i emulatorns alternativmeny.</li><li>Gå inte online med både Azahar och din 3DS-konsol samtidigt efter att du har konfigurerat systemfilerna, eftersom detta kan orsaka problem.</li><li>Konfiguration av en äldre 3DS krävs för att konfigurationen av en ny 3DS ska fungera (det rekommenderas att konfigurera båda). </li><li>Båda installationslägena fungerar oavsett vilken modell av konsol som kör installationsverktyget.</li></ul>]]></string>
     <string name="setup_system_files_detect">Hämtar aktuell status för systemfiler, vänta...</string>
-    <string name="delete_system_files">Avlänka konsolens unika data</string>
+    <string name="delete_system_files">Ta bort kopplingen till konsolens unika data</string>
     <string name="delete_system_files_description"><![CDATA[Denna åtgärd kommer att koppla bort din riktiga konsol från Azahar, med följande konsekvenser:<br><ul><li>Din OTP, SecureInfo och LocalFriendCodeSeed kommer att tas bort från Azahar.</li><li>Din vänlista kommer att återställas och du kommer att loggas ut från ditt NNID/PNID-konto.</li><li>Systemfiler och e-butikstitlar som erhållits via Azahar kommer att bli otillgängliga tills samma konsol kopplas ihop igen med hjälp av installationsverktyget (spardata kommer inte att gå förlorade).</li></ul><br>Fortsätt?]]></string>
     <string name="setup_system_files_o3ds">Gammal 3DS-konfiguration</string>
     <string name="setup_system_files_n3ds">Ny 3DS-konfiguration</string>
     <string name="setup_system_files_possible">Konfiguration är möjlig.</string>
-    <string name="setup_system_files_o3ds_needed">Gammal 3DS-konfiguration krävs först.</string>
+    <string name="setup_system_files_o3ds_needed">Konfiguration av gamla 3DS krävs först.</string>
     <string name="setup_system_files_completed">Konfigurationen är redan färdig.</string>
-    <string name="setup_system_files_enter_address">Ange adress till Artic Setup Tool</string>
+    <string name="setup_system_files_enter_address">Ange adressen till Artic Setup Tool</string>
     <string name="setup_system_files_preparing">Förbereder konfiguration, vänta...</string>
     <string name="boot_home_menu">Starta HOME-menyn</string>
-    <string name="show_home_apps">Visa appar på hemmenyn i listan över program</string>
+    <string name="show_home_apps">Visa appar på HOME-menyn i programlistan</string>
     <string name="run_system_setup">Kör systemkonfiguration när HOME-menyn startas</string>
     <string name="home_menu">HOME-menyn</string>
 
@@ -204,7 +204,7 @@
     <string name="enable_required_online_lle_modules_desc">Aktiverar de LLE-moduler som krävs för flerspelarläge via internet, åtkomst till eShop med mera.</string>
     <string name="clock">Klocka</string>
     <string name="init_clock">Klocka</string>
-    <string name="init_clock_description">Ställ in den emulerade 3DS-klockan så att den antingen återspeglar den på din enhet eller startar vid ett simulerat datum och klockslag.</string>
+    <string name="init_clock_description">Ställ in den emulerade 3DS-klockan så att den antingen visar enhetens tid eller börjar vid ett simulerat datum och klockslag.</string>
     <string name="device_clock">Enhetsklocka</string>
     <string name="simulated_clock">Simulerad klocka</string>
     <string name="simulated_clock_description">Om klockan är inställd på ”Simulerad klocka” ändras det fasta datumet och klockslaget för start.</string>
@@ -220,14 +220,14 @@
     <string name="steps_per_hour_description">Antal steg per timme som rapporteras av stegräknaren. Intervall från 0 till 65 535.</string>
     <string name="console_id">Konsol-id</string>
     <string name="regenerate_console_id">Skapa nytt konsol-id</string>
-    <string name="regenerate_console_id_description">Detta kommer att ersätta ditt nuvarande virtuella 3DS-konsol-ID med ett nytt. Ditt nuvarande virtuella 3DS-konsol-ID kommer inte att kunna återställas. Detta kan få oväntade effekter i applikationer. Detta kan misslyckas om du använder en föråldrad konfigurationssparning. Fortsätta?</string>
+    <string name="regenerate_console_id_description">Detta ersätter ditt virtuella 3DS-konsol-ID med ett nytt. Det nuvarande ID:t kan inte återställas. Det kan få oväntade effekter i program och misslyckas om du använder en gammal konfigurationsfil. Vill du fortsätta?</string>
     <string name="mac_address">MAC-adress</string>
-    <string name="regenerate_mac_address">Återgenerera MAC-adress</string>
+    <string name="regenerate_mac_address">Skapa en ny MAC-adress</string>
     <string name="regenerate_mac_address_description">Detta kommer att ersätta din nuvarande MAC-adress med en ny. Det är inte rekommenderat att göra detta om du fick MAC-adressen från din riktiga konsol med hjälp av installationsverktyget. Fortsätta?</string>
     <string name="plugin_loader">Inläsare för 3GX-insticksmoduler</string>
-    <string name="plugin_loader_description">Inlästa 3GX-insticksmoduler från det emulerade SD-kortet om de finns tillgängliga.</string>
-    <string name="allow_plugin_loader">Tillåt applikationer att ändra insticksinläsarens tillstånd</string>
-    <string name="allow_plugin_loader_description">Tillåter homebrew-appar att aktivera insticksinläsaren även när den är inaktiverad.</string>
+    <string name="plugin_loader_description">Läser in 3GX-insticksmoduler från det emulerade SD-kortet om de finns tillgängliga.</string>
+    <string name="allow_plugin_loader">Tillåt program att ändra tillståndet för insticksmodulinläsaren</string>
+    <string name="allow_plugin_loader_description">Tillåter homebrew-program att aktivera inläsaren för insticksmoduler även när den är inaktiverad.</string>
     <string name="region_mismatch">Varning för regionskonflikt</string>
     <string name="region_mismatch_emulated">Landsinställningen är inte giltig för den valda emulerade regionen.</string>
     <string name="region_mismatch_console">Landsinställningen är inte giltig för den aktuella länkade konsolen.</string>
@@ -235,10 +235,10 @@
     <string name="compress_cia_installs">Komprimera installerat CIA-innehåll</string>
     <string name="compress_cia_installs_description">Komprimerar innehållet i CIA-filer när det installeras på det emulerade SD-kortet. Påverkar endast CIA-innehåll som installeras medan inställningen är aktiverad.</string>
     <string name="async_fs_operations">Asynkrona filsystemåtgärder</string>
-    <string name="async_fs_operations_description">Gör åtkomst till det emulerade filsystemet asynkron. Minskar kraftigt hack som beror på filsystemet, men kan öka laddningstiderna något.</string>
+    <string name="async_fs_operations_description">Gör åtkomsten till det emulerade filsystemet asynkron. Det minskar kraftigt hackandet vid filsystemsåtkomst, men kan öka laddningstiderna något.</string>
 
     <string name="per_app_settings_unsupported">Inställningar per program stöds inte</string>
-    <string name="per_app_settings_unsupported_description">Detta program stöder inte inställningar per program, kanske eftersom det är en homebrew-program.</string>
+    <string name="per_app_settings_unsupported_description">Detta program stöder inte inställningar per program, kanske eftersom det är ett homebrew-program.</string>
     <!-- Camera settings strings -->
     <string name="inner_camera">Innerkamera</string>
     <string name="outer_left_camera">Yttre vänstra kameran</string>
@@ -247,28 +247,28 @@
     <string name="image_source_description">Ställer in bildkällan för den virtuella kameran. Du kan använda en bildfil eller en enhetskamera när sådan stöds.</string>
     <string name="camera_device">Kamera</string>
     <string name="camera_device_description">Om inställningen \"Bildkälla\" är inställd på \"Enhetskamera\" anger detta vilken fysisk kamera som ska användas.</string>
-    <string name="camera_facing_front">Fram</string>
-    <string name="camera_facing_back">Bak</string>
+    <string name="camera_facing_front">Framsida</string>
+    <string name="camera_facing_back">Baksida</string>
     <string name="camera_facing_external">Extern</string>
     <string name="image_flip">Vänd</string>
 
     <!-- Graphics settings strings -->
     <string name="renderer">Renderare</string>
     <string name="graphics_api">Grafik-API</string>
-    <string name="spirv_shader_gen">Aktivera generering av SPIR-V shader</string>
-    <string name="spirv_shader_gen_description">Skickar ut den fragment shader som används för att emulera PICA med SPIR-V istället för GLSL</string>
+    <string name="spirv_shader_gen">Aktivera generering av SPIR-V-skuggprogram</string>
+    <string name="spirv_shader_gen_description">Genererar det fragment-skuggprogram som används för PICA-emulering med SPIR-V i stället för GLSL</string>
     <string name="disable_spirv_optimizer">Inaktivera SPIR-V Optimizer</string>
     <string name="disable_spirv_optimizer_description">Inaktiverar SPIR-V-optimeringspasset, vilket minskar hackandet avsevärt utan att påverka prestandan nämnvärt.</string>
-    <string name="async_shaders">Aktivera asynkron shader-kompilering</string>
+    <string name="async_shaders">Aktivera asynkron kompilering av skuggprogram</string>
     <string name="async_shaders_description">Kompilerar shaders i bakgrunden för att minska hackningar under spelet. När funktionen är aktiverad kan tillfälliga grafikfel uppstå</string>
-    <string name="linear_filtering">Lineär filtrering</string>
+    <string name="linear_filtering">Linjär filtrering</string>
     <string name="linear_filtering_description">Aktiverar linjär filtrering, vilket gör att spelets grafik ser jämnare ut.</string>
     <string name="use_integer_scaling">Heltalsskalning</string>
     <string name="use_integer_scaling_description">Skalar skärmarna med en heltalskoefficient av den ursprungliga 3DS-skärmen. För layouter med två olika skärmstorlekar skalas den största skärmen med ett heltal.</string>
     <string name="texture_filter_name">Texturfilter</string>
-    <string name="texture_filter_description">Förbättrar det visuella i applikationer genom att tillämpa ett filter på texturer. De filter som stöds är Anime4K Ultrafast, Bicubic, ScaleForce, xBRZ freescale och MMPX.</string>
+    <string name="texture_filter_description">Förbättrar grafiken i program genom att filtrera texturer. De filter som stöds är Anime4K Ultrafast, Bicubic, ScaleForce, xBRZ freescale och MMPX.</string>
     <string name="delay_render_thread">Fördröj spelrenderingstråd</string>
-    <string name="delay_render_thread_description">Fördröj spelets renderingstråd när den skickar data till GPU:n. Hjälper till med prestandaproblem i de (mycket få) applikationer med dynamiska bildfrekvenser.</string>
+    <string name="delay_render_thread_description">Fördröj spelets renderingstråd när den skickar data till GPU:n. Det kan hjälpa mot prestandaproblem i de (mycket få) program som har dynamisk bildfrekvens.</string>
     <string name="simulate_3ds_gpu_timings">Simulera 3DS-GPU-tidsvärden</string>
     <string name="simulate_3ds_gpu_timings_description">Fördröjer GPU-slutförandehändelser utifrån mätningar på riktig hårdvara, så att spelen får mer realistiska mätvärden för GPU-tid. Hjälper till att stabilisera spel med dynamisk FPS. Att inaktivera funktionen kan i sällsynta fall förbättra prestandan på bekostnad av stabiliteten.</string>
     <string name="advanced">Avancerat</string>
@@ -278,50 +278,52 @@
     <string name="use_skip_duplicate_frames_description">Hoppar över visningen av bildrutor som inte är unika. Det gör också att externa verktyg för bildrutegenerering fungerar korrekt med spel i 30 fps</string>
     <string name="use_limit_frames_ahead_of_gpu">Begränsa bildrutor före GPU:n</string>
     <string name="use_limit_frames_ahead_of_gpu_description">Begränsar hur många bildrutor före GPU:n som emuleringstråden kan ligga. Aktivering kan minska inmatningsfördröjningen, men kan försämra prestandan.</string>
-    <string name="shaders_accurate_mul">Accurate Multiplication</string>
-    <string name="shaders_accurate_mul_description">Använder mer exakt multiplikation i hårdvaru-shaders, vilket kan åtgärda vissa grafiska buggar. När detta är aktiverat kommer prestandan att minska.</string>
+    <string name="shaders_accurate_mul">Exakt multiplikation</string>
+    <string name="shaders_accurate_mul_description">Använder mer exakt multiplikation i skuggprogram på grafikkortet, vilket kan åtgärda vissa grafikfel. Prestandan försämras när funktionen är aktiverad.</string>
+    <string name="shaders_fast_precision">Snabb beräkning med lägre precision</string>
+    <string name="shaders_fast_precision_description">Använd lägre precision i skuggprogrammen för högre beräkningshastighet och effektivitet. Det kan förbättra prestandan vid uppskalning.</string>
     <string name="asynchronous_gpu">Aktivera asynkron GPU-emulering</string>
     <string name="asynchronous_gpu_description">Använder en separat tråd för att emulera GPU:n asynkront. När detta är aktiverat kommer prestandan att förbättras.</string>
     <string name="frame_limit_enable">Begränsa hastighet</string>
     <string name="frame_limit_enable_description">När funktionen är aktiverad begränsas emuleringshastigheten till en angiven procentandel av normal hastighet. Om funktionen är inaktiverad är emuleringshastigheten obegränsad och snabbtangenten för turbohastighet fungerar inte.</string>
-    <string name="frame_limit_slider">Gränsa hastigheten i procent</string>
+    <string name="frame_limit_slider">Hastighetsgräns i procent</string>
     <string name="frame_limit_slider_description">Anger procentsatsen för att begränsa emuleringshastigheten. Med standardvärdet 100 % kommer emuleringen att begränsas till normal hastighet. Värden som är högre eller lägre ökar eller minskar hastighetsgränsen.</string>
     <string name="android_hide_images">Dölj 3DS-bilder från Android</string>
     <string name="android_hide_images_description">Förhindra att 3DS-kamera, skärmdumpar och anpassade texturbilder indexeras av Android och visas i galleriet. Enheten kan behöva startas om efter att denna inställning har ändrats för att den ska träda i kraft.</string>
     <string name="turbo_limit">Begränsning för turbohastighet</string>
     <string name="turbo_limit_description">Begränsning för emuleringshastighet som används när turbo-snabbtangenten är aktiv.</string>
-    <string name="expand_to_cutout_area">Expandera till hela skärmen</string>
-    <string name="expand_to_cutout_area_description">Expanderar visningsområdet till att inkludera sorgkanten (eller notch).</string>
+    <string name="expand_to_cutout_area">Utöka till skärmutskärningen</string>
+    <string name="expand_to_cutout_area_description">Utökar visningsområdet så att det även omfattar skärmutskärningen.</string>
     <string name="internal_resolution">Intern upplösning</string>
-    <string name="internal_resolution_description">Anger den upplösning som används för rendering. En hög upplösning förbättrar den visuella kvaliteten avsevärt men är också ganska prestandakrävande och kan orsaka problem i vissa applikationer.</string>
+    <string name="internal_resolution_description">Anger renderingsupplösningen. Högre upplösning förbättrar bildkvaliteten avsevärt men kräver också mycket beräkningskraft och kan orsaka grafikfel i vissa program.</string>
     <string name="internal_resolution_setting_auto">Automatiskt (Skärmstorlek)</string>
-    <string name="internal_resolution_setting_1x">Inbyggd (400x240)</string>
-    <string name="internal_resolution_setting_2x">2x inbyggd (800x480)</string>
-    <string name="internal_resolution_setting_3x">3x inbyggd (1200x720)</string>
-    <string name="internal_resolution_setting_4x">4x inbyggd (1600x960)</string>
-    <string name="internal_resolution_setting_5x">5x inbyggd (2000x1200)</string>
-    <string name="internal_resolution_setting_6x">6x inbyggd (2400x1440)</string>
-    <string name="internal_resolution_setting_7x">7x inbyggd (2800x1680)</string>
-    <string name="internal_resolution_setting_8x">8x inbyggd (3200x1920)</string>
-    <string name="internal_resolution_setting_9x">9x inbyggd (3600x2160)</string>
-    <string name="internal_resolution_setting_10x">10x inbyggd (4000x2400)</string>
-    <string name="internal_resolution_setting_11x">11× inbyggd (4400×2640)</string>
-    <string name="internal_resolution_setting_12x">12× inbyggd (4800×2880)</string>
-    <string name="internal_resolution_setting_13x">13× inbyggd (5200×3120)</string>
-    <string name="internal_resolution_setting_14x">14× inbyggd (5600×3360)</string>
-    <string name="internal_resolution_setting_15x">15× inbyggd (6000×3600)</string>
-    <string name="internal_resolution_setting_16x">16× inbyggd (6400×3840)</string>
-    <string name="internal_resolution_setting_17x">17× inbyggd (6800×4080)</string>
-    <string name="internal_resolution_setting_18x">18× inbyggd (7200×4320)</string>
+    <string name="internal_resolution_setting_1x">Ursprunglig (400×240)</string>
+    <string name="internal_resolution_setting_2x">2× ursprunglig upplösning (800×480)</string>
+    <string name="internal_resolution_setting_3x">3× ursprunglig upplösning (1200×720)</string>
+    <string name="internal_resolution_setting_4x">4× ursprunglig upplösning (1600×960)</string>
+    <string name="internal_resolution_setting_5x">5× ursprunglig upplösning (2000×1200)</string>
+    <string name="internal_resolution_setting_6x">6× ursprunglig upplösning (2400×1440)</string>
+    <string name="internal_resolution_setting_7x">7× ursprunglig upplösning (2800×1680)</string>
+    <string name="internal_resolution_setting_8x">8× ursprunglig upplösning (3200×1920)</string>
+    <string name="internal_resolution_setting_9x">9× ursprunglig upplösning (3600×2160)</string>
+    <string name="internal_resolution_setting_10x">10× ursprunglig upplösning (4000×2400)</string>
+    <string name="internal_resolution_setting_11x">11× ursprunglig upplösning (4400×2640)</string>
+    <string name="internal_resolution_setting_12x">12× ursprunglig upplösning (4800×2880)</string>
+    <string name="internal_resolution_setting_13x">13× ursprunglig upplösning (5200×3120)</string>
+    <string name="internal_resolution_setting_14x">14× ursprunglig upplösning (5600×3360)</string>
+    <string name="internal_resolution_setting_15x">15× ursprunglig upplösning (6000×3600)</string>
+    <string name="internal_resolution_setting_16x">16× ursprunglig upplösning (6400×3840)</string>
+    <string name="internal_resolution_setting_17x">17× ursprunglig upplösning (6800×4080)</string>
+    <string name="internal_resolution_setting_18x">18× ursprunglig upplösning (7200×4320)</string>
     <string name="performance_warning">Om du stänger av den här inställningen kommer emuleringsprestandan att minska avsevärt! För bästa upplevelse rekommenderar vi att du låter den här inställningen vara aktiverad.</string>
-    <string name="debug_warning">Varning: Om du ändrar dessa inställningar kommer emuleringen att bli långsammare</string>
-    <string name="stereoscopy">Stereoskop</string>
+    <string name="debug_warning">Varning: Om du ändrar de här inställningarna blir emuleringen långsammare</string>
+    <string name="stereoscopy">Stereoskopi</string>
     <string name="render3d">Stereoskopiskt 3D-läge</string>
-    <string name="render3d_description">Välj stereoskopiskt 3D-läge för 3D-rendering. Sida-vid-sida-lägen är vanligast i modern användning. Anaglyf- och interlaced-lägen gäller alltid för alla anslutna skärmar.</string>
+    <string name="render3d_description">Välj stereoskopiskt 3D-läge för 3D-renderingen. Sida-vid-sida-lägen är vanligast i dag. Anaglyflägen och sammanflätade lägen används alltid på alla anslutna skärmar.</string>
     <string name="factor3d">Djup</string>
     <string name="factor3d_description">Anger värdet för 3D-reglaget. Detta bör ställas in på högre än 0 % när stereoskopisk 3D är aktiverat.\nObservera: Djupvärden över 100 % är inte möjliga på verklig hårdvara och kan orsaka grafiska problem</string>
     <string name="disable_right_eye_render">Inaktivera rendering av höger öga</string>
-    <string name="disable_right_eye_render_description">Förbättrar prestandan avsevärt i vissa applikationer, men kan orsaka flimmer i andra.</string>
+    <string name="disable_right_eye_render_description">Förbättrar prestandan avsevärt i vissa program, men kan orsaka flimmer i andra.</string>
     <string name="swap_eyes_3d">Byt ögon</string>
     <string name="swap_eyes_3d_description">Byter vilket öga som visas på vilken sida. I kombination med Sida vid sida-läget kan du se 3D genom att korsa ögonen!</string>
     <string name="render_3d_which_display">Rendera stereoskopisk 3D</string>
@@ -330,31 +332,31 @@
     <string name="render_3d_which_display_primary">På (Endast primär skärm)</string>
     <string name="render_3d_which_display_secondary">På (Endast sekundär skärm)</string>
     <string name="cardboard_vr">Cardboard VR</string>
-    <string name="cardboard_screen_size">Storlek på kartongskärm</string>
+    <string name="cardboard_screen_size">Skärmstorlek för Cardboard</string>
     <string name="cardboard_screen_size_description">Skalar skärmen till en procentandel av dess ursprungliga storlek.</string>
     <string name="cardboard_x_shift">Horisontell förskjutning</string>
     <string name="cardboard_x_shift_description">Anger procentandelen tomt utrymme för att flytta skärmarna horisontellt. Positiva värden flyttar de två ögonen närmare mitten, medan negativa värden flyttar dem bort.</string>
-    <string name="cardboard_y_shift">Vertikal skiftning</string>
+    <string name="cardboard_y_shift">Vertikal förskjutning</string>
     <string name="cardboard_y_shift_description">Anger hur stor andel av det tomma utrymmet som ska användas för att flytta skärmarna vertikalt. Positiva värden flyttar de två ögonen mot botten, medan negativa värden flyttar dem mot toppen.</string>
-    <string name="use_shader_jit">Shader JIT</string>
+    <string name="use_shader_jit">JIT för skuggprogram</string>
     <string name="use_disk_shader_cache">Shadercache på disk</string>
-    <string name="use_disk_shader_cache_description">Minskar hackningar genom att spara genererade shaders på disk och läsa in dem därifrån. Funktionen kan inte användas utan att hårdvarushader är aktiverad.</string>
+    <string name="use_disk_shader_cache_description">Minskar hackningar genom att spara genererade skuggprogram på disk och läsa in dem därifrån.</string>
     <string name="utility">Verktyg</string>
     <string name="dump_textures">Dumpning av texturer</string>
     <string name="dump_textures_description">Texturer dumpas till dump/textures/[Titel-ID]/.</string>
     <string name="custom_textures">Anpassade texturer</string>
     <string name="custom_textures_description">Texturer läses in från load/textures/[Titel-ID]/.</string>
     <string name="preload_textures">Läs in anpassade texturer</string>
-    <string name="preload_textures_description">Läste in alla anpassade texturer i minnet. Den här funktionen kan använda mycket minne.</string>
-    <string name="async_custom_loading">Asynkron inläsning av anpassad textur</string>
+    <string name="preload_textures_description">Läser in alla anpassade texturer i minnet. Den här funktionen kan använda mycket minne.</string>
+    <string name="async_custom_loading">Asynkron inläsning av anpassade texturer</string>
     <string name="async_custom_loading_description">Läser in anpassade texturer asynkront med bakgrundstrådar för att minska inläsningsstopp.</string>
 
     <!-- Audio settings strings -->
     <string name="audio_volume">Volym</string>
     <string name="audio_stretch">Ljudutsträckning</string>
-    <string name="audio_stretch_description">Sträcker ut ljudet för att minska hackande. När funktionen är aktiverad ökar ljudlatensen och prestandan försämras något.</string>
+    <string name="audio_stretch_description">Sträcker ut ljudet för att minska hackandet. När funktionen är aktiverad ökar ljudlatensen och prestandan försämras något.</string>
     <string name="realtime_audio">Aktivera realtidsljud</string>
-    <string name="realtime_audio_description">Skalar uppspelningshastigheten för ljud för att kompensera för minskad bildfrekvensen i emuleringen. Detta innebär att ljudet spelas upp i full hastighet även om spelets bildfrekvens är låg. Kan orsaka problem med felsynkronisering av ljud.</string>
+    <string name="realtime_audio_description">Justerar ljudets uppspelningshastighet för att kompensera för sänkt bildfrekvens i emuleringen. Ljudet spelas då upp i full hastighet även när spelets bildfrekvens är låg. Det kan orsaka problem med ljudsynkroniseringen.</string>
     <string name="simulate_headphones_plugged">Simulera anslutna hörlurar</string>
     <string name="simulate_headphones_plugged_description">Simulerar om hörlurar är anslutna till det emulerade 3DS-systemet.</string>
     <string name="audio_input_type">Ljudinmatningsenhet</string>
@@ -363,18 +365,18 @@
 
     <!-- Debug settings strings -->
     <string name="cpu_jit">CPU JIT</string>
-    <string name="cpu_jit_description">Använder JIT-kompilatorn (Just-in-Time) för CPU-emulering. När den är aktiverad kommer spelprestanda att förbättras avsevärt.</string>
+    <string name="cpu_jit_description">Använder JIT-kompilatorn (Just-in-Time) för CPU-emulering. När funktionen är aktiverad förbättras spelprestandan avsevärt.</string>
     <string name="use_fastinterp">Använd snabb tolk</string>
     <string name="use_fastinterp_description">När CPU:ns JIT är inaktiverad används den snabba tolken i stället för den äldre tolken. Omstart krävs.</string>
-    <string name="hw_shaders">Aktivera hårdvaru-shader</string>
+    <string name="hw_shaders">Aktivera skuggprogram med hårdvaruacceleration</string>
     <string name="hw_shaders_description">Använder hårdvara för att emulera 3DS-shaders. När detta är aktiverat kommer spelprestanda att förbättras avsevärt.</string>
     <string name="cpu_clock_speed">CPU-klockhastighet</string>
     <string name="vsync">Aktivera V-Sync</string>
-    <string name="vsync_description">Synkroniserar spelets bildfrekvens med uppdateringsfrekvensen på din enhet. Kan orsaka ytterligare fördröjning av inmatningen, men kan i vissa fall minska bildfördröjningen.</string>
+    <string name="vsync_description">Synkroniserar spelets bildfrekvens med uppdateringsfrekvensen på din enhet. Det kan öka inmatningsfördröjningen men i vissa fall minska bildrivning.</string>
     <string name="renderer_debug">Felsök renderingsprogrammet</string>
-    <string name="renderer_debug_description">Loggar ytterligare grafikrelaterad felsökningsinformation. När den är aktiverad kommer spelets prestanda att minska avsevärt.</string>
-    <string name="instant_debug_log">Spola loggutdata vid varje meddelande</string>
-    <string name="instant_debug_log_description">Överför omedelbart felsökningsloggen till fil. Använd detta om Azahar kraschar och loggutmatningen skärs av.</string>
+    <string name="renderer_debug_description">Loggar ytterligare grafikrelaterad felsökningsinformation. När funktionen är aktiverad minskar spelprestandan avsevärt.</string>
+    <string name="instant_debug_log">Töm loggbufferten vid varje meddelande</string>
+    <string name="instant_debug_log_description">Sparar omedelbart felsökningsloggen i en fil. Använd detta om Azahar kraschar och loggen blir ofullständig.</string>
     <string name="delay_start_lle_modules">Fördröjd start med LLE-moduler</string>
     <string name="delay_start_lle_modules_description">Fördröjer starten av appen när LLE-moduler är aktiverade.</string>
     <string name="deterministic_async_operations">Deterministiska asynkrona operationer</string>
@@ -383,18 +385,18 @@
     <string name="enable_rpc_server_desc">Aktiverar RPC-servern på port 45987. Detta möjliggör fjärrläsning/skrivning av gästminne.</string>
     <string name="toggle_unique_data_console_type">Växla mellan unika datakonsoltyper</string>
     <string name="toggle_unique_data_console_type_desc">Växlar mellan konsoltyperna för unika data (gamla 3DS &#8596; nya 3DS) så att du kan hämta systemprogramvaran för den andra typen från systeminställningarna.</string>
-    <string name="shader_jit">Aktivera Shader JIT</string>
-    <string name="shader_jit_description">Använd JIT-motorn istället för tolken för emulering av programvaru-shader.</string>
+    <string name="shader_jit">Aktivera JIT för skuggprogram</string>
+    <string name="shader_jit_description">Använd JIT-motorn i stället för tolken för att emulera skuggprogram i programvara.</string>
 
   <!-- Layout settings strings -->
     <string name="layout_screen_orientation">Skärmorientering</string>
     <string name="layout_screen_orientation_auto_sensor">Automatisk</string>
     <string name="layout_screen_orientation_landscape">Liggande</string>
-    <string name="layout_screen_orientation_landscape_reverse">Omvänd liggande</string>
+    <string name="layout_screen_orientation_landscape_reverse">Liggande (omvänt)</string>
     <string name="layout_screen_orientation_portrait">Stående</string>
-    <string name="layout_screen_orientation_portrait_reverse">Omvänd stående</string>
-    <string name="layouts_to_cycle">Layouter att växla</string>
-    <string name="layouts_to_cycle_description">Vilka layouter växlas mellan med snabbtangenten Växla layout</string>
+    <string name="layout_screen_orientation_portrait_reverse">Stående (omvänt)</string>
+    <string name="layouts_to_cycle">Layouter att växla mellan</string>
+    <string name="layouts_to_cycle_description">Layouter som snabbtangenten Växla layout växlar mellan</string>
     <string name="aspect_ratio_default">Standard</string>
     <string name="aspect_ratio_16_9">16:9</string>
     <string name="aspect_ratio_4_3">4:3</string>
@@ -417,13 +419,13 @@
     <string name="reset_to_default">Återställ till standard</string>
     <string name="option_default">Standard</string>
     <string name="none">Ingen</string>
-    <string name="auto">Auto</string>
+    <string name="auto">Automatisk</string>
     <string name="off">Av</string>
     <string name="install">Installera</string>
     <string name="delete">Ta bort</string>
     <string name="reset_all_settings">Återställ alla inställningar</string>
     <string name="reset_all_settings_description">Alla inställningar återställs till standardkonfigurationen, även alla inställningar per program. Det går inte att ångra.</string>
-    <string name="settings_reset">Nollställning av inställningar</string>
+    <string name="settings_reset">Inställningarna har återställts</string>
     <string name="reset_settings_to_global">Återställ inställningar per program</string>
     <string name="reset_settings_to_global_description">Alla anpassade inställningar för detta program återställs till det globala värdet. Det går inte att ångra.</string>
     <string name="select_rtc_date">Välj RTC-datum</string>
@@ -467,15 +469,15 @@
     <string name="loader_error_invalid_system_mode">Ogiltigt systemläge</string>
     <string name="loader_error_invalid_system_mode_description">Program som är exklusiva för New 3DS kan inte läsas in utan att New 3DS-läget aktiveras.</string>
     <string name="loader_error_applying_patches">Fel vid tillämpning av programfixar</string>
-    <string name="loader_error_applying_patches_description">Ett allmänt fel inträffade när en programfix tillämpades på programmet. Läs loggen för mer information.</string>
-    <string name="loader_error_patch_wrong_application">Det gick inte att tillämpa en programfix eftersom den är avsedd för ett annat program. Kontrollera att du använder programfixar för rätt program, region och version.</string>
-    <string name="loader_error_encrypted">Ditt ROM är krypterat</string>
+    <string name="loader_error_applying_patches_description">Ett allmänt fel inträffade när en korrigeringsfil tillämpades på programmet. Läs loggen för mer information.</string>
+    <string name="loader_error_patch_wrong_application">Det gick inte att använda korrigeringsfilen eftersom den är avsedd för ett annat program. Kontrollera att du använder korrigeringsfiler för rätt program, region och version.</string>
+    <string name="loader_error_encrypted">Din ROM-fil är krypterad</string>
     <string name="loader_error_encrypted_description"><![CDATA[Azahar stöder inte krypterade program. Läs vårt <a href=\"https://azahar-emu.org/blog/game-loading-changes/\">blogginlägg</a> för mer information.]]></string>
     <string name="loader_error_file_not_found">ROM-filen finns inte</string>
-    <string name="no_game_present">Inget startbart spel närvarande!</string>
-    <string name="invalid_rom">Ogiltig ROM</string>
-    <string name="loader_error_generic">Ett fel uppstod vid inläsning av ROM: ”%s (%d)”</string>
-    <string name="core_error_success">Lyckades</string>
+    <string name="no_game_present">Inget startbart spel hittades!</string>
+    <string name="invalid_rom">Ogiltig ROM-fil</string>
+    <string name="loader_error_generic">Ett fel uppstod när ROM-filen lästes in: ”%s (%d)”</string>
+    <string name="core_error_success">Klart</string>
     <string name="core_error_not_initialized">Inte initierad</string>
     <string name="core_error_get_loader">Det finns ingen inläsare för filen; filtypen är inkompatibel</string>
     <string name="core_error_system_mode">Misslyckades med att tolka filen</string>
@@ -484,7 +486,7 @@
     <string name="core_error_loader_invalid_format">Skadad fil</string>
     <string name="core_error_loader_gba_title">Filen är GBA-titel</string>
     <string name="core_error_loader_error_patches">Fel vid tillämpning av programfixar</string>
-    <string name="core_error_loader_patches_invalid_title">Programfixarna gäller för ett annat program</string>
+    <string name="core_error_loader_patches_invalid_title">Korrigeringarna gäller ett annat program</string>
     <string name="core_error_system_files">Saknade systemfiler</string>
     <string name="core_error_savestate">Det gick inte att spara tillståndet</string>
     <string name="core_error_artic_disconnected">Artic Base frånkopplad</string>
@@ -497,8 +499,8 @@
 
     <!-- Emulation Menu -->
     <string name="emulation_menu_help">Tryck på Tillbaka för att komma till menyn.</string>
-    <string name="emulation_save_state">Spartillstånd</string>
-    <string name="emulation_load_state">Inläsningsstatus</string>
+    <string name="emulation_save_state">Spara tillstånd</string>
+    <string name="emulation_load_state">Läs in tillstånd</string>
     <string name="emulation_empty_state_slot">Plats %1$d</string>
     <string name="emulation_occupied_state_slot">Plats %1$d - %2$tF %2$tR</string>
     <string name="emulation_show_fps">Visa bilder/s</string>
@@ -509,8 +511,8 @@
     <string name="emulation_done">Klar</string>
     <string name="emulation_button_sliding">Knappglidning</string>
     <string name="emulation_button_sliding_disabled">Håll den ursprungligen intryckta knappen intryckt</string>
-    <string name="emulation_button_sliding_enabled">Håll den aktuella knappen intryckt</string>
-    <string name="emulation_button_sliding_alternative">Håll ursprungliga och aktuell knapptryckning intryckt</string>
+    <string name="emulation_button_sliding_enabled">Håll knappen som är nedtryckt intryckt</string>
+    <string name="emulation_button_sliding_alternative">Håll både den ursprungliga och den nuvarande knappen intryckta</string>
     <string name="emulation_toggle_controls">Växla kontroller</string>
     <string name="emulation_control_scale">Justera skala</string>
     <string name="emulation_control_scale_global">Global skala</string>
@@ -521,8 +523,8 @@
     <string name="emulation_open_settings">Öppna inställningar</string>
     <string name="emulation_open_cheats">Öppna fusk</string>
     <string name="emulation_aspect_ratio">Bildförhållande</string>
-    <string name="emulation_switch_screen_layout">Liggande skärmlayout</string>
-    <string name="emulation_switch_portrait_layout">Stående skärmlayout</string>
+    <string name="emulation_switch_screen_layout">Skärmlayout i liggande läge</string>
+    <string name="emulation_switch_portrait_layout">Skärmlayout i stående läge</string>
     <string name="emulation_secondary_display_enable">Aktivera sekundär skärm</string>
     <string name="emulation_secondary_display_enable_description">Om detta är inaktiverat låter Azahar Android hantera anslutna skärmar. Om det är aktiverat och flera skärmar är anslutna kan du välja vilken skärm Azahar ska använda i emuleringens snabbmeny</string>
     <string name="emulation_switch_secondary_layout">Layout för sekundär skärm</string>
@@ -531,8 +533,8 @@
     <string name="emulation_switch_secondary_layout_description">Layouten som används av en ansluten sekundär skärm, trådbunden eller trådlös (Chromecast, Miracast)</string>
     <string name="emulation_screen_layout_largescreen">Stor skärm</string>
     <string name="emulation_screen_layout_portrait">Stående</string>
-    <string name="emulation_screen_layout_single">Enkel skärm</string>
-    <string name="emulation_screen_layout_sidebyside">Sida vid sida-skärmar</string>
+    <string name="emulation_screen_layout_single">En skärm</string>
+    <string name="emulation_screen_layout_sidebyside">Skärmar sida vid sida</string>
     <string name="emulation_screen_layout_hybrid">Hybridskärmar</string>
     <string name="emulation_screen_layout_original">Original</string>
     <string name="emulation_portrait_layout_top_full">Standard</string>
@@ -543,7 +545,7 @@
     <string name="bg_red">Röd</string>
     <string name="bg_green">Grön</string>
     <string name="bg_blue">Blå</string>
-    <string name="second_screen_opacity">Anpassad layout för opacitet på andra skärmen</string>
+    <string name="second_screen_opacity">Opacitet för andra skärmen i anpassad layout</string>
     <string name="second_screen_opacity_description">Opaciteten för den andra 3DS-skärmen när du använder en anpassad skärmlayout. Användbart om den andra skärmen ska placeras ovanpå den första skärmen.</string>
     <string name="emulation_small_screen_position">Position för liten skärm</string>
     <string name="small_screen_position_description">Var ska den lilla skärmen visas i förhållande till den stora i storskärmslayout?</string>
@@ -557,11 +559,11 @@
     <string name="small_screen_position_below">Under</string>
     <string name="screen_gap">Skärmavstånd</string>
     <string name="screen_gap_description">Avstånd mellan skärmarna i alla tvåskärmslägen. Mätt i px i förhållande till den större skärmens höjd på 240 px.</string>
-    <string name="large_screen_proportion">Storbildsproportion</string>
+    <string name="large_screen_proportion">Storlek för stor skärm</string>
     <string name="large_screen_proportion_description">Hur många gånger större är den stora skärmen än den lilla skärmen i storskärmslayout?</string>
     <string name="emulation_adjust_custom_layout">Justera anpassad layout i inställningarna</string>
     <string name="emulation_landscape_custom_layout">Anpassad liggande layout</string>
-    <string name="emulation_portrait_custom_layout">Anpassade stående layout</string>
+    <string name="emulation_portrait_custom_layout">Anpassad stående layout</string>
     <string name="emulation_top_screen">Toppskärm</string>
     <string name="emulation_bottom_screen">Bottenskärm</string>
     <string name="emulation_custom_layout_x">X-position</string>
@@ -569,15 +571,15 @@
     <string name="emulation_custom_layout_width">Bredd</string>
     <string name="emulation_custom_layout_height">Höjd</string>
     <string name="emulation_cycle_landscape_layouts">Växla layouter</string>
-    <string name="emulation_swap_screens">Skärmbyte</string>
+    <string name="emulation_swap_screens">Växla skärmar</string>
     <string name="emulation_rotate_upright">Vrid skärmen upprätt</string>
     <string name="emulation_touch_overlay_reset">Återställ överlägg</string>
-    <string name="emulation_show_controller_overlay">Visa kontrolleröverlägg</string>
+    <string name="emulation_show_controller_overlay">Visa spelkontrollens överlägg</string>
     <string name="emulation_close_game">Stäng spelet</string>
     <string name="emulation_toggle_pause">Växla paus</string>
     <string name="miscellaneous">Diverse</string>
     <string name="use_artic_base_controller">Använd Artic Controller när du är ansluten till Artic Base-servern</string>
-    <string name="use_artic_base_controller_description">Använd de kontroller som tillhandahålls av Artic Base Server när du är ansluten till den istället för den konfigurerade inmatningsenheten.</string>
+    <string name="use_artic_base_controller_description">Använd kontrollerna från Artic Base Server när en anslutning finns, i stället för den konfigurerade inmatningsenheten.</string>
     <string name="emulation_close_game_message">Är du säker på att du vill stänga det aktuella spelet?</string>
     <string name="menu_emulation_amiibo">Amiibo</string>
     <string name="menu_emulation_amiibo_load">Läs in</string>
@@ -591,8 +593,8 @@
     <string name="amiibo_load_error_message">Under inläsningen av den angivna Amiibo-filen inträffade ett fel. Kontrollera att filen är korrekt.</string>
     <string name="pause_emulation">Pausa emulering</string>
     <string name="resume_emulation">Återuppta emulering</string>
-    <string name="lock_drawer">Lås låda</string>
-    <string name="unlock_drawer">Låsa upp låda</string>
+    <string name="lock_drawer">Lås sidomenyn</string>
+    <string name="unlock_drawer">Lås upp sidomenyn</string>
 
     <string name="write_permission_needed">Du måste tillåta skrivåtkomst till extern lagring för att emulatorn ska fungera</string>
     <string name="load_settings">Läser in inställningar…</string>
@@ -603,21 +605,21 @@
     <string name="empty_gamelist">Inga filer hittades eller ingen spelkatalog har valts ännu.</string>
 
     <string name="do_not_show_this_again">Visa inte detta igen</string>
-    <string name="searching_directory">Söker katalog: %s</string>
+    <string name="searching_directory">Söker i katalogen: %s</string>
     <string name="move_data">Flytta data</string>
     <string name="moving_data">Flyttar data…</string>
     <string name="copy_file_name">Kopiera fil: %s</string>
     <string name="copy_complete">Kopiering slutförd</string>
     <string name="savestates">Sparade tillstånd</string>
-    <string name="savestate_warning_message">Varning: Sparade tillstånd är INTE en ersättning för spelsparingar och är inte avsedda att vara tillförlitliga.\n\nAnvänds på egen risk!</string>
+    <string name="savestate_warning_message">Varning: Sparade tillstånd ersätter INTE spelsparningar och är inte avsedda att vara tillförlitliga.\n\nAnvänd på egen risk!</string>
 
     <!-- Software Keyboard -->
     <string name="software_keyboard">Programvarutangentbord</string>
     <string name="i_forgot">Jag glömde</string>
     <string name="fixed_length_required">Textlängden är inte korrekt (ska vara %d tecken)</string>
     <string name="max_length_exceeded">Texten är för lång (bör inte vara mer än %d tecken)</string>
-    <string name="blank_input_not_allowed">Blank inmatning är inte tillåten</string>
-    <string name="empty_input_not_allowed">Tomma inmatningar är inte tillåtna</string>
+    <string name="blank_input_not_allowed">Tomma blanktecken är inte tillåtna</string>
+    <string name="empty_input_not_allowed">Tom inmatning är inte tillåten</string>
     <string name="invalid_input">Ogiltig inmatning</string>
 
     <!-- Mii Selector -->
@@ -631,45 +633,45 @@
 
     <!-- Microphone -->
     <string name="microphone">Mikrofon</string>
-    <string name="microphone_permission_needed">Azahar behöver tillgång till din mikrofon för att emulera 3DS:ens mikrofon.\n\nAlternativt kan du också ändra \"Ljudinmatningsenhet\" i Ljudinställningar.</string>
+    <string name="microphone_permission_needed">Azahar behöver tillgång till din mikrofon för att emulera 3DS:s mikrofon.\n\nAlternativt kan du också ändra ”Ljudinmatningsenhet” i ljudinställningarna.</string>
 
     <!-- Core Errors -->
     <string name="abort_button">Avbryt</string>
     <string name="continue_button">Fortsätt</string>
     <string name="system_archive_not_found">Systemarkiv hittades inte</string>
-    <string name="system_archive_not_found_message">%s saknas. Exportera dina systemarkiv.\nOm emuleringen fortsätter kan det leda till krascher och buggar.</string>
-    <string name="cia_file_not_found">Installationen misslyckades. Filen CIA hittades inte.</string>
+    <string name="system_archive_not_found_message">%s saknas. Exportera dina systemarkiv.\nOm emuleringen fortsätter kan det leda till krascher och fel.</string>
+    <string name="cia_file_not_found">Installationen misslyckades. CIA-filen hittades inte.</string>
     <string name="system_archive_general">Ett systemarkiv</string>
-    <string name="save_load_error">Spara/läs in-fel</string>
-    <string name="savestate_error_message"><![CDATA[Det gick inte att skapa eller återställa snabbsparningen.<br/><br/>%1$s]]></string>
+    <string name="save_load_error">Fel vid sparande eller inläsning</string>
+    <string name="savestate_error_message"><![CDATA[Det gick inte att skapa eller återställa det sparade tillståndet.<br/><br/>%1$s]]></string>
     <string name="fatal_error">Allvarligt fel</string>
-    <string name="fatal_error_message">Ett allvarligt fel inträffade. Kontrollera loggen för detaljer.\nFortsatt emulering kan leda till krascher och buggar.</string>
-    <string name="unsupported_encrypted">Krypterad applikation som inte stöds</string>
+    <string name="fatal_error_message">Ett allvarligt fel inträffade. Kontrollera loggen för detaljer.\nFortsatt emulering kan leda till krascher och fel.</string>
+    <string name="unsupported_encrypted">Krypterat program som inte stöds</string>
     <string name="invalid_system_mode">Ogiltigt systemläge</string>
-    <string name="invalid_system_mode_message">Nya 3DS-exklusiva applikationer kan inte läsas in utan att aktivera Ny 3DS-läget.</string>
+    <string name="invalid_system_mode_message">Program som är exklusiva för New 3DS kan inte läsas in utan att aktivera New 3DS-läget.</string>
     <string name="shader_cache_crash">Krasch i shadercachen</string>
     <string name="shader_cache_crash_message"><![CDATA[Azahar stängdes oväntat förra gången programmet byggde shadercachen för det aktuella spelet. Grafikdrivrutinen kan ha kraschat på ett av de cachade shaderprogrammen och om du fortsätter kan den krascha igen.<br/><br/>För att återställa shadercachen håller du ned programmet i programlistan, trycker på <b>Ta bort shadercache</b> och väljer <b>Vulkan</b>.]]></string>
     <string name="savestate_build_mismatch_message"><![CDATA[Det gick inte att läsa in det sparade tillståndet eftersom det skapades med en annan Azahar-version:<br/><b>Azahar %1$s</b>.<br/><br/>Läs vårt blogginlägg <a href=\"https://azahar-emu.org/blog/understanding-save-states/\">om att förstå sparade tillstånd</a> för mer information.<br/><br/>För att återställa dina framsteg, nedgradera till <b>Azahar %1$s</b>, läs in detta sparade tillstånd och använd programmets inbyggda sparfunktion.]]></string>
 
     <!-- Disk Shader Cache -->
-    <string name="preparing_shaders">Förbereder shaders</string>
+    <string name="preparing_shaders">Förbereder skuggprogram</string>
     <string name="building_shaders">Bygger %s</string>
-    <string name="delete_shader_cache">Ta bort shadercache</string>
+    <string name="delete_shader_cache">Ta bort skuggprogramscache</string>
     <string name="delete_cache_select_backend">Välj vilket grafik-API shadercachen ska tas bort för</string>
     <string name="deleting_shader_cache">Tar bort shadercache för titeln, vänta…</string>
-    <string name="shader_cache_deleted">Shadercachen har tagits bort</string>
+    <string name="shader_cache_deleted">Cachen för skuggprogram har tagits bort</string>
 
     <!-- About Game Dialog -->
     <string name="play">Spela</string>
-    <string name="uninstall_cia">Avinstallera applikation</string>
+    <string name="uninstall_cia">Avinstallera program</string>
     <string name="uninstalling">Avinstallerar...</string>
-    <string name="game_context_open_save_dir">Öppna mapp för sparat data</string>
-    <string name="game_context_open_app">Öppna applikationsmapp</string>
-    <string name="game_context_open_mods">Öppna mapp för moddar</string>
-    <string name="game_context_open_textures">Öppna texturmapp</string>
-    <string name="game_context_open_dlc">Öppna DLC-mapp</string>
+    <string name="game_context_open_save_dir">Öppna mappen med sparade data</string>
+    <string name="game_context_open_app">Öppna programmappen</string>
+    <string name="game_context_open_mods">Öppna mappen med moddar</string>
+    <string name="game_context_open_textures">Öppna texturmappen</string>
+    <string name="game_context_open_dlc">Öppna DLC-mappen</string>
     <string name="game_context_open_updates">Öppna mapp för uppdateringar</string>
-    <string name="game_context_open_extra">Öppna extramapp</string>
+    <string name="game_context_open_extra">Öppna extramappen</string>
     <string name="game_context_uninstall_dlc">Avinstallera DLC</string>
     <string name="game_context_uninstall_updates">Avinstallera uppdateringar</string>
     <string name="shortcut">Genväg</string>
@@ -677,14 +679,14 @@
     <string name="edit_icon">Redigera ikon</string>
     <string name="create_shortcut">Skapa genväg</string>
     <string name="shortcut_name_empty">Genvägsnamnet får inte vara tomt</string>
-    <string name="shortcut_image_stretch_toggle">Sträck ut för att passa bild</string>
+    <string name="shortcut_image_stretch_toggle">Sträck ut bilden så att den fyller ytan</string>
     <string name="game_context_region">Region:</string>
     <string name="game_context_id">ID:</string>
     <string name="game_context_file">Fil:</string>
     <string name="game_context_type">Typ:</string>
     <string name="game_context_playtime">Speltid:</string>
-    <string name="game_context_insert">Mata in cartridge</string>
-    <string name="game_context_eject">Mata ut cartridge</string>
+    <string name="game_context_insert">Mata in kassett</string>
+    <string name="game_context_eject">Mata ut kassett</string>
 
     <!-- Performance Overlay settings -->
     <string name="performance_overlay_show">Visa prestandaöverlägg</string>
@@ -692,15 +694,15 @@
     <string name="performance_overlay_enable">Aktivera prestandaöverlägg</string>
     <string name="performance_overlay_options_description">Konfigurera om prestandaöverlägget ska visas och vilken information som ska visas.</string>
     <string name="performance_overlay_show_fps">Visa bilder/s</string>
-    <string name="performance_overlay_show_fps_description">Visa aktuella bilder per sekund.</string>
+    <string name="performance_overlay_show_fps_description">Visa aktuellt antal bildrutor per sekund.</string>
     <string name="performance_overlay_show_frametime">Visa bildrutetider</string>
     <string name="performance_overlay_show_frametime_description">Visa aktuella bildrutetider.</string>
     <string name="performance_overlay_show_speed">Visa hastighet</string>
     <string name="performance_overlay_show_speed_description">Visa aktuell emuleringshastighet i procent.</string>
     <string name="performance_overlay_show_app_ram_usage">Visa användning av programminne</string>
-    <string name="performance_overlay_show_app_ram_usage_description">Visa mängden RAM-minne som används av emulatorn.</string>
+    <string name="performance_overlay_show_app_ram_usage_description">Visa hur mycket RAM-minne emulatorn använder.</string>
     <string name="performance_overlay_show_available_ram">Visa tillgängligt minne</string>
-    <string name="performance_overlay_show_available_ram_description">Visa mängden tillgängligt RAM-minne.</string>
+    <string name="performance_overlay_show_available_ram_description">Visa hur mycket RAM-minne som är tillgängligt.</string>
     <string name="performance_overlay_show_battery_temp">Visa batteritemperatur</string>
     <string name="performance_overlay_show_battery_temp_description">Visa aktuell batteritemperatur i Celsius och Fahrenheit.</string>
     <string name="performance_overlay_position">Överläggsposition</string>
@@ -732,14 +734,14 @@
         <item quantity="one">Installerar %d fil. Se aviseringen för mer information.</item>
         <item quantity="other">Installerar %d filer. Se aviseringen för mer information.</item>
     </plurals>
-    <string name="cia_install_notification_channel_description">Azahar-meddelanden under CIA-installation</string>
+    <string name="cia_install_notification_channel_description">Azahar-aviseringar under CIA-installation</string>
     <string name="cia_install_notification_title">Installation av CIA</string>
     <string name="cia_install_notification_installing">Installerar %1$s (%2$d/%3$d)</string>
-    <string name="cia_install_notification_success_title">Har installerat CIA</string>
+    <string name="cia_install_notification_success_title">CIA har installerats</string>
     <string name="cia_install_notification_error_title">Installation av CIA misslyckades</string>
     <string name="cia_install_success">\"%s\" har installerats</string>
     <string name="cia_install_error_aborted">Installationen av \"%s\" avbröts.\n Se loggen för mer information</string>
-    <string name="cia_install_error_invalid">\"%s\" är inte en giltig CIA</string>
+    <string name="cia_install_error_invalid">”%s” är inte en giltig CIA-fil</string>
     <string name="cia_install_error_encrypted">\"%s\" måste dekrypteras innan det kan användas med Azahar.\n En riktig 3DS krävs</string>
     <string name="cia_install_error_unknown">Ett okänt fel inträffade under installationen av \"%s\".\n Se loggen för mer information</string>
 
@@ -768,7 +770,7 @@
 
     <!-- Black backgrounds theme -->
     <string name="use_black_backgrounds">Svart bakgrund</string>
-    <string name="use_black_backgrounds_description">När du använder det mörka temat ska du använda svarta bakgrunder.</string>
+    <string name="use_black_backgrounds_description">Använd svart bakgrund när det mörka temat är aktiverat.</string>
 
     <!-- Language names -->
     <string name="language_japanese">Japanska (日本語)</string>
@@ -779,13 +781,13 @@
     <string name="language_spanish">Spanska (Español)</string>
     <string name="language_simplified_chinese">Förenklad kinesiska (简体中文)</string>
     <string name="language_korean">Koreanska (한국어)</string>
-    <string name="language_dutch">Holländska (Nederlands)</string>
+    <string name="language_dutch">Nederländska (Nederlands)</string>
     <string name="language_portuguese">Portugisiska (Português)</string>
     <string name="language_russian">Ryska (Русский)</string>
     <string name="language_traditional_chinese">Traditionell kinesiska (正體中文)</string>
 
     <!-- Camera image sources -->
-    <string name="blank">Blank</string>
+    <string name="blank">Tom</string>
     <string name="still_image">Stillbild</string>
     <string name="device_camera">Enhetskamera</string>
 
@@ -805,10 +807,10 @@
 
     <!-- Render 3D modes -->
     <string name="side_by_side">Sida vid sida</string>
-    <string name="side_by_side_full">Sida vid sida full bredd</string>
+    <string name="side_by_side_full">Sida vid sida, full bredd</string>
     <string name="anaglyph">Anaglyf</string>
-    <string name="interlaced">Interlaced</string>
-    <string name="reverse_interlaced">Omvänd interlaced</string>
+    <string name="interlaced">Sammanflätad</string>
+    <string name="reverse_interlaced">Omvänd sammanflätning</string>
 
     <!-- Texture Sampling names -->
     <string name="game_controlled">Spelkontrollerat</string>
@@ -863,9 +865,9 @@
     <string name="suriname">Suriname</string>
     <string name="trinidad_and_tobago">Trinidad och Tobago</string>
     <string name="turks_and_caicos_islands">Turk- och Caicosöarna</string>
-    <string name="united_states">United States</string>
+    <string name="united_states">USA</string>
     <string name="uruguay">Uruguay</string>
-    <string name="us_virgin_islands">USA Jungfruöarna</string>
+    <string name="us_virgin_islands">Amerikanska Jungfruöarna</string>
     <string name="venezuela">Venezuela</string>
     <string name="albania">Albanien</string>
     <string name="australia">Australien</string>
@@ -877,7 +879,7 @@
     <string name="croatia">Kroatien</string>
     <string name="cyprus">Cypern</string>
     <string name="czech_republic">Tjeckien</string>
-    <string name="denmark">Denmark</string>
+    <string name="denmark">Danmark</string>
     <string name="estonia">Estland</string>
     <string name="finland">Finland</string>
     <string name="france">Frankrike</string>
@@ -909,7 +911,7 @@
     <string name="slovenia">Slovenien</string>
     <string name="south_africa">Sydafrika</string>
     <string name="spain">Spanien</string>
-    <string name="swaziland">Swaziland</string>
+    <string name="swaziland">Eswatini</string>
     <string name="sweden">Sverige</string>
     <string name="switzerland">Schweiz</string>
     <string name="turkey">Turkiet</string>
@@ -941,7 +943,7 @@
     <string name="philippines">Philippinerna</string>
     <string name="malaysia">Malaysia</string>
     <string name="china">Kina</string>
-    <string name="united_arab_emirates">Förenta Arabemiraten</string>
+    <string name="united_arab_emirates">Förenade Arabemiraten</string>
     <string name="india">Indien</string>
     <string name="egypt">Egypten</string>
     <string name="oman">Oman</string>
@@ -979,32 +981,32 @@
 
     <!-- Artic base -->
     <string name="artic_server_comm_error">Kommunikationen med Artic Base-servern misslyckades. Emuleringen kommer att stoppas.</string>
-    <string name="artic_base">Artic base</string>
+    <string name="artic_base">Artic Base</string>
     <string name="artic_base_connect_description">Anslut till en riktig konsol som kör en Artic Base-server</string>
     <string name="artic_base_connect">Anslut till Artic Base</string>
-    <string name="artic_base_enter_address">Ange Artic Base serveradress</string>
+    <string name="artic_base_enter_address">Ange Artic Base-serverns adress</string>
 
     <!-- Quickload&Save-->
     <string name="emulation_quicksave_slot">Snabbspara</string>
     <string name="emulation_quicksave">Snabbspara</string>
     <string name="emulation_quickload">Snabbinläsning</string>
-    <string name="emulation_occupied_quicksave_slot">Snabbspara - %1$tF %1$tR</string>
+    <string name="emulation_occupied_quicksave_slot">Snabbsparning – %1$tF %1$tR</string>
     <string name="quickload_not_found">Ingen snabbsparning tillgänglig.</string>
 
     <!-- File Compression -->
     <string name="compress">Komprimera</string>
     <string name="compressing">Komprimerar…</string>
-    <string name="decompress">Avkomprimera</string>
-    <string name="decompressing">Avkomprimerar…</string>
-    <string name="compress_success">Komprimeringen färdigställd.</string>
+    <string name="decompress">Dekomprimera</string>
+    <string name="decompressing">Dekomprimerar…</string>
+    <string name="compress_success">Komprimeringen slutfördes.</string>
     <string name="compress_unsupported">Komprimering stöds inte för denna fil.</string>
     <string name="compress_already">Filen är redan komprimerad.</string>
     <string name="compress_failed">Komprimering misslyckades.</string>
-    <string name="decompress_success">Avkomprimeringen färdigställd.</string>
-    <string name="decompress_unsupported">Avkomprimering stöds inte för denna fil.</string>
+    <string name="decompress_success">Dekomprimeringen slutfördes.</string>
+    <string name="decompress_unsupported">Dekomprimering stöds inte för den här filen.</string>
     <string name="decompress_not_compressed">Filen är inte komprimerad.</string>
-    <string name="decompress_failed">Avkomprimering misslyckades.</string>
-    <string name="compress_decompress_installed_app">Redan installerade applikationer kan inte komprimeras eller avkomprimeras.</string>
+    <string name="decompress_failed">Dekomprimeringen misslyckades.</string>
+    <string name="compress_decompress_installed_app">Redan installerade program kan inte komprimeras eller dekomprimeras.</string>
 
   <!-- Multiplayer -->
     <string name="multiplayer">Flerspelarläge</string>
@@ -1012,7 +1014,7 @@
     <string name="multiplayer_room_title">Rum: %1$s</string>
     <string name="multiplayer_console_id">Konsol-ID: %1$s</string>
     <string name="multiplayer_create_room">Skapa</string>
-    <string name="multiplayer_join_room">Gå med</string>
+    <string name="multiplayer_join_room">Anslut</string>
     <string name="multiplayer_public_room">Bläddra bland offentliga rum</string>
     <string name="multiplayer_username">Användarnamn</string>
     <string name="multiplayer_ip_address">IP-adress</string>
@@ -1033,7 +1035,7 @@
     <string name="multiplayer_wrong_password">Fel lösenord</string>
     <string name="multiplayer_could_not_connect">Det gick inte att ansluta</string>
     <string name="multiplayer_room_is_full">Rummet är fullt</string>
-    <string name="multiplayer_host_banned">Värden är avstängd</string>
+    <string name="multiplayer_host_banned">Värden har blockerats</string>
     <string name="multiplayer_permission_denied">Åtkomst nekas</string>
     <string name="multiplayer_no_such_user">Användaren finns inte</string>
     <string name="multiplayer_already_in_room">Redan i rummet</string>
@@ -1049,9 +1051,9 @@
     <string name="multiplayer_member_leave">%1$s lämnade</string>
     <string name="multiplayer_member_kicked">%1$s sparkades ut</string>
     <string name="multiplayer_member_banned">%1$s stängdes av</string>
-    <string name="multiplayer_address_unbanned">adressen har inte längre någon avstängning</string>
+    <string name="multiplayer_address_unbanned">Avstängningen av adressen har hävts</string>
     <string name="multiplayer_kick_member">Sparka ut</string>
-    <string name="multiplayer_chat_input_hint">Skicka meddelanden……</string>
+    <string name="multiplayer_chat_input_hint">Skicka meddelanden…</string>
     <string name="multiplayer_password">Lösenord</string>
     <string name="original_button_text">Anslut</string>
     <string name="disabled_button_text">Ansluter…</string>
@@ -1064,13 +1066,13 @@
     <string name="multiplayer_ip_copied">IP-adressen har kopierats till urklipp</string>
     <string name="multiplayer_server_address">Serveradress</string>
     <string name="chat">Chatt</string>
-    <string name="type_message">Skriv ett meddelande……</string>
+    <string name="type_message">Skriv ett meddelande…</string>
     <string name="send">Skicka</string>
     <string name="send_message">Skicka meddelande</string>
     <string name="multiplayer_moderation">Moderering</string>
-    <string name="multiplayer_moderation_title">Avstängningslista</string>
+    <string name="multiplayer_moderation_title">Blockeringslista</string>
     <string name="multiplayer_no_bans">Inga avstängda användare</string>
-    <string name="multiplayer_unban_title">Häv avstängning för användare</string>
+    <string name="multiplayer_unban_title">Häv användarens avstängning</string>
     <string name="multiplayer_unban">Häv avstängning</string>
     <string name="multiplayer_unban_message">Vill du verkligen häva avstängningen för %1$s?</string>
     <string name="multiplayer_ban">Stäng av användare</string>
@@ -1083,7 +1085,7 @@
     <string name="multiplayer_hide_full_rooms">Dölj fulla rum</string>
     <string name="multiplayer_hide_empty_rooms">Dölj tomma rum</string>
     <string name="multiplayer_tap_refresh_to_check_again">Tryck på Uppdatera för att kontrollera igen</string>
-    <string name="multiplayer_search_public_lobbies">Sök efter offentliga lobbyn…</string>
+    <string name="multiplayer_search_public_lobbies">Sök efter offentliga spelrum…</string>
     <string name="multiplayer_game_name">Föredragna spel</string>
     <string name="prefered_game_name">Föredraget spel</string>
     <string name="multiplayer_no_game">Inga spel hittades</string>

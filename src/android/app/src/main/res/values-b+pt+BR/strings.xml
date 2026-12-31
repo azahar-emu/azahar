@@ -3,8 +3,8 @@
 
     <string name="app_disclaimer">Este software irá executar jogos feitos para o console portátil Nintendo 3DS. Nenhum título de jogo está incluído.\n\nAntes de começar a emular, selecione uma pasta para armazenar os dados do usuário do Azahar.\n\nO que é isto:\n<a href='https://github.com/azahar-emu/azahar/wiki/Android-User-Data-and-Storage'>Wiki - Dados e armazenamento do usuário do Citra para Android</a></string>
     <string name="app_notification_channel_description">Notificações do emulador Azahar 3DS</string>
-    <string name="app_notification_running">Azahar em Execução</string>
-    <string name="app_game_install_description">Em seguida, você precisará selecionar uma pasta de Aplicativos. O Azahar exibirá todas as ROMs de 3DS dentro da pasta selecionada no aplicativo.\n\nROMs, atualizações e DLC no formato CIA precisarão ser instaladas separadamente clicando no ícone da pasta e selecionando Instalar CIA.</string>
+    <string name="app_notification_running">Azahar em execução</string>
+    <string name="app_game_install_description">Em seguida, você precisará selecionar uma pasta de aplicativos. O Azahar exibirá todas as ROMs de 3DS dentro da pasta selecionada no aplicativo.\n\nROMs, atualizações e DLC no formato CIA precisarão ser instaladas separadamente clicando no ícone da pasta e selecionando instalar CIA.</string>
 
     <!-- Home Strings -->
     <string name="grid_menu_core_settings">Configurações</string>
@@ -14,18 +14,21 @@
     <string name="settings_description">Definir as configurações do emulador</string>
     <string name="install_game_content">Instalar arquivo CIA</string>
     <string name="install_game_content_description">Instalar aplicativos, atualizações ou DLC</string>
-    <string name="share_log">Compartilhar Log</string>
+    <string name="share_log">Compartilhar log</string>
     <string name="share_log_description">Compartilhe o arquivo de log do Azahar para depurar problemas</string>
-    <string name="gpu_driver_manager">Gerenciador de Driver da GPU</string>
+    <string name="gpu_driver_manager">Gerenciador de driver da GPU</string>
     <string name="install_gpu_driver">Instalar driver da GPU</string>
-    <string name="install_gpu_driver_description">Instale drivers alternativos para poder obter desempenho ou precisão</string>
+    <string name="install_gpu_driver_description">Instale drivers alternativos para possivelmente obter melhor desempenho ou precisão</string>
     <string name="driver_already_installed">Driver já instalado</string>
     <string name="custom_driver_not_supported">Drivers personalizados não suportados</string>
     <string name="custom_driver_not_supported_description">O carregamento de driver personalizado não é suportado atualmente para este dispositivo.\nVerifique esta opção novamente no futuro para ver se o suporte foi adicionado!</string>
+    <string name="custom_driver_non_adreno_warning">GPU não Adreno detectada</string>
+    <string name="custom_driver_non_adreno_warning_description">A maioria dos drivers personalizados é feita para GPUs Qualcomm Adreno; instale apenas um driver feito para a sua GPU. Se um driver falhar ao carregar, o Azahar voltará para o driver do sistema. Se os aplicativos travarem, selecione \"Driver de GPU do sistema\".</string>
     <string name="share_log_not_found">Nenhum arquivo de log encontrado</string>
-    <string name="select_games_folder">Selecionar Pasta de Aplicativos</string>
+    <string name="select_games_folder">Selecionar pasta de aplicativos</string>
     <string name="select_games_folder_description">Permite que o Azahar preencha a lista de aplicativos</string>
     <string name="about">Sobre</string>
+    <string name="citra_description">Um emulador de 3DS de código aberto\nLicenciado sob a GPLv3 ou qualquer versão posterior</string>
     <string name="about_description">Versão da compilação, créditos e mais</string>
     <string name="games_dir_selected">Diretório do aplicativo selecionado</string>
     <string name="select_citra_user_folder_home_description">Altera os arquivos que o Azahar usa para carregar aplicativos</string>
@@ -36,7 +39,7 @@
     <string name="preferences_network">Rede</string>
     <string name="web_api_url">URL da API Web</string>
     <string name="web_api_url_description">URL da API Web para a funcionalidade de salas públicas</string>
-    <string name="network_token">Token de Rede</string>
+    <string name="network_token">Token de rede</string>
     <string name="network_token_description">Token para a funcionalidade de salas públicas</string>
     <string name="username_uses_system">Esta propriedade está vinculada ao nome de usuário do sistema 3DS.</string>
     <string name="username_invalid">Nome de usuário inválido. Ele deve ter entre 4 e 20 caracteres alfanuméricos.</string>
@@ -61,76 +64,86 @@
     <string name="licenses">Licenças</string>
     <!-- Setup strings -->
     <string name="welcome">Bem-vindo</string>
-    <string name="welcome_description">Aprenda a como configurar o &lt;b>Azahar&lt;/b> e pule para a emulação.</string>
+    <string name="welcome_description">Aprenda a configurar o &lt;b>Azahar&lt;/b> e comece a emular.</string>
     <string name="get_started">Comece agora</string>
     <string name="step_complete">Concluído!</string>
     <string name="games">Aplicativos</string>
-    <string name="games_description">Selecione sua pasta de &lt;b>Aplicativos&lt;/b> com o botão abaixo.</string>
+    <string name="games_description">Selecione sua pasta de &lt;b>aplicativos&lt;/b> com o botão abaixo.</string>
     <string name="done">Pronto</string>
     <string name="done_description">Tudo certo.\nAproveite o emulador!</string>
     <string name="text_continue">Continuar</string>
+    <string name="notifications_permission">Notificações</string>
+    <string name="notifications_permission_description">Conceda a permissão de notificação usando o botão abaixo.</string>
     <string name="give_permission">Conceder permissão</string>
     <string name="notification_warning">Ignorar solicitação de permissão de notificação?</string>
     <string name="notification_warning_description">O Azahar não poderá te notificar de informações importantes.</string>
-    <string name="filesystem_permission_warning_description">O Azahar requer permissão para gerenciar arquivos neste dispositivo a fim de armazenar e gerenciar seus dados.\n\nPor favor, conceda a permissão de \'Sistema de Arquivos\' antes de continuar.</string>
+    <string name="filesystem_permission_warning_description">O Azahar requer permissão para gerenciar arquivos neste dispositivo a fim de armazenar e gerenciar seus dados.\n\nPor favor, conceda a permissão de \'Sistema de arquivos\' antes de continuar.</string>
     <string name="camera_permission">Câmera</string>
-    <string name="camera_permission_description">Conceda acesso a câmera abaixo para emular a câmera do 3DS.</string>
+    <string name="camera_permission_description">Conceda a permissão da câmera abaixo para emular a câmera do 3DS.</string>
     <string name="microphone_permission">Microfone</string>
-    <string name="microphone_permission_description">Conceda a acesso ao microfone abaixo para emular o microfone do 3DS.</string>
-    <string name="filesystem_permission">Sistema de Arquivos</string>
+    <string name="microphone_permission_description">Conceda a permissão do microfone abaixo para emular o microfone do 3DS.</string>
+    <string name="filesystem_permission">Sistema de arquivos</string>
     <string name="filesystem_permission_description">Conceda a permissão de arquivos abaixo para permitir que o Azahar armazene arquivos.</string>
+    <string name="lan_permission">Acesso à rede local</string>
+    <string name="lan_permission_description">Conceda acesso à rede local para conectar a consoles 3DS reais para configuração do sistema e outras funcionalidades.</string>
+    <string name="lan_warning_description">O Azahar precisa de permissão para acessar a rede local a fim de conectar a consoles 3DS reais para configuração do sistema e outras funcionalidades.</string>
     <string name="permission_denied">Permissão negada</string>
     <string name="add_games_warning">Pular seleção da pasta de aplicativos?</string>
-    <string name="add_games_warning_description">Os softwares não serão exibidos na lista de Aplicativos se uma pasta não for selecionada.</string>
-    <string name="permissions">Premissões</string>
-    <string name="select_emulator_data_folders">Pastas de Dados</string>
+    <string name="add_games_warning_description">Os softwares não serão exibidos na lista de aplicativos se uma pasta não for selecionada.</string>
+    <string name="permissions">Permissões</string>
+    <string name="select_emulator_data_folders">Pastas de dados</string>
     <string name="select_emulator_data_folders_description"><![CDATA[Selecione pastas de dados<br/>(Pasta de usuário é necessária)]]></string>
     <string name="permissions_description">Conceda permissões opcionais para usar recursos específicos do emulador.</string>
+    <string name="missing_permissions">Permissões ausentes</string>
     <string name="warning_help">Ajuda</string>
     <string name="warning_skip">Pular</string>
     <string name="warning_cancel">Cancelar</string>
-    <string name="select_citra_user_folder">Selecione a Pasta do Usuário</string>
+    <string name="select_citra_user_folder">Selecione a pasta do usuário</string>
     <string name="select_citra_user_folder_description"><![CDATA[Selecione o seu <a href=\"https://github.com/azahar-emu/azahar/wiki/Android-User-Data-and-Storage\">diretório de dados de usuário</a> com o botão abaixo.]]></string>
-    <string name="select_which_user_directory_to_use">Parece que você possui pastas de usuário configuradas tanto para o Lime3DS quanto para o Azahar. Isso provavelmente ocorreu porque você atualizou para o Azahar e, quando solicitado, escolheu uma pasta de usuário diferente da que era usada pelo Lime3DS.\n\nIsso pode ter feito você pensar que perdeu seus saves ou outras configurações — pedimos desculpas se isso aconteceu.\n\nVocê gostaria de voltar a usar sua pasta de usuário original do Lime3DS, restaurando as configurações e jogos salvos do Lime3DS, ou manter sua pasta de usuário atual do Azahar?\n\nNenhuma das pastas será excluída, independentemente da sua escolha, e você pode alternar livremente entre elas usando a opção Selecionar Pasta do Usuário.</string>
+    <string name="select_which_user_directory_to_use">Parece que você possui pastas de usuário configuradas tanto para o Lime3DS quanto para o Azahar. Isso provavelmente ocorreu porque você atualizou para o Azahar e, quando solicitado, escolheu uma pasta de usuário diferente da que era usada pelo Lime3DS.\n\nIsso pode ter feito você pensar que perdeu seus saves ou outras configurações — pedimos desculpas se isso aconteceu.\n\nVocê gostaria de voltar a usar sua pasta de usuário original do Lime3DS, restaurando as configurações e jogos salvos do Lime3DS, ou manter sua pasta de usuário atual do Azahar?\n\nNenhuma das pastas será excluída, independentemente da sua escolha, e você pode alternar livremente entre elas usando a opção selecionar pasta do usuário.</string>
     <string name="keep_current_azahar_directory">Manter diretório atual do Azahar</string>
     <string name="use_prior_lime3ds_directory">Usar o diretório antigo do Lime3DS</string>
     <string name="select">Selecionar</string>
     <string name="cannot_skip">Você não pode pular a configuração da pasta do usuário.</string>
     <string name="cannot_skip_directory_description">Este passo é necessário para permitir que o Azahar funcione. Selecione um diretório para continuar.</string>
     <string name="selecting_user_directory_without_write_permissions">Você perdeu as permissões de gravação do seu diretório de <a href="https://github.com/azahar-emu/azahar/wiki/Android-User-Data-and-Storage">dados de usuário</a>, onde salvamentos e outras informações são armazenadas. Isso pode ocorrer após algumas atualizações do aplicativo ou do Android. Selecione o diretório novamente para recuperar as permissões e poder prosseguir.</string>
-    <string name="invalid_selection">Seleção Inválida</string>
+    <string name="invalid_selection">Seleção inválida</string>
     <string name="invalid_user_directory">A seleção do diretório de usuário é inválida.\nPor favor, selecione novamente o diretório de usuário, certificando-se de navegar até ele a partir da raiz do armazenamento do seu dispositivo.</string>
     <string name="filesystem_permission_lost">O Azahar perdeu a permissão para gerenciar arquivos neste dispositivo. Isso pode acontecer após atualizações do aplicativo ou do Android. Por favor, conceda novamente esta permissão na próxima tela para continuar usando o app.</string>
-    <string name="set_up_theme_settings">Configurações de Tema</string>
+    <string name="lan_permission_lost">O Azahar perdeu a permissão de acesso à rede local. Isso pode acontecer após algumas atualizações do aplicativo ou do Android. Conceda essa permissão novamente na próxima tela para continuar usando o aplicativo.</string>
+    <string name="lan_permission_manual">Conceda a permissão \"Dispositivos próximos\".</string>
+    <string name="set_up_theme_settings">Configurações de tema</string>
     <string name="setup_theme_settings_description">Configure suas preferências de tema para o Azahar.</string>
-    <string name="setup_set_theme">Definir Tema</string>
+    <string name="setup_set_theme">Definir tema</string>
 
     <!-- Search Strings -->
-    <string name="search_and_filter_games">Pesquisar e Filtrar Aplicativos</string>
-    <string name="home_search_games">Pesquisar Aplicativos</string>
-    <string name="search_recently_played">Recentemente Jogado</string>
-    <string name="search_recently_added">Recentemente adicionado</string>
+    <string name="search_and_filter_games">Pesquisar e filtrar aplicativos</string>
+    <string name="home_search_games">Pesquisar aplicativos</string>
+    <string name="search_recently_played">Jogados recentemente</string>
+    <string name="search_recently_added">Adicionados recentemente</string>
     <string name="search_installed">Instalado</string>
 
     <!-- Input related strings -->
-    <string name="controller_auto_map">Mapeamento Automático do Controle</string>
+    <string name="controller_auto_map">Mapeamento automático do controle</string>
     <string name="controller_auto_map_description">Aplicar mapeamento padrão do controle para todos os botões e eixos</string>
     <string name="auto_map_prompt">Pressione este botão no seu controle!</string>
     <string name="auto_map_image_description">Botões de face em diamante do 3DS com o botão A destacado</string>
-    <string name="controller_clear_all">Limpar Todos os Mapeamentos</string>
+    <string name="controller_clear_all">Limpar todos os mapeamentos</string>
     <string name="controller_clear_all_confirm">Isso removerá todos os mapeamentos de controle atuais.</string>
+    <string name="controller_reset_all">Redefinir todos os mapeamentos para o global</string>
+    <string name="controller_reset_all_confirm">Isso redefinirá todos os mapeamentos de controle para o mapeamento global.</string>
     <string name="controller_circlepad">Analógico</string>
     <string name="controller_c">Direcional C-Stick</string>
     <string name="controller_hotkeys">Teclas de atalho</string>
-    <string name="controller_hotkeys_description">Se a tecla \"Ativar Atalho\" estiver mapeada, ela deve ser pressionada em conjunto com o atalho mapeado</string>
-    <string name="controller_hotkey_enable_button">Ativar Atalho</string>
+    <string name="controller_hotkeys_description">Se a tecla \"Ativar atalho\" estiver mapeada, ela deve ser pressionada em conjunto com o atalho mapeado</string>
+    <string name="controller_hotkey_enable_button">Ativar atalho</string>
     <string name="controller_triggers">Gatilhos</string>
     <string name="controller_trigger">Gatilho</string>
     <string name="controller_dpad">Direcional D-Pad</string>
-    <string name="controller_dpad_axis">D-Pad (Eixo)</string>
-    <string name="controller_dpad_axis_description">Alguns controles podem não ser capazes de mapear os D-pads para um eixo. Se esse for o caso, use a seção de D-Pad (Botões).</string>
-    <string name="controller_dpad_button">D-Pad (Botão)</string>
-    <string name="controller_dpad_button_description">Só mapeie o D-pad para isso se você se você estiver encontrando problemas com o mapeamento de botão do D-Pad (Eixo).</string>
+    <string name="controller_dpad_axis">D-Pad (eixo)</string>
+    <string name="controller_dpad_axis_description">Alguns controles podem não ser capazes de mapear os d-pads para um eixo. Se esse for o caso, use a seção de D-Pad (botões).</string>
+    <string name="controller_dpad_button">D-Pad (botão)</string>
+    <string name="controller_dpad_button_description">Só mapeie o D-pad para estes se você estiver tendo problemas com o mapeamento de botões do D-Pad (eixo).</string>
     <string name="controller_axis_vertical">Eixo Vertical</string>
     <string name="controller_axis_horizontal">Eixo Horizontal</string>
     <string name="direction_up">Cima</string>
@@ -143,35 +156,37 @@
     <string name="input_binding_description">Pressione ou mova um botão/alavanca para mapear para %1$s.</string>
     <string name="input_binding_description_vertical_axis">Pressione para CIMA no seu joystick.</string>
     <string name="input_binding_description_horizontal_axis">Pressione para a DIREITA no seu joystick.</string>
-    <string name="button_home">Menu Principal</string>
+    <string name="button_home">Menu principal</string>
     <string name="button_swap">Trocar telas</string>
     <string name="button_turbo">Turbo</string>
     <string name="button_combo">Botão de Combo</string>
     <string name="input_message_analog_only">Este controle deve ser mapeado para um analógico ou eixo do D-pad!</string>
-    <string name="input_message_button_only">Este controle tem de ser mapeado a um botão do gamepad!</string>
-    <string name="turbo_enabled_toast">Velocidade Turbo Ativada</string>
-    <string name="turbo_disabled_toast">Velocidade Turbo Desativada</string>
-    <string name="combo_button_settings"> Configurar Botão de Combo</string>
-    <string name="combo_button_settings_description">Selecione quais botões são acionados pelo Botão de Combo.</string>
+    <string name="input_message_button_only">Este controle deve ser mapeado para um botão do gamepad!</string>
+    <string name="turbo_toggle_hotkey">Turbo (alternar)</string>
+    <string name="turbo_hold_hotkey">Turbo (segurar)</string>
+    <string name="turbo_enabled_toast">Velocidade Turbo ativada</string>
+    <string name="turbo_disabled_toast">Velocidade Turbo desativada</string>
+    <string name="combo_button_settings">Configurar botão de combo</string>
+    <string name="combo_button_settings_description">Selecione quais botões são acionados pelo botão de Combo.</string>
 
     <!-- System files strings -->
-    <string name="setup_system_files">Arquivos do Sistema</string>
-    <string name="setup_system_files_description">Executar operações de arquivos do sistema, como instalar arquivos do sistema ou iniciar o Menu Principal.</string>
-    <string name="setup_tool_connect">Conectar à Ferramenta de Configuração do Artic</string>
-    <string name="setup_system_files_preamble"><![CDATA[O Azahar precisa dos dados exclusivos do console e arquivos de firmware de um console real para que seja possível usar alguns de seus recursos. Tais arquivos e dados podem ser configurados através da <a href=https://github.com/azahar-emu/ArticSetupTool>Ferramenta de Configuração Artic do Azahar</a>.<br>Notas:<ul><li><b>Esta operação instalará os dados exclusivos do console para o Azahar, não compartilhe sua pasta de usuário ou nand depois de realizar este processo!</b></li><li>Enquanto estiver realizando o processo de configuração, o Azahar irá vincular-se ao console executando a ferramenta de configuração. Você poderá desvincular o console mais tarde na aba Sistema no menu de configuração do emulador.</li><li>Não entre no online com ambos Azahar e seu console 3DS ao mesmo tempo depois de configurar os arquivos de sistema, já que isso poderá causar problemas.</li><li>A configuração do Antigo 3DS é necessária para a configuração do Novo 3DS funcionar (realizar ambas as configurações é recomendado).</li><li>Ambos os modos de configuração irão funcionar independente do modelo do console executando a ferramenta de configuração.</li></ul>]]></string>
+    <string name="setup_system_files">Arquivos do sistema</string>
+    <string name="setup_system_files_description">Executar operações de arquivos do sistema, como instalar arquivos do sistema ou iniciar o Menu principal.</string>
+    <string name="setup_tool_connect">Conectar à ferramenta de configuração do Artic</string>
+    <string name="setup_system_files_preamble"><![CDATA[O Azahar precisa dos dados exclusivos do console e arquivos de firmware de um console real para que seja possível usar alguns de seus recursos. Tais arquivos e dados podem ser configurados através da <a href=https://github.com/azahar-emu/ArticSetupTool>Ferramenta de configuração Artic do Azahar</a>.<br>Notas:<ul><li><b>Esta operação instalará os dados exclusivos do console para o Azahar, não compartilhe sua pasta de usuário ou nand depois de realizar este processo!</b></li><li>Enquanto estiver realizando o processo de configuração, o Azahar irá vincular-se ao console que está executando a ferramenta de configuração. Você poderá desvincular o console mais tarde na aba sistema no menu de configuração do emulador.</li><li>Não fique online no Azahar e no seu console 3DS ao mesmo tempo depois de configurar os arquivos de sistema, já que isso poderá causar problemas.</li><li>A configuração do Antigo 3DS é necessária para a configuração do Novo 3DS funcionar (realizar ambas as configurações é recomendado).</li><li>Ambos os modos de configuração irão funcionar independentemente do modelo do console que executa a ferramenta de configuração.</li></ul>]]></string>
     <string name="setup_system_files_detect">Buscando o status atual dos arquivos do sistema, por favor, aguarde...</string>
     <string name="delete_system_files">Desvincular dados exclusivos do console</string>
     <string name="delete_system_files_description"><![CDATA[Esta ação irá desvincular seu console real do Azahar, com as seguintes consequências:<br><ul><li>Seu OTP, SecureInfo e LocalFriendCodeSeed serão removidos do Azahar.</li><li>Sua lista de amigos será redefinida e sua sessão será finalizada em sua conta NNID/PNID.</li><li>Arquivos do sistema e títulos da eshop obtidos pelo Azahar se tornarão inacessíveis até que o mesmo console seja vinculado de novo usando a ferramenta de configuração (dados salvos não serão perdidos).</li></ul><br>Deseja continuar?]]></string>
     <string name="setup_system_files_o3ds">Configuração do Antigo 3DS</string>
     <string name="setup_system_files_n3ds">Configuração do Novo 3DS</string>
     <string name="setup_system_files_possible">É possível configurar.</string>
-    <string name="setup_system_files_o3ds_needed">A configuração do Antigo 3DS é requisitada primeiro.</string>
+    <string name="setup_system_files_o3ds_needed">A configuração do Old 3DS é necessária primeiro.</string>
     <string name="setup_system_files_completed">A configuração já foi concluída.</string>
-    <string name="setup_system_files_enter_address">Digite o endereço da Ferramenta de Configuração do Artic</string>
+    <string name="setup_system_files_enter_address">Digite o endereço da ferramenta de configuração do Artic</string>
     <string name="setup_system_files_preparing">Preparando configuração, aguarde...</string>
     <string name="boot_home_menu">Iniciar o MENU INICIAL</string>
-    <string name="show_home_apps">Mostrar apps do MENU INICIAL na lista de Aplicativos</string>
-    <string name="run_system_setup">Execute as configurações de sistema quando o Menu Principal for iniciado.</string>
+    <string name="show_home_apps">Mostrar apps do MENU INICIAL na lista de aplicativos</string>
+    <string name="run_system_setup">Executar a configuração do sistema quando o menu Home for iniciado</string>
     <string name="home_menu">MENU INICIAL</string>
 
     <!-- Generic buttons (Shared with lots of stuff) -->
@@ -179,7 +194,7 @@
     <string name="button">Botão</string>
 
     <!-- System settings strings -->
-    <string name="emulation_settings">Configurações de Emulação</string>
+    <string name="emulation_settings">Configurações de emulação</string>
     <string name="username">Nome de usuário</string>
     <string name="new_3ds">Modo do Novo 3DS</string>
     <string name="lle_applets">Usar miniaplicativos LLE (se instalados)</string>
@@ -189,30 +204,30 @@
     <string name="enable_required_online_lle_modules_desc">Ativa os módulos LLE necessários para o multijogador online, acesso à eShop, etc.</string>
     <string name="clock">Relógio</string>
     <string name="init_clock">Relógio</string>
-    <string name="init_clock_description">Configura o relógio emulado do 3DS para refletir o do seu dispositivo ou para começar numa data e hora simulados.</string>
-    <string name="device_clock">Clock do Dispositivo</string>
-    <string name="simulated_clock">Clock Simulado</string>
+    <string name="init_clock_description">Configura o relógio emulado do 3DS para refletir o do seu dispositivo ou para começar em uma data e hora simuladas.</string>
+    <string name="device_clock">Clock do dispositivo</string>
+    <string name="simulated_clock">Clock simulado</string>
     <string name="simulated_clock_description">Se o relógio estiver definido como \'Relógio simulado\', isso altera a data e hora fixas de início.</string>
-    <string name="profile_settings">Configurações de Perfil</string>
+    <string name="profile_settings">Configurações de perfil</string>
     <string name="emulated_region">Região</string>
-    <string name="emulated_language">Linguagem</string>
+    <string name="emulated_language">Idioma</string>
     <string name="birthday">Aniversário</string>
     <string name="birthday_month">Mês</string>
     <string name="birthday_day">Dia</string>
     <string name="country">País</string>
-    <string name="play_coins">Moedas de Jogo</string>
-    <string name="steps_per_hour">Passos do Pedômetro por Hora</string>
+    <string name="play_coins">Moedas de jogo</string>
+    <string name="steps_per_hour">Passos do pedômetro por hora</string>
     <string name="steps_per_hour_description">Número de passos por hora relatados pelo pedômetro. Na faixa de 0 a 65.535.</string>
     <string name="console_id">ID do console</string>
-    <string name="regenerate_console_id">Gerar Novamente o ID do Console</string>
+    <string name="regenerate_console_id">Gerar novamente o ID do console</string>
     <string name="regenerate_console_id_description">Isso substituirá seu ID do console 3DS virtual atual por um novo. Seu ID do console 3DS virtual atual não poderá ser recuperado. Isso pode ter efeitos inesperados dentro dos aplicativos. Poderão ocorrer falhas ao usar um arquivo salvo de configuração desatualizado. Deseja continuar?</string>
     <string name="mac_address">Endereço MAC</string>
-    <string name="regenerate_mac_address">Gerar Novamente o Endereço MAC</string>
-    <string name="regenerate_mac_address_description">Isto substituirá seu endereço MAC atual por um novo. Não é recomendado fazer isso se você possuir o endereço MAC do seu console real usando esta ferramenta de configuração. Deseja continuar?</string>
-    <string name="plugin_loader">Carregador de Plug-ins 3GX</string>
+    <string name="regenerate_mac_address">Gerar novamente o endereço MAC</string>
+    <string name="regenerate_mac_address_description">Isto substituirá seu endereço MAC atual por um novo. Não é recomendado fazer isso se você obteve o endereço MAC do seu console real usando a ferramenta de configuração. Deseja continuar?</string>
+    <string name="plugin_loader">Carregador de plug-ins 3GX</string>
     <string name="plugin_loader_description">Carregar plug-ins 3GX do cartão SD emulado, se estiverem disponíveis.</string>
-    <string name="allow_plugin_loader">Permitir que os Aplicativos Alterem o Estado do Carregador de Plug-ins</string>
-    <string name="allow_plugin_loader_description">Permitir que aplicativos homebrew habilitem o carregador de plugins mesmo quando ele estiver desabilitado.</string>
+    <string name="allow_plugin_loader">Permitir que os aplicativos alterem o Estado do carregador de plug-ins</string>
+    <string name="allow_plugin_loader_description">Permitir que aplicativos homebrew habilitem o carregador de plug-ins mesmo quando ele estiver desabilitado.</string>
     <string name="region_mismatch">Aviso de inconsistência de região</string>
     <string name="region_mismatch_emulated">O país configurado não é válido para a região emulada selecionada.</string>
     <string name="region_mismatch_console">O país configurado não é válido para o console vinculado atual.</string>
@@ -222,11 +237,13 @@
     <string name="async_fs_operations">Operações assíncronas do sistema de arquivos</string>
     <string name="async_fs_operations_description">Torna assíncronos os acessos ao sistema de arquivos emulado. Reduz consideravelmente os engasgos relacionados ao sistema de arquivos, mas pode aumentar um pouco os tempos de carregamento.</string>
 
+    <string name="per_app_settings_unsupported">Configurações por aplicativo não compatíveis</string>
+    <string name="per_app_settings_unsupported_description">Este aplicativo não oferece suporte a configurações por aplicativo, talvez por ser um homebrew.</string>
     <!-- Camera settings strings -->
     <string name="inner_camera">Câmera frontal</string>
     <string name="outer_left_camera">Câmera traseira esquerda</string>
     <string name="outer_right_camera">Câmera traseira direita</string>
-    <string name="image_source">Fonte da Imagem da Câmera</string>
+    <string name="image_source">Fonte da imagem da câmera</string>
     <string name="image_source_description">Define a origem da imagem da câmera virtual. Você pode usar um arquivo de imagem ou uma câmera do dispositivo, quando compatível.</string>
     <string name="camera_device">Câmera</string>
     <string name="camera_device_description">Se a \"Origem da imagem\" for definida como \"Câmera do dispositivo\", esta opção define a câmera física a ser usada.</string>
@@ -239,139 +256,147 @@
     <string name="renderer">Renderizador</string>
     <string name="graphics_api">API de gráficos</string>
     <string name="spirv_shader_gen">Ativar geração de shaders SPIR-V</string>
-    <string name="spirv_shader_gen_description">Emite o fragment shader usado para emular PICA usando SPIR-V em vez de GLSL</string>
+    <string name="spirv_shader_gen_description">Gera o shader de fragmento usado para emular a PICA usando SPIR-V em vez de GLSL</string>
     <string name="disable_spirv_optimizer">Desativar otimizador SPIR-V</string>
-    <string name="disable_spirv_optimizer_description">Desativa a etapa de otimização SPIR-V, reduzindo consideravelmente os travamentos, com impacto mínimo no desempenho.</string>
-    <string name="async_shaders">Habilitar Compilação Assíncrona do Shader</string>
+    <string name="disable_spirv_optimizer_description">Desativa a etapa de otimização SPIR-V, reduzindo consideravelmente os engasgos, com impacto mínimo no desempenho.</string>
+    <string name="async_shaders">Habilitar compilação assíncrona do Shader</string>
     <string name="async_shaders_description">Compila shaders em segundo plano para reduzir travamentos durante o jogo. Quando ativado, espere falhas gráficas temporárias</string>
     <string name="linear_filtering">Filtragem Linear</string>
     <string name="linear_filtering_description">Ativa a filtragem linear, que suaviza o visual do jogo.</string>
-    <string name="use_integer_scaling">Escala Inteira</string>
-    <string name="use_integer_scaling_description">Garante que a tela maior em todos os layouts tenha uma escala inteira de 240px de altura, correspondente à tela original do 3DS.</string>
+    <string name="use_integer_scaling">Escala inteira</string>
+    <string name="use_integer_scaling_description">Dimensiona as telas com um multiplicador inteiro da tela original do 3DS. Em layouts com dois tamanhos de tela diferentes, a tela maior é dimensionada em escala inteira.</string>
     <string name="texture_filter_name">Filtro de texturas</string>
     <string name="texture_filter_description">Aprimora o visual dos aplicativos ao aplicar filtros às texturas. Os filtros compatíveis são: Anime4K Ultrafast, Bicúbico, ScaleForce, xBRZ Freescale e MMPX.</string>
-    <string name="delay_render_thread">Atrasar Thread de Renderização do Aplicativo</string>
-    <string name="delay_render_thread_description">Atrasar thread de renderização do aplicativo quando for enviado dados para a GPU. Ajuda com problemas de desempenho em (muito poucos) aplicativos com taxa de quadros dinâmica.</string>
+    <string name="delay_render_thread">Atrasar Thread de renderização do aplicativo</string>
+    <string name="delay_render_thread_description">Atrasar a thread de renderização do aplicativo quando forem enviados dados para a GPU. Ajuda com problemas de desempenho nos (pouquíssimos) aplicativos com taxa de quadros dinâmica.</string>
     <string name="simulate_3ds_gpu_timings">Simular temporizações da GPU do 3DS</string>
     <string name="simulate_3ds_gpu_timings_description">Atrasa os eventos de conclusão da GPU com base em medições feitas no hardware original, para que os jogos tenham medições de tempo de GPU mais realistas. Ajuda a estabilizar jogos com FPS dinâmico. Desativar este recurso pode melhorar o desempenho em alguns casos raros, à custa da estabilidade.</string>
     <string name="advanced">Avançado</string>
-    <string name="texture_sampling_name">Amostragem de Texturas</string>
-    <string name="texture_sampling_description">Substitui o filtro de amostragem usado pelos jogos. Isso pode ser útil em certos casos com jogos que se comportem mal durante o upscaling. Em caso de dúvidas, defina como Controlado pelo Jogo.</string>
-    <string name="use_skip_duplicate_frames">Ignorar Exibição de Quadros Duplicados</string>
+    <string name="texture_sampling_name">Amostragem de texturas</string>
+    <string name="texture_sampling_description">Substitui o filtro de amostragem usado pelos jogos. Isso pode ser útil em certos casos com jogos que se comportem mal durante o upscaling. Em caso de dúvidas, defina como controlado pelo jogo.</string>
+    <string name="use_skip_duplicate_frames">Ignorar exibição de quadros duplicados</string>
     <string name="use_skip_duplicate_frames_description">Ignora a exibição de quadros que não são únicos. Também permite que ferramentas externas de geração de quadros funcionem corretamente com jogos a 30 fps.</string>
+    <string name="use_limit_frames_ahead_of_gpu">Limitar quadros à frente da GPU</string>
+    <string name="use_limit_frames_ahead_of_gpu_description">Limita quantos quadros à frente da GPU a thread de emulação pode ficar. Ativar pode reduzir a latência de entrada, mas pode diminuir o desempenho.</string>
     <string name="shaders_accurate_mul">Multiplicação precisa</string>
     <string name="shaders_accurate_mul_description">Utiliza uma multiplicação mais precisa de shaders no hardware, o que pode corrigir problemas visuais. Quando ativada, pode haver redução no desempenho.</string>
-    <string name="asynchronous_gpu">Habilitar Emulação de GPU Assíncrona </string>
+    <string name="shaders_fast_precision">Precisão rápida</string>
+    <string name="shaders_fast_precision_description">Usa precisão reduzida em shaders em troca de maior taxa de transferência e eficiência. Pode ajudar no desempenho ao usar upscaling.</string>
+    <string name="asynchronous_gpu">Habilitar emulação de GPU assíncrona</string>
     <string name="asynchronous_gpu_description">Usa uma thread separada para emular a GPU de forma assíncrona. Esta opção aprimora o desempenho quando ativada.</string>
     <string name="frame_limit_enable">Limite de velocidade</string>
-    <string name="frame_limit_enable_description">Quando ativo, a velocidade de emulação será limitada à uma porcentagem especificada da velocidade normal. Se desativado, a velocidade de emulação será destravada e a tecla de atalho do turbo não irá funcionar.</string>
+    <string name="frame_limit_enable_description">Quando ativo, a velocidade de emulação será limitada a uma porcentagem especificada da velocidade normal. Se desativado, a velocidade de emulação será destravada e a tecla de atalho do turbo não irá funcionar.</string>
     <string name="frame_limit_slider">Limite de velocidade percentual</string>
-    <string name="frame_limit_slider_description">Especifica a porcentagem para limitar a velocidade. Com o padrão de 100% a emulação será limitada a velocidade normal. Valores maiores ou menores vão aumentar ou reduzir o limite de velocidade.</string>
-    <string name="android_hide_images">Esconder Imagens do 3DS do Android</string>
-    <string name="android_hide_images_description">Prevenir câmera do 3DS, screenshots e texturas personalizadas de serem indexadas pelo Android e mostradas na galeria. Seu dispositivo pode precisar ser reiniciado após mudar essa configuração para as mudanças serem efetuadas.</string>
-    <string name="turbo_limit">Limite da Velocidade Turbo:</string>
+    <string name="frame_limit_slider_description">Especifica a porcentagem para limitar a velocidade. Com o padrão de 100%, a emulação será limitada à velocidade normal. Valores maiores ou menores vão aumentar ou reduzir o limite de velocidade.</string>
+    <string name="android_hide_images">Esconder imagens do 3DS do Android</string>
+    <string name="android_hide_images_description">Impede que imagens da câmera do 3DS, capturas de tela e texturas personalizadas sejam indexadas pelo Android e exibidas na galeria. Pode ser necessário reiniciar o dispositivo após alterar esta configuração para que ela tenha efeito.</string>
+    <string name="turbo_limit">Limite da velocidade Turbo:</string>
     <string name="turbo_limit_description">Limite de velocidade da emulação usado enquanto a tecla de atalho turbo está ativa.</string>
     <string name="expand_to_cutout_area">Expandir para a área recortada</string>
     <string name="expand_to_cutout_area_description">Expande a área da tela para incluir a área recortada (ou notch).</string>
-    <string name="internal_resolution">Resolução Interna</string>
+    <string name="internal_resolution">Resolução interna</string>
     <string name="internal_resolution_description">Especifica a resolução utilizada para renderização. Uma resolução alta melhorará muito a qualidade visual, mas poderá também impactar muito no desempenho e causar defeitos em certos aplicativos.</string>
     <string name="internal_resolution_setting_auto">Automático (tamanho da tela)</string>
     <string name="internal_resolution_setting_1x">Nativo (400x240)</string>
-    <string name="internal_resolution_setting_2x">2x Nativo (800x480)</string>
-    <string name="internal_resolution_setting_3x">3x Nativo (1200x720)</string>
-    <string name="internal_resolution_setting_4x">4x Nativo (1600x960)</string>
-    <string name="internal_resolution_setting_5x">5x Nativo (2000x1200)</string>
-    <string name="internal_resolution_setting_6x">6x Nativo (2400x1440)</string>
-    <string name="internal_resolution_setting_7x">7x Nativo (2800x1680)</string>
-    <string name="internal_resolution_setting_8x">8x Nativo (3200x1920)</string>
-    <string name="internal_resolution_setting_9x">9x Nativo (3600x2160)</string>
-    <string name="internal_resolution_setting_10x">10x Nativo (4000x2400)</string>
-    <string name="internal_resolution_setting_11x">11x Nativo (4400x2640)</string>
-    <string name="internal_resolution_setting_12x">12x Nativo (4800x2880)</string>
-    <string name="internal_resolution_setting_13x">13x Nativo (5200x3120)</string>
-    <string name="internal_resolution_setting_14x">14x Nativo (5600x3360)</string>
-    <string name="internal_resolution_setting_15x">15x Nativo (6000x3600)</string>
-    <string name="internal_resolution_setting_16x">16x Nativo (6400x3840)</string>
-    <string name="internal_resolution_setting_17x">17x Nativo (6800x4080)</string>
-    <string name="internal_resolution_setting_18x">18x Nativo (7200x4320)</string>
+    <string name="internal_resolution_setting_2x">2x nativo (800x480)</string>
+    <string name="internal_resolution_setting_3x">3x nativo (1200x720)</string>
+    <string name="internal_resolution_setting_4x">4x nativo (1600x960)</string>
+    <string name="internal_resolution_setting_5x">5x nativo (2000x1200)</string>
+    <string name="internal_resolution_setting_6x">6x nativo (2400x1440)</string>
+    <string name="internal_resolution_setting_7x">7x nativo (2800x1680)</string>
+    <string name="internal_resolution_setting_8x">8x nativo (3200x1920)</string>
+    <string name="internal_resolution_setting_9x">9x nativo (3600x2160)</string>
+    <string name="internal_resolution_setting_10x">10x nativo (4000x2400)</string>
+    <string name="internal_resolution_setting_11x">11x nativo (4400x2640)</string>
+    <string name="internal_resolution_setting_12x">12x nativo (4800x2880)</string>
+    <string name="internal_resolution_setting_13x">13x nativo (5200x3120)</string>
+    <string name="internal_resolution_setting_14x">14x nativo (5600x3360)</string>
+    <string name="internal_resolution_setting_15x">15x nativo (6000x3600)</string>
+    <string name="internal_resolution_setting_16x">16x nativo (6400x3840)</string>
+    <string name="internal_resolution_setting_17x">17x nativo (6800x4080)</string>
+    <string name="internal_resolution_setting_18x">18x nativo (7200x4320)</string>
     <string name="performance_warning">Desativar esta opção reduzirá consideravelmente o desempenho da emulação! Para obter a melhor experiência, recomendamos deixá-la ativada.</string>
     <string name="debug_warning">Aviso: modificar estas configurações tornará a emulação mais lenta</string>
     <string name="stereoscopy">Estereoscopia</string>
-    <string name="render3d">Modo 3D Estereoscópico</string>
-    <string name="render3d_description">Escolha o modo 3D estereoscópico para a renderização 3D. Os modos Lado a Lado são os mais comuns atualmente. Os modos Anáglifo e Entrelaçado serão sempre aplicados a todas as telas conectadas.</string>
+    <string name="render3d">Modo 3D estereoscópico</string>
+    <string name="render3d_description">Escolha o modo 3D estereoscópico para a renderização 3D. Os modos lado a lado são os mais comuns atualmente. Os modos anáglifo e entrelaçado serão sempre aplicados a todas as telas conectadas.</string>
     <string name="factor3d">Profundidade</string>
-    <string name="factor3d_description">Especifica o valor do controle deslizante 3D. Deve ser definido como superior a 0% quando o 3D Estereoscópico estiver ativado.\nNota: Valores de profundidade acima de 100% não são possíveis no hardware real e podem causar problemas gráficos</string>
+    <string name="factor3d_description">Especifica o valor do controle deslizante 3D. Deve ser definido como superior a 0% quando o 3D estereoscópico estiver ativado.\nNota: Valores de profundidade acima de 100% não são possíveis no hardware real e podem causar problemas gráficos</string>
     <string name="disable_right_eye_render">Desativar a renderização do olho direito</string>
     <string name="disable_right_eye_render_description">Melhora muito o desempenho em alguns aplicativos, mas pode causar piscadas em outros.</string>
-    <string name="swap_eyes_3d">Inverter Olhos</string>
-    <string name="swap_eyes_3d_description">Inverte qual olho é exibido em cada lado. Combinado com o modo Lado a Lado, torna possível ver em 3D cruzando os olhos!</string>
-    <string name="render_3d_which_display">Renderizar 3D Estereoscópico</string>
+    <string name="swap_eyes_3d">Inverter olhos</string>
+    <string name="swap_eyes_3d_description">Inverte qual olho é exibido em cada lado. Combinado com o modo lado a lado, torna possível ver em 3D cruzando os olhos!</string>
+    <string name="render_3d_which_display">Renderizar 3D estereoscópico</string>
     <string name="render_3d_which_display_description">Define se o 3D estereoscópico deve ser ativado e em quais telas. As opções de tela única só são relevantes quando várias telas estão conectadas.</string>
-    <string name="render_3d_which_display_both">Ativado (Todas as Telas)</string>
-    <string name="render_3d_which_display_primary">Ativado (Apenas Tela Principal)</string>
-    <string name="render_3d_which_display_secondary">Ativado (Apenas Tela Secundária)</string>
-    <string name="cardboard_vr">VR Cardboard </string>
-    <string name="cardboard_screen_size">Tamanho da Tela do Cardboard</string>
+    <string name="render_3d_which_display_both">Ativado (todas as telas)</string>
+    <string name="render_3d_which_display_primary">Ativado (apenas tela principal)</string>
+    <string name="render_3d_which_display_secondary">Ativado (apenas tela secundária)</string>
+    <string name="cardboard_vr">VR Cardboard</string>
+    <string name="cardboard_screen_size">Tamanho da tela do Cardboard</string>
     <string name="cardboard_screen_size_description">Dimensiona a tela para uma porcentagem de seu tamanho original.</string>
     <string name="cardboard_x_shift">Deslocamento Horizontal</string>
     <string name="cardboard_x_shift_description">Especifica a porcentagem de espaço vazio para deslocar as telas horizontalmente. Os valores positivos aproximam os dois olhos do meio, enquanto os valores negativos os afastam.</string>
     <string name="cardboard_y_shift">Deslocamento Vertical</string>
     <string name="cardboard_y_shift_description">Especifica a porcentagem de espaço vazio para deslocar as telas verticalmente. Valores positivos movem os dois olhos para baixo, enquanto valores negativos os movem para cima.</string>
-    <string name="use_shader_jit">Sombreador JIT</string>
-    <string name="use_disk_shader_cache">Cache de Sombreadores em Disco</string>
-    <string name="use_disk_shader_cache_description">Reduz as interrupções armazenando e carregando os sombreadores gerados no disco. Não pode ser usado sem ativar o Sombreador de Hardware.</string>
+    <string name="use_shader_jit">Shader JIT</string>
+    <string name="use_disk_shader_cache">Cache de Shaders em disco</string>
+    <string name="use_disk_shader_cache_description">Reduz os engasgos armazenando e carregando os shaders gerados no disco. Não pode ser usado sem ativar o shader por hardware.</string>
     <string name="utility">Utilitário</string>
-    <string name="dump_textures">Extrair Texturas</string>
+    <string name="dump_textures">Extrair texturas</string>
     <string name="dump_textures_description">As texturas são extraídas em dump/textures/[Title ID]/.</string>
     <string name="custom_textures">Texturas personalizadas</string>
     <string name="custom_textures_description">As texturas são carregadas de load/textures/[Title ID]/.</string>
-    <string name="preload_textures">Pré-carregar Texturas Personalizadas</string>
+    <string name="preload_textures">Pré-carregar texturas personalizadas</string>
     <string name="preload_textures_description">Carrega todas as texturas personalizadas na memória. Este recurso pode usar muita memória.</string>
     <string name="async_custom_loading">Carregamento assíncrono de texturas personalizadas</string>
     <string name="async_custom_loading_description">Carrega texturas personalizadas de forma assíncrona com threads de segundo plano para reduzir travamentos.</string>
 
     <!-- Audio settings strings -->
     <string name="audio_volume">Volume</string>
-    <string name="audio_stretch">Alongamento de Áudio</string>
+    <string name="audio_stretch">Alongamento de áudio</string>
     <string name="audio_stretch_description">Estica o áudio para reduzir engasgos. Quando ativado, aumenta a latência do áudio e reduz levemente o desempenho.</string>
-    <string name="realtime_audio">Ativar Áudio em Tempo Real</string>
+    <string name="realtime_audio">Ativar áudio em tempo real</string>
     <string name="realtime_audio_description">Dimensiona a velocidade de reprodução de áudio para compensar quedas na taxa de quadros da emulação. Isso significa que o áudio será reproduzido em velocidade máxima mesmo quando a taxa de quadros do jogo estiver baixa. Pode causar problemas de dessincronização de áudio.</string>
     <string name="simulate_headphones_plugged">Simular fones de ouvido conectados</string>
     <string name="simulate_headphones_plugged_description">Simula se os fones de ouvido estão conectados ao sistema emulado do 3DS.</string>
     <string name="audio_input_type">Dispositivo de entrada de áudio</string>
-    <string name="sound_output_mode">Modo de Saída de Som</string>
+    <string name="sound_output_mode">Modo de saída de som</string>
+    <string name="sound_output_mode_surround_description">Observação: a saída surround exige mais poder de processamento do que estéreo ou mono.</string>
+
     <!-- Debug settings strings -->
     <string name="cpu_jit">CPU JIT</string>
     <string name="cpu_jit_description">Utiliza um compilador Just-in-Time (JIT) para emulação da CPU. Quando ativado, o desempenho do jogo será consideravelmente melhorado.</string>
-    <string name="hw_shaders">Ativar Shaders via Hardware</string>
+    <string name="use_fastinterp">Usar interpretador rápido</string>
+    <string name="use_fastinterp_description">Quando o JIT da CPU estiver desativado, usa o interpretador rápido em vez do interpretador legado. É necessário reiniciar.</string>
+    <string name="hw_shaders">Ativar Shaders via hardware</string>
     <string name="hw_shaders_description">Utiliza o hardware para emular os shaders do 3DS. Quando ativado, o desempenho do jogo será consideravelmente melhorado.</string>
-    <string name="cpu_clock_speed">Velocidade do Clock da CPU</string>
+    <string name="cpu_clock_speed">Velocidade do clock da CPU</string>
     <string name="vsync">Ativar sincronização vertical</string>
     <string name="vsync_description">Sincroniza a taxa de quadros do jogo com a taxa de atualização do seu dispositivo. Pode causar latência de entrada adicional, mas pode reduzir o \"tearing\" (rasgo de tela) em alguns casos.</string>
-    <string name="renderer_debug">Renderizador de Depuração</string>
+    <string name="renderer_debug">Renderizador de depuração</string>
     <string name="renderer_debug_description">Registre informações adicionais de depuração relacionadas a gráficos. Quando ativado, o desempenho do jogo será significativamente reduzido.</string>
-    <string name="instant_debug_log">Limpar a Saída do Log a Cada Mensagem</string>
+    <string name="instant_debug_log">Gravar a saída do log a cada mensagem</string>
     <string name="instant_debug_log_description">Grava imediatamente o log de depuração no arquivo. Use isto se o Azahar travar e a saída do log estiver sendo cortada.</string>
-    <string name="delay_start_lle_modules">Atraso na Inicialização com Módulos LLE</string>
+    <string name="delay_start_lle_modules">Atraso na inicialização com módulos LLE</string>
     <string name="delay_start_lle_modules_description">Atrasa a inicialização do aplicativo quando os módulos LLE estão ativados.</string>
-    <string name="deterministic_async_operations">Operações Assíncronas Determinísticas</string>
+    <string name="deterministic_async_operations">Operações assíncronas determinísticas</string>
     <string name="deterministic_async_operations_description">Torna as operações assíncronas determinísticas para depuração. Ativar essa opção pode causar congelamentos.</string>
     <string name="enable_rpc_server">Ativar servidor RPC</string>
     <string name="enable_rpc_server_desc">Ativa o servidor RPC na porta 45987. Isso permite ler e escrever remotamente a memória do sistema emulado.</string>
     <string name="toggle_unique_data_console_type">Alternar tipo de console de dados únicos</string>
-    <string name="toggle_unique_data_console_type_desc">Alterna o tipo de console de dados únicos (Old 3DS &#8596; New 3DS) para permitir o download do firmware do sistema oposto nas configurações do sistema. </string>
+    <string name="toggle_unique_data_console_type_desc">Alterna o tipo de console de dados únicos (Old 3DS &#8596; New 3DS) para permitir o download do firmware do sistema oposto nas configurações do sistema.</string>
     <string name="shader_jit">Ativar Shader JIT</string>
     <string name="shader_jit_description">Usa o mecanismo JIT em vez do interpretador para a emulação de shaders por software.</string>
 
   <!-- Layout settings strings -->
-    <string name="layout_screen_orientation">Orientação da Tela</string>
+    <string name="layout_screen_orientation">Orientação da tela</string>
     <string name="layout_screen_orientation_auto_sensor">Automático</string>
     <string name="layout_screen_orientation_landscape">Paisagem</string>
-    <string name="layout_screen_orientation_landscape_reverse">Paisagem Reversa</string>
+    <string name="layout_screen_orientation_landscape_reverse">Paisagem reversa</string>
     <string name="layout_screen_orientation_portrait">Retrato</string>
-    <string name="layout_screen_orientation_portrait_reverse">Retrato Reverso</string>
-    <string name="layouts_to_cycle">Layouts para Alternar</string>
-    <string name="layouts_to_cycle_description">Quais layouts são percorridos pela tecla de atalho \"Alternar Layout\"</string>
+    <string name="layout_screen_orientation_portrait_reverse">Retrato reverso</string>
+    <string name="layouts_to_cycle">Layouts para alternar</string>
+    <string name="layouts_to_cycle_description">Quais layouts são percorridos pela tecla de atalho \"Alternar layout\"</string>
     <string name="aspect_ratio_default">Padrão</string>
     <string name="aspect_ratio_16_9">16:9</string>
     <string name="aspect_ratio_4_3">4:3</string>
@@ -391,23 +416,28 @@
     <string name="back">Voltar</string>
     <string name="learn_more">Saber mais</string>
     <string name="close">Fechar</string>
-    <string name="reset_to_default">Redefinir para o Padrão</string>
+    <string name="reset_to_default">Redefinir para o padrão</string>
     <string name="option_default">Padrão</string>
     <string name="none">Nenhum</string>
     <string name="auto">Automático</string>
     <string name="off">Desligado</string>
     <string name="install">Instalar</string>
     <string name="delete">Excluir</string>
+    <string name="reset_all_settings">Redefinir todas as configurações</string>
+    <string name="reset_all_settings_description">Todas as configurações serão redefinidas para o padrão, incluindo todas as configurações por aplicativo. Isso não pode ser desfeito.</string>
     <string name="settings_reset">Configurações redefinidas</string>
+    <string name="reset_settings_to_global">Redefinir configurações por aplicativo</string>
+    <string name="reset_settings_to_global_description">Todas as configurações personalizadas deste aplicativo serão redefinidas para o valor global. Isso não pode ser desfeito.</string>
     <string name="select_rtc_date">Selecione a data RTC</string>
     <string name="select_rtc_time">Selecione o horário RTC</string>
     <string name="reset_setting_confirmation">Você quer redefinir essa configuração para o valor padrão?</string>
+    <string name="reset_setting_global_confirmation">Deseja redefinir esta configuração personalizada para o valor global?</string>
     <string name="setting_not_editable">Você não pode editar isso agora</string>
     <string name="setting_disabled">Configuração desativada</string>
     <string name="setting_disabled_description_incompatible_setting">Esta configuração está desativada no momento porque outra configuração não está com o valor adequado.</string>
     <string name="setting_disabled_description_angle">Não é possível alterar o renderizador porque o dispositivo está usando ANGLE para OpenGL, que no momento é incompatível com o Azahar. O Vulkan será utilizado.</string>
     <string name="setting_not_editable_description">Esta opção não pode ser alterada enquanto o jogo estiver em execução.</string>
-    <string name="auto_select">Seleção Automática</string>
+    <string name="auto_select">Seleção automática</string>
     <string name="start">Iniciar</string>
     <string name="cancelling">Cancelando...</string>
     <string name="visibility">Visibilidade</string>
@@ -430,20 +460,22 @@
     <string name="preferences_graphics">Gráficos</string>
     <string name="preferences_audio">Áudio</string>
     <string name="preferences_debug">Depuração</string>
-    <string name="preferences_theme">Tema e Cor</string>
-    <string name="preferences_layout">Disposição</string>
+    <string name="preferences_theme">Tema e cor</string>
+    <string name="preferences_layout">Layout</string>
     <!-- ROM loading errors -->
     <string name="loader_error_generic_title">Erro ao carregar o aplicativo</string>
     <string name="loader_error_invalid_format">Formato de aplicativo inválido</string>
+    <string name="loader_error_invalid_format_description"><![CDATA[O formato do arquivo do aplicativo não é compatível.<br>Certifique-se de estar usando um dos formatos compatíveis:<ul><li>Imagens de cartucho: <b>.cci/.zcci/.bcci/.3ds</b></li><li>Arquivos instaláveis: <b>.cia/.zcia/.bcia</b></li><li>Títulos homebrew: <b>.3dsx/.z3dsx</b></li><li>Contêineres NCCH: <b>.cxi/.zcxi/.bcxi/.app</b></li><li>Arquivos ELF: <b>.elf/.axf</b></li></ul>]]></string>
     <string name="loader_error_invalid_system_mode">Modo de sistema inválido</string>
     <string name="loader_error_invalid_system_mode_description">Aplicativos exclusivos do New 3DS não podem ser carregados sem ativar o modo New 3DS.</string>
     <string name="loader_error_applying_patches">Erro ao aplicar patches</string>
     <string name="loader_error_applying_patches_description">Ocorreu um erro genérico ao aplicar um patch ao aplicativo. Verifique o log para mais detalhes.</string>
     <string name="loader_error_patch_wrong_application">Falha ao aplicar um patch porque ele foi projetado para um aplicativo diferente. Certifique-se de estar usando os patches para o aplicativo, região e versão corretos.</string>
-    <string name="loader_error_encrypted">Sua ROM está Criptografada</string>
+    <string name="loader_error_encrypted">Sua ROM está criptografada</string>
     <string name="loader_error_encrypted_description"><![CDATA[O Azahar não suporta aplicativos criptografados. Leia nosso <a href=\"https://azahar-emu.org/blog/game-loading-changes/\">post no blog</a> para mais informações.]]></string>
     <string name="loader_error_file_not_found">O arquivo ROM não existe</string>
     <string name="no_game_present">Nenhum jogo inicializável presente!</string>
+    <string name="invalid_rom">ROM inválida</string>
     <string name="loader_error_generic">Ocorreu um erro ao carregar a ROM: \"%s (%d)\"</string>
     <string name="core_error_success">Sucesso</string>
     <string name="core_error_not_initialized">Não inicializado</string>
@@ -456,107 +488,113 @@
     <string name="core_error_loader_error_patches">Erro ao aplicar patches</string>
     <string name="core_error_loader_patches_invalid_title">Os patches são para um aplicativo diferente</string>
     <string name="core_error_system_files">Arquivos de sistema ausentes</string>
-    <string name="core_error_savestate">Falha no savestate</string>
+    <string name="core_error_savestate">Falha no Save State</string>
     <string name="core_error_artic_disconnected">Artic Base desconectado</string>
     <string name="core_error_n3ds_application">O arquivo é um aplicativo do New 3DS</string>
     <string name="core_error_core_exception_raised">Exceção de núcleo disparada</string>
-    <string name="core_error_savestate_build_mismatch">Versão do savestate incompatível</string>
+    <string name="core_error_savestate_build_mismatch">Versão do Save State incompatível</string>
     <string name="core_error_shutdown_requested">Desligamento solicitado</string>
     <string name="core_error_unknown">Erro desconhecido</string>
+    <string name="core_error_shader_cache_crash">Falha no cache de shaders</string>
+
     <!-- Emulation Menu -->
-    <string name="emulation_menu_help">Pressione Voltar para acessar o menu.</string>
+    <string name="emulation_menu_help">Pressione o botão voltar para acessar o menu.</string>
     <string name="emulation_save_state">Salvar estado</string>
     <string name="emulation_load_state">Carregar estado</string>
     <string name="emulation_empty_state_slot">Compartimento %1$d</string>
     <string name="emulation_occupied_state_slot">Compartimento %1$d - %2$tF %2$tR</string>
     <string name="emulation_show_fps">Mostrar FPS</string>
-    <string name="emulation_haptic_feedback">Feedback Tátil</string>
-    <string name="emulation_overlay_options">Opções de Sobreposição</string>
+    <string name="emulation_haptic_feedback">Resposta tátil</string>
+    <string name="emulation_overlay_options">Opções de sobreposição</string>
     <string name="emulation_configure_controls">Configurar controles</string>
-    <string name="emulation_edit_layout">Editar Disposição</string>
+    <string name="emulation_edit_layout">Editar layout</string>
     <string name="emulation_done">Pronto</string>
-    <string name="emulation_button_sliding">Deslizar Botão</string>
+    <string name="emulation_button_sliding">Deslizar botão</string>
     <string name="emulation_button_sliding_disabled">Segurar o botão originalmente pressionado</string>
     <string name="emulation_button_sliding_enabled">Segurar o botão atualmente pressionado</string>
     <string name="emulation_button_sliding_alternative">Segurar o botão original e o atualmente pressionado</string>
     <string name="emulation_toggle_controls">Alternar controles</string>
     <string name="emulation_control_scale">Ajustar escala</string>
-    <string name="emulation_control_scale_global">Escala Global</string>
-    <string name="emulation_control_scale_reset_all">Redefinir Tudo</string>
-    <string name="emulation_control_opacity">Ajustar a Opacidade</string>
-    <string name="emulation_control_joystick_rel_center">Centro Relativo do Analógico</string>
+    <string name="emulation_control_scale_global">Escala global</string>
+    <string name="emulation_control_scale_reset_all">Redefinir tudo</string>
+    <string name="emulation_control_opacity">Ajustar a opacidade</string>
+    <string name="emulation_control_joystick_rel_center">Centro relativo do analógico</string>
     <string name="emulation_control_dpad_slide_enable">Deslize do D-Pad</string>
     <string name="emulation_open_settings">Abrir configurações</string>
-    <string name="emulation_open_cheats">Mostrar Trapaças</string>
-    <string name="emulation_aspect_ratio">Proporção da Tela</string>
-    <string name="emulation_switch_screen_layout">Disposição de tela em paisagem</string>
-    <string name="emulation_switch_portrait_layout">Disposição da tela em retrato</string>
-    <string name="emulation_secondary_display_enable">Ativar Tela Secundária</string>
-    <string name="emulation_secondary_display_enable_description">Se desativado, o Azahar deixará o Android gerenciar as telas conectadas. Se ativado e houver várias telas conectadas, você poderá selecionar qual o Azahar usará no Menu Rápido de Emulação.</string>
-    <string name="emulation_switch_secondary_layout">Layout da Tela Secundária</string>
-    <string name="emulation_secondary_display_management">Tela Secundária</string>
-    <string name="emulation_select_secondary_display">Escolher Tela</string>
+    <string name="emulation_open_cheats">Mostrar trapaças</string>
+    <string name="emulation_aspect_ratio">Proporção da tela</string>
+    <string name="emulation_switch_screen_layout">Layout de tela em paisagem</string>
+    <string name="emulation_switch_portrait_layout">Layout da tela em retrato</string>
+    <string name="emulation_secondary_display_enable">Ativar tela secundária</string>
+    <string name="emulation_secondary_display_enable_description">Se desativado, o Azahar deixará o Android gerenciar as telas conectadas. Se ativado e houver várias telas conectadas, você poderá selecionar qual delas o Azahar usará no menu rápido de emulação.</string>
+    <string name="emulation_switch_secondary_layout">Layout da tela secundária</string>
+    <string name="emulation_secondary_display_management">Tela secundária</string>
+    <string name="emulation_select_secondary_display">Escolher tela</string>
     <string name="emulation_switch_secondary_layout_description">O layout usado por uma tela secundária conectada, com ou sem fio (Chromecast, Miracast)</string>
-    <string name="emulation_screen_layout_largescreen">Tela Grande</string>
+    <string name="emulation_screen_layout_largescreen">Tela grande</string>
     <string name="emulation_screen_layout_portrait">Retrato</string>
     <string name="emulation_screen_layout_single">Tela única</string>
     <string name="emulation_screen_layout_sidebyside">Telas lado a lado</string>
-    <string name="emulation_screen_layout_hybrid">Telas Híbridas</string>
+    <string name="emulation_screen_layout_hybrid">Telas híbridas</string>
     <string name="emulation_screen_layout_original">Original</string>
     <string name="emulation_portrait_layout_top_full">Padrão</string>
-    <string name="emulation_secondary_display_opposite">Tela Oposta</string>
-    <string name="emulation_screen_layout_custom">Disposição Personalizada</string>
-    <string name="bg_color">Cor de Fundo</string>
+    <string name="emulation_secondary_display_opposite">Tela oposta</string>
+    <string name="emulation_screen_layout_custom">Layout personalizado</string>
+    <string name="bg_color">Cor de fundo</string>
     <string name="bg_color_description">A cor que aparece atrás das telas durante a emulação, representada por um valor RGB.</string>
     <string name="bg_red">Vermelho</string>
     <string name="bg_green">Verde</string>
     <string name="bg_blue">Azul</string>
-    <string name="second_screen_opacity">Opacidade da Segunda Tela no Layout Personalizado</string>
+    <string name="second_screen_opacity">Opacidade da segunda tela no layout personalizado</string>
     <string name="second_screen_opacity_description">A opacidade da segunda tela do 3DS ao usar um layout de telas personalizado. Útil caso a segunda tela sobreponha a primeira.</string>
-    <string name="emulation_small_screen_position">Posição da Tela Pequena</string>
-    <string name="small_screen_position_description">Onde a tela pequena deverá aparecer relativa à grande na Disposição da Tela Grande?</string>
-    <string name="small_screen_position_top_right">Superior Direita</string>
-    <string name="small_screen_position_middle_right">Centro à Direita</string>
-    <string name="small_screen_position_bottom_right">Inferior Direita (Padrão)</string>
-    <string name="small_screen_position_top_left">Superior Esquerda</string>
-    <string name="small_screen_position_middle_left">Centro à Esquerda</string>
-    <string name="small_screen_position_bottom_left">Inferior Esquerda</string>
+    <string name="emulation_small_screen_position">Posição da tela pequena</string>
+    <string name="small_screen_position_description">Onde a tela pequena deverá aparecer relativa à grande no layout de tela grande?</string>
+    <string name="small_screen_position_top_right">Superior direita</string>
+    <string name="small_screen_position_middle_right">Centro à direita</string>
+    <string name="small_screen_position_bottom_right">Inferior direita (padrão)</string>
+    <string name="small_screen_position_top_left">Superior esquerda</string>
+    <string name="small_screen_position_middle_left">Centro à esquerda</string>
+    <string name="small_screen_position_bottom_left">Inferior esquerda</string>
     <string name="small_screen_position_above">Acima</string>
     <string name="small_screen_position_below">Abaixo</string>
-    <string name="screen_gap">Espaço entre Telas</string>
+    <string name="screen_gap">Espaço entre telas</string>
     <string name="screen_gap_description">Espaço entre as telas em todos os modos de duas telas. Medido em pixels em relação à altura de 240 pixels da tela maior.</string>
-    <string name="large_screen_proportion">Proporção de Tela Grande</string>
-    <string name="large_screen_proportion_description">Quantas vezes maior é a tela grande em relação à tela pequena no Layout de Tela Grande?</string>
-    <string name="emulation_adjust_custom_layout">Ajuste a Disposição Personalizada nas Configurações</string>
-    <string name="emulation_landscape_custom_layout">Disposição Personalizada em Paisagem</string>
-    <string name="emulation_portrait_custom_layout">Disposição Personalizada em Retrato</string>
-    <string name="emulation_top_screen">Tela Superior</string>
-    <string name="emulation_bottom_screen">Tela Inferior</string>
+    <string name="large_screen_proportion">Proporção de tela grande</string>
+    <string name="large_screen_proportion_description">Quantas vezes maior é a tela grande em relação à tela pequena no layout de tela grande?</string>
+    <string name="emulation_adjust_custom_layout">Ajuste o layout personalizado nas configurações</string>
+    <string name="emulation_landscape_custom_layout">Layout personalizado em paisagem</string>
+    <string name="emulation_portrait_custom_layout">Layout personalizado em retrato</string>
+    <string name="emulation_top_screen">Tela superior</string>
+    <string name="emulation_bottom_screen">Tela inferior</string>
     <string name="emulation_custom_layout_x">Posição X</string>
     <string name="emulation_custom_layout_y">Posição Y</string>
     <string name="emulation_custom_layout_width">Largura</string>
     <string name="emulation_custom_layout_height">Altura</string>
-    <string name="emulation_cycle_landscape_layouts">Alternar Layout</string>
+    <string name="emulation_cycle_landscape_layouts">Alternar layout</string>
     <string name="emulation_swap_screens">Trocar telas</string>
-    <string name="emulation_rotate_upright">Girar Tela para Posição Vertical</string>
+    <string name="emulation_rotate_upright">Girar tela para posição Vertical</string>
     <string name="emulation_touch_overlay_reset">Redefinir sobreposição</string>
-    <string name="emulation_show_controller_overlay">Mostrar Sobreposição do Controle</string>
+    <string name="emulation_show_controller_overlay">Mostrar sobreposição do controle</string>
     <string name="emulation_close_game">Fechar jogo</string>
-    <string name="emulation_toggle_pause">Alternar Pausa</string>
+    <string name="emulation_toggle_pause">Alternar pausa</string>
     <string name="miscellaneous">Diversos</string>
-    <string name="use_artic_base_controller">Use o Controle Artic quando conectado ao Servidor Artic Base</string>
+    <string name="use_artic_base_controller">Use o controle Artic quando conectado ao servidor Artic Base</string>
     <string name="use_artic_base_controller_description">Use os controles fornecidos pelo Artic Base Server ao se conectar a ele, em vez do dispositivo de entrada configurado.</string>
     <string name="emulation_close_game_message">Deseja mesmo fechar o jogo atual?</string>
     <string name="menu_emulation_amiibo">Amiibo</string>
     <string name="menu_emulation_amiibo_load">Carregar</string>
     <string name="menu_emulation_amiibo_remove">Remover</string>
-    <string name="select_amiibo">Selecione o Arquivo Amiibo</string>
-    <string name="amiibo_load_error">Erro ao Carregar Amiibo</string>
+    <string name="application_settings">Configurações por aplicativo</string>
+    <string name="global_settings">Configurações globais</string>
+    <string name="use_global">Personalizado: pressione e segure para redefinir para o global</string>
+    <string name="editing_global_when_customized">Observação: há uma configuração personalizada ativa para isso, mas você está editando as configurações globais.</string>
+    <string name="select_amiibo">Selecione o arquivo Amiibo</string>
+    <string name="amiibo_load_error">Erro ao carregar Amiibo</string>
     <string name="amiibo_load_error_message">Ocorreu um erro ao carregar o arquivo de Amiibo selecionado. Verifique se é o arquivo correto.</string>
-    <string name="pause_emulation">Pausar Emulação</string>
-    <string name="resume_emulation">Retomar Emulação</string>
-    <string name="lock_drawer">Bloquear Espaço</string>
-    <string name="unlock_drawer">Desbloquear Espaço</string>
+    <string name="pause_emulation">Pausar emulação</string>
+    <string name="resume_emulation">Retomar emulação</string>
+    <string name="lock_drawer">Bloquear gaveta</string>
+    <string name="unlock_drawer">Desbloquear gaveta</string>
 
     <string name="write_permission_needed">Você precisa permitir o acesso de escrita no armazenamento externo para que o emulador funcione</string>
     <string name="load_settings">Carregando configurações...</string>
@@ -568,61 +606,64 @@
 
     <string name="do_not_show_this_again">Não mostrar novamente</string>
     <string name="searching_directory">Procurando diretório: %s</string>
-    <string name="move_data">Mover Dados</string>
-    <string name="moving_data">Movendo Dados…</string>
+    <string name="move_data">Mover dados</string>
+    <string name="moving_data">Movendo dados…</string>
     <string name="copy_file_name">Copiar arquivo: %s</string>
-    <string name="copy_complete">Cópia Concluída</string>
+    <string name="copy_complete">Cópia concluída</string>
     <string name="savestates">Save States</string>
-    <string name="savestate_warning_message">Aviso: Os Savestates NÃO substituem os salvamentos no jogo e não foram feitos para serem confiáveis.\n\nUse por sua própria conta e risco!</string>
+    <string name="savestate_warning_message">Aviso: Os Save States NÃO substituem os salvamentos no jogo e não foram feitos para serem confiáveis.\n\nUse por sua própria conta e risco!</string>
 
     <!-- Software Keyboard -->
     <string name="software_keyboard">Teclado virtual</string>
     <string name="i_forgot">Esqueci</string>
-    <string name="fixed_length_required">O tamanho do texto não está correto (precisa ter %dcaracteres)</string>
+    <string name="fixed_length_required">O tamanho do texto não está correto (precisa ter %d caracteres)</string>
     <string name="max_length_exceeded">O texto é muito longo (não deve ter mais que %d caracteres)</string>
-    <string name="blank_input_not_allowed">Controle vazio não é permitido</string>
-    <string name="empty_input_not_allowed">Controle vazio não é permitido</string>
+    <string name="blank_input_not_allowed">Não é permitido deixar o campo em branco</string>
+    <string name="empty_input_not_allowed">Não é permitido deixar o campo vazio</string>
     <string name="invalid_input">Entrada inválida</string>
 
     <!-- Mii Selector -->
     <string name="mii_selector">Seletor de Mii</string>
-    <string name="standard_mii">Mii Padrão</string>
+    <string name="standard_mii">Mii padrão</string>
 
     <!-- Camera -->
-    <string name="camera_select_image">Selecionar Imagem</string>
+    <string name="camera_select_image">Selecionar imagem</string>
     <string name="camera">Câmera</string>
     <string name="camera_permission_needed">O Azahar precisa de acesso à sua câmera para emular as câmeras do 3DS.\n\nVocê também tem a opção de definir a \"Origem da imagem\" como \"Imagem estática\" nas configurações de câmera.</string>
 
     <!-- Microphone -->
     <string name="microphone">Microfone</string>
-    <string name="microphone_permission_needed">O Azahar precisa acessar seu microfone para emular o microfone do 3DS.\n\nComo alternativa, você também pode alterar o \"Dispositivo de Entrada de Áudio\" nas Configurações de Áudio.</string>
+    <string name="microphone_permission_needed">O Azahar precisa acessar seu microfone para emular o microfone do 3DS.\n\nComo alternativa, você também pode alterar o \"Dispositivo de entrada de áudio\" nas configurações de áudio.</string>
 
     <!-- Core Errors -->
     <string name="abort_button">Parar</string>
     <string name="continue_button">Continuar</string>
-    <string name="system_archive_not_found">Arquivo de Sistema Não Encontrado</string>
-    <string name="system_archive_not_found_message">%sestá faltando. Por favor, descarregue os arquivos do seu sistema.\nContinuar a emulação pode resultar em falhas e bugs.</string>
-    <string name="cia_file_not_found">A Instalação Falhou. O arquivo CIA não foi encontrado.</string>
+    <string name="system_archive_not_found">Arquivo de sistema não encontrado</string>
+    <string name="system_archive_not_found_message">%s está faltando. Faça o dump dos arquivos de sistema.\nContinuar a emulação pode resultar em falhas e bugs.</string>
+    <string name="cia_file_not_found">A instalação falhou. O arquivo CIA não foi encontrado.</string>
     <string name="system_archive_general">Um arquivo de sistema</string>
     <string name="save_load_error">Erro ao Salvar/Carregar</string>
-    <string name="fatal_error">Erro Fatal</string>
-    <string name="fatal_error_message">Ocorreu um erro fatal. Verifique o registro para obter detalhes.\nContinuar a emulação pode resultar em falhas e bugs.</string>
+    <string name="savestate_error_message"><![CDATA[Não foi possível criar ou restaurar o Save State.<br/><br/>%1$s]]></string>
+    <string name="fatal_error">Erro fatal</string>
+    <string name="fatal_error_message">Ocorreu um erro fatal. Verifique o log para obter detalhes.\nContinuar a emulação pode resultar em falhas e bugs.</string>
     <string name="unsupported_encrypted">Aplicativo criptografado não suportado</string>
     <string name="invalid_system_mode">Modo de sistema inválido</string>
-    <string name="invalid_system_mode_message">Novos aplicativos exclusivos do New 3DS não podem ser carregados sem ativar o modo New 3DS.</string>
-    <string name="savestate_build_mismatch_message"><![CDATA[Não foi possível carregar o savestate porque ele foi criado em uma versão diferente do Azahar:<br/><b>Azahar %1$s</b>.<br/><br/>Por favor, leia nossa publicação no blog <br/><br/>Para recuperar seu progresso, faça downgrade para o <b>Azahar %1$s</b>, carregue este savestate e use a função de salvamento integrada do aplicativo.]]></string>
+    <string name="invalid_system_mode_message">Aplicativos exclusivos do New 3DS não podem ser carregados sem ativar o modo New 3DS.</string>
+    <string name="shader_cache_crash">Falha no cache de shaders</string>
+    <string name="shader_cache_crash_message"><![CDATA[O Azahar fechou inesperadamente na última vez em que criou o cache de shaders do título atual. O driver gráfico pode ter falhado em um dos shaders em cache e continuar pode causar nova falha.<br/><br/>Para redefinir o cache de shaders, pressione e segure o aplicativo na lista, toque em <b>Excluir cache de shaders</b> e selecione <b>Vulkan</b>.]]></string>
+    <string name="savestate_build_mismatch_message"><![CDATA[Não foi possível carregar o Save State porque ele foi criado em uma versão diferente do Azahar:<br/><b>Azahar %1$s</b>.<br/><br/>Por favor, leia nossa publicação no blog <a href=\"https://azahar-emu.org/blog/understanding-save-states/\">Entendendo os Save States</a> para mais informações.<br/><br/>Para recuperar seu progresso, faça downgrade para o <b>Azahar %1$s</b>, carregue este Save State e use a função de salvamento integrada do aplicativo.]]></string>
 
     <!-- Disk Shader Cache -->
     <string name="preparing_shaders">Preparando Shaders</string>
     <string name="building_shaders">Construindo %s</string>
-    <string name="delete_shader_cache">Excluir Cache de Shaders</string>
+    <string name="delete_shader_cache">Excluir cache de Shaders</string>
     <string name="delete_cache_select_backend">Selecione a API gráfica para excluir o cache de shaders</string>
     <string name="deleting_shader_cache">Excluindo cache de shaders do título, aguarde...</string>
     <string name="shader_cache_deleted">Cache de shaders excluído</string>
 
     <!-- About Game Dialog -->
     <string name="play">Jogar</string>
-    <string name="uninstall_cia">Desinstalar Aplicativo</string>
+    <string name="uninstall_cia">Desinstalar aplicativo</string>
     <string name="uninstalling">Desinstalando...</string>
     <string name="game_context_open_save_dir">Abrir pasta de dados salvos</string>
     <string name="game_context_open_app">Abrir pasta do aplicativo</string>
@@ -634,48 +675,50 @@
     <string name="game_context_uninstall_dlc">Desinstalar DLC</string>
     <string name="game_context_uninstall_updates">Desinstalar atualizações</string>
     <string name="shortcut">Atalho</string>
-    <string name="shortcut_name">Nome do Atalho</string>
+    <string name="shortcut_name">Nome do atalho</string>
     <string name="edit_icon">Editar ícone</string>
-    <string name="create_shortcut">Criar Atalho</string>
+    <string name="create_shortcut">Criar atalho</string>
     <string name="shortcut_name_empty">O nome do atalho não pode ficar vazio</string>
     <string name="shortcut_image_stretch_toggle">Esticar para ajustar à imagem</string>
+    <string name="game_context_region">Região:</string>
     <string name="game_context_id">ID:</string>
     <string name="game_context_file">Arquivo:</string>
     <string name="game_context_type">Tipo:</string>
-    <string name="game_context_insert">Inserir Cartucho</string>
-    <string name="game_context_eject">Ejetar Cartucho</string>
+    <string name="game_context_playtime">Tempo de jogo:</string>
+    <string name="game_context_insert">Inserir cartucho</string>
+    <string name="game_context_eject">Ejetar cartucho</string>
 
     <!-- Performance Overlay settings -->
-    <string name="performance_overlay_show">Mostrar Sobreposição de Desempenho</string>
-    <string name="performance_overlay_options">Sobreposição de Desempenho</string>
-    <string name="performance_overlay_enable">Ativa a Sobreposição de Desempenho</string>
+    <string name="performance_overlay_show">Mostrar sobreposição de desempenho</string>
+    <string name="performance_overlay_options">Sobreposição de desempenho</string>
+    <string name="performance_overlay_enable">Ativar sobreposição de desempenho</string>
     <string name="performance_overlay_options_description">Configure se a sobreposição de desempenho será exibida e quais informações serão mostradas.</string>
     <string name="performance_overlay_show_fps">Mostrar FPS</string>
     <string name="performance_overlay_show_fps_description">Mostrar frames por segundo atuais.</string>
     <string name="performance_overlay_show_frametime">Mostrar tempo de frame</string>
     <string name="performance_overlay_show_frametime_description">Mostrar tempo de frame atual.</string>
     <string name="performance_overlay_show_speed">Mostrar velocidade</string>
-    <string name="performance_overlay_show_speed_description">Mostrar atual porcentagem de velocidade da emulação.</string>
-    <string name="performance_overlay_show_app_ram_usage">Mostrar Uso da Memória pelo App</string>
+    <string name="performance_overlay_show_speed_description">Mostrar a porcentagem atual de velocidade da emulação.</string>
+    <string name="performance_overlay_show_app_ram_usage">Mostrar uso da memória pelo App</string>
     <string name="performance_overlay_show_app_ram_usage_description">Mostrar o consumo de RAM pelo emulador.</string>
-    <string name="performance_overlay_show_available_ram">Mostrar Memória Disponível </string>
+    <string name="performance_overlay_show_available_ram">Mostrar memória disponível</string>
     <string name="performance_overlay_show_available_ram_description">Mostrar a quantidade de RAM livre.</string>
-    <string name="performance_overlay_show_battery_temp">Mostrar Temperatura da Bateria</string>
-    <string name="performance_overlay_show_battery_temp_description">Mostrar atual temperatura da Bateria em Celsius e Fahrenheit.</string>
-    <string name="performance_overlay_position">Posição do Overlay</string>
-    <string name="performance_overlay_position_description">Escolha onde o overlay de performance é mostrado na tela.</string>
-    <string name="performance_overlay_position_top_left">Canto Superior Esquerdo</string>
-    <string name="performance_overlay_position_top_right">Canto Superior Direito</string>
-    <string name="performance_overlay_position_bottom_left">Canto Inferior Esquerdo</string>
-    <string name="performance_overlay_position_bottom_right">Canto Inferior Direito</string>
-    <string name="performance_overlay_position_center_top">Superior Central</string>
-    <string name="performance_overlay_position_center_bottom">Inferior Central</string>
-    <string name="performance_overlay_background">Plano de Fundo da Sobreposição</string>
-    <string name="performance_overlay_background_description">Adiciona um plano de fundo atrás do overlay para uma leitura mais fácil.</string>
+    <string name="performance_overlay_show_battery_temp">Mostrar temperatura da bateria</string>
+    <string name="performance_overlay_show_battery_temp_description">Mostrar a temperatura atual da bateria em Celsius e Fahrenheit.</string>
+    <string name="performance_overlay_position">Posição da sobreposição</string>
+    <string name="performance_overlay_position_description">Escolha onde a sobreposição de desempenho é mostrada na tela.</string>
+    <string name="performance_overlay_position_top_left">Canto superior esquerdo</string>
+    <string name="performance_overlay_position_top_right">Canto superior direito</string>
+    <string name="performance_overlay_position_bottom_left">Canto inferior esquerdo</string>
+    <string name="performance_overlay_position_bottom_right">Canto inferior direito</string>
+    <string name="performance_overlay_position_center_top">Superior central</string>
+    <string name="performance_overlay_position_center_bottom">Inferior central</string>
+    <string name="performance_overlay_background">Plano de fundo da sobreposição</string>
+    <string name="performance_overlay_background_description">Adiciona um plano de fundo atrás da sobreposição para uma leitura mais fácil.</string>
 
     <!-- Cheats -->
-    <string name="cheats">Truques</string>
-    <string name="cheats_add">Adicionar Trapaça</string>
+    <string name="cheats">Trapaças</string>
+    <string name="cheats_add">Adicionar trapaça</string>
     <string name="cheats_name">Nome</string>
     <string name="cheats_notes">Notas</string>
     <string name="cheats_code">Código</string>
@@ -684,24 +727,24 @@
     <string name="cheats_delete_confirmation">Deseja mesmo apagar \"%1$s\"?</string>
     <string name="cheats_error_no_name">O nome não pode estar vazio</string>
     <string name="cheats_error_no_code_lines">O código não pode estar vazio</string>
-    <string name="cheats_error_on_line">Erro on-line %1$d</string>
+    <string name="cheats_error_on_line">Erro na linha %1$d</string>
 
     <!-- CIA Install -->
     <plurals name="cia_install_toast">
-        <item quantity="one">instalando %d arquivo. Veja a notificação para mais detalhes.</item>
-        <item quantity="many">instalando %d arquivos. Veja a notificação para mais detalhes.</item>
-        <item quantity="other">instalando %d arquivos. Veja a notificação para mais detalhes.</item>
+        <item quantity="one">Instalando %d arquivo. Veja a notificação para mais detalhes.</item>
+        <item quantity="many">Instalando %d arquivos. Veja a notificação para mais detalhes.</item>
+        <item quantity="other">Instalando %d arquivos. Veja a notificação para mais detalhes.</item>
     </plurals>
     <string name="cia_install_notification_channel_description">Notificações do Azahar durante a instalação do CIA</string>
     <string name="cia_install_notification_title">Instalando CIA</string>
     <string name="cia_install_notification_installing">Instalando %1$s (%2$d/%3$d)</string>
-    <string name="cia_install_notification_success_title">CIA Instalado com sucesso</string>
+    <string name="cia_install_notification_success_title">CIA instalado com sucesso</string>
     <string name="cia_install_notification_error_title">Erro ao instalar o CIA</string>
     <string name="cia_install_success">\"%s\" foi instalado com sucesso</string>
-    <string name="cia_install_error_aborted">A instalação de \"%s\" foi interrompida.\n Por favor, consulte o registro para mais detalhes</string>
+    <string name="cia_install_error_aborted">A instalação de \"%s\" foi interrompida.\n por favor, consulte o log para mais detalhes</string>
     <string name="cia_install_error_invalid">\"%s\" não é um CIA válido</string>
     <string name="cia_install_error_encrypted">\"%s\" deve ser descriptografado antes de ser usado com o Azahar.\n É necessário um 3DS real</string>
-    <string name="cia_install_error_unknown">Ocorreu um erro desconhecido durante a instalação de \"%s\".\n Consulte o registro para obter mais detalhes</string>
+    <string name="cia_install_error_unknown">Ocorreu um erro desconhecido durante a instalação de \"%s\".\n consulte o log para obter mais detalhes</string>
 
     <string name="memory_byte">Byte</string>
     <string name="memory_byte_shorthand">B</string>
@@ -713,21 +756,21 @@
     <string name="memory_exabyte">EB</string>
 
     <!-- System theme -->
-    <string name="change_theme_mode">Modo do Tema</string>
-    <string name="theme_mode_follow_system">Usar o Mesmo do Sistema</string>
+    <string name="change_theme_mode">Modo do tema</string>
+    <string name="theme_mode_follow_system">Usar o mesmo do sistema</string>
     <string name="theme_mode_light">Claro</string>
     <string name="theme_mode_dark">Escuro</string>
 
     <!-- Material You theme -->
     <string name="material_you">Material You</string>
-    <string name="material_you_description">Usar o tema de cores do sistema operacional em todo o aplicativo (Substitui a configuração \"Cor do Tema\" quando ativado)</string>
+    <string name="material_you_description">Usar o tema de cores do sistema operacional em todo o aplicativo (substitui a configuração \"Cor do tema\" quando ativado)</string>
 
     <!-- Static theme color -->
-    <string name="static_theme_color">Cor do Tema</string>
+    <string name="static_theme_color">Cor do tema</string>
     <string name="static_theme_color_description">Altera o tema de cores dos menus do aplicativo</string>
 
     <!-- Black backgrounds theme -->
-    <string name="use_black_backgrounds">Fundos Pretos</string>
+    <string name="use_black_backgrounds">Fundos pretos</string>
     <string name="use_black_backgrounds_description">Ao usar o tema escuro, aplique fundos pretos.</string>
 
     <!-- Language names -->
@@ -737,21 +780,21 @@
     <string name="language_german">Alemão (Deutsch)</string>
     <string name="language_italian">Italiano (Italiano)</string>
     <string name="language_spanish">Espanhol (Español)</string>
-    <string name="language_simplified_chinese">Chinês Simplificado (简体中文)</string>
+    <string name="language_simplified_chinese">Chinês simplificado (简体中文)</string>
     <string name="language_korean">Coreano (한국어)</string>
-    <string name="language_dutch">Holandês (Holanda)</string>
+    <string name="language_dutch">Holandês (Nederlands)</string>
     <string name="language_portuguese">Português (Português)</string>
     <string name="language_russian">Russo (Русский)</string>
-    <string name="language_traditional_chinese">Chinês Tradicional (正體中文)</string>
+    <string name="language_traditional_chinese">Chinês tradicional (正體中文)</string>
 
     <!-- Camera image sources -->
-    <string name="blank">Em Branco</string>
-    <string name="still_image">Imagem Estática</string>
-    <string name="device_camera">Câmera do Dispositivo</string>
+    <string name="blank">Em branco</string>
+    <string name="still_image">Imagem estática</string>
+    <string name="device_camera">Câmera do dispositivo</string>
 
     <!-- Camera device names -->
-    <string name="any_front_camera">Qualquer Câmera Frontal</string>
-    <string name="any_back_camera">Qualquer Câmera Traseira</string>
+    <string name="any_front_camera">Qualquer câmera frontal</string>
+    <string name="any_back_camera">Qualquer câmera traseira</string>
 
     <!-- Camera flip names -->
     <string name="horizontal">Horizontal</string>
@@ -759,20 +802,20 @@
     <string name="reverse">Reverso</string>
 
     <!-- Audio input types -->
-    <string name="static_noise">Ruído Estático</string>
-    <string name="real_cubeb">Dispositivo Real (cubeb)</string>
-    <string name="real_openal">Dispositivo Real (OpenAL)</string>
+    <string name="static_noise">Ruído estático</string>
+    <string name="real_cubeb">Dispositivo real (cubeb)</string>
+    <string name="real_openal">Dispositivo real (OpenAL)</string>
 
     <!-- Render 3D modes -->
-    <string name="side_by_side">Lado a Lado</string>
-    <string name="side_by_side_full">Lado a Lado (Largura Total)</string>
+    <string name="side_by_side">Lado a lado</string>
+    <string name="side_by_side_full">Lado a lado (largura total)</string>
     <string name="anaglyph">Anáglifo</string>
     <string name="interlaced">Entrelaçado</string>
-    <string name="reverse_interlaced">Entrelaçado Reverso</string>
+    <string name="reverse_interlaced">Entrelaçado reverso</string>
 
     <!-- Texture Sampling names -->
-    <string name="game_controlled">Controlado pelo Jogo</string>
-    <string name="nearest_neighbor">Ponto Vizinho Mais Próximo</string>
+    <string name="game_controlled">Controlado pelo jogo</string>
+    <string name="nearest_neighbor">Ponto vizinho mais próximo</string>
     <string name="linear">Linear</string>
 
     <!-- Sound output modes -->
@@ -910,10 +953,18 @@
     <string name="saudi_arabia">Arábia Saudita</string>
     <string name="syria">Síria</string>
     <string name="bahrain">Bahrein</string>
-    <string name="jordan">Jordan</string>
+    <string name="jordan">Jordânia</string>
     <string name="san_marino">San Marino</string>
     <string name="vatican_city">Cidade do Vaticano</string>
     <string name="bermuda">Bermudas</string>
+
+    <!-- Regions (Japan, Australia, China and Taiwan are above) -->
+    <string name="north_america">América do Norte</string>
+    <string name="europe">Europa</string>
+    <string name="korea">Coreia</string>
+    <string name="region_free">Sem região</string>
+    <string name="invalid_region">Região inválida</string>
+    <string name="region_get_error">ERRO — INFORME ESTE PROBLEMA</string>
 
     <!-- Months -->
     <string name="january">Janeiro</string>
@@ -941,7 +992,7 @@
     <string name="emulation_quicksave">Salvar rápido</string>
     <string name="emulation_quickload">Carregar rápido</string>
     <string name="emulation_occupied_quicksave_slot">Salvar rápido - %1$tF %1$tR</string>
-    <string name="quickload_not_found">Nenhum Salvamento Rápido disponível.</string>
+    <string name="quickload_not_found">Nenhum salvamento rápido disponível.</string>
 
     <!-- File Compression -->
     <string name="compress">Compactar</string>
@@ -962,10 +1013,10 @@
     <string name="multiplayer">Multijogador</string>
     <string name="multiplayer_description">Crie sua própria sala ou entre em uma já existente para jogar com as pessoas</string>
     <string name="multiplayer_room_title">Sala: %1$s</string>
-    <string name="multiplayer_console_id">ID do Console: %1$s</string>
+    <string name="multiplayer_console_id">ID do console: %1$s</string>
     <string name="multiplayer_create_room">Criar</string>
     <string name="multiplayer_join_room">Entrar</string>
-    <string name="multiplayer_public_room">Procurar Salas Públicas</string>
+    <string name="multiplayer_public_room">Procurar salas Públicas</string>
     <string name="multiplayer_username">Nome de usuário</string>
     <string name="multiplayer_ip_address">Endereço IP</string>
     <string name="multiplayer_ip_port">Porta</string>
@@ -980,7 +1031,7 @@
     <string name="multiplayer_lost_connection">Conexão perdida</string>
     <string name="multiplayer_name_collision">Conflito de nomes</string>
     <string name="multiplayer_mac_collision">Conflito de MAC</string>
-    <string name="multiplayer_console_id_collision">Conflito de ID do Console</string>
+    <string name="multiplayer_console_id_collision">Conflito de ID do console</string>
     <string name="multiplayer_wrong_version">Versão errada</string>
     <string name="multiplayer_wrong_password">Senha incorreta</string>
     <string name="multiplayer_could_not_connect">Não foi possível conectar</string>
@@ -1007,45 +1058,45 @@
     <string name="multiplayer_password">Senha</string>
     <string name="original_button_text">Entrar</string>
     <string name="disabled_button_text">Entrando...</string>
-    <string name="multiplayer_room_name">Nome da Sala</string>
+    <string name="multiplayer_room_name">Nome da sala</string>
     <string name="multiplayer_room_name_invalid">Nome da sala deve ter entre 3 e 20 caracteres</string>
     <string name="multiplayer_max_players">Máximo de jogadores (16)</string>
     <string name="multiplayer_max_players_value">Máximo de jogadores: %d</string>
     <string name="multiplayer_chat">Chat</string>
-    <string name="multiplayer_more_options">Mais Opções</string>
+    <string name="multiplayer_more_options">Mais opções</string>
     <string name="multiplayer_ip_copied">Endereço IP copiado para a área de transferência</string>
     <string name="multiplayer_server_address">Endereço do servidor</string>
     <string name="chat">Chat</string>
     <string name="type_message">Escrever mensagem...</string>
     <string name="send">Enviar</string>
-    <string name="send_message">Enviar Mensagem</string>
+    <string name="send_message">Enviar mensagem</string>
     <string name="multiplayer_moderation">Moderação</string>
     <string name="multiplayer_moderation_title">Lista de banimentos</string>
     <string name="multiplayer_no_bans">Nenhum usuário banido</string>
-    <string name="multiplayer_unban_title">Desbanir Usuário</string>
+    <string name="multiplayer_unban_title">Desbanir usuário</string>
     <string name="multiplayer_unban">Desbanir</string>
     <string name="multiplayer_unban_message">Deseja mesmo desbanir %1$s?</string>
-    <string name="multiplayer_ban">Banir Usuário</string>
+    <string name="multiplayer_ban">Banir usuário</string>
     <string name="multiplayer_room_browser">Salas Públicas</string>
     <string name="multiplayer_no_rooms_found">Nenhuma sala pública encontrada</string>
-    <string name="multiplayer_password_required">Senha Necessária</string>
+    <string name="multiplayer_password_required">Senha necessária</string>
     <string name="multiplayer_game">Jogo</string>
     <string name="multiplayer_no_game_info">Qualquer jogo</string>
     <string name="multiplayer_password_protected">Sala protegida por senha</string>
     <string name="multiplayer_hide_full_rooms">Ocultar salas cheias</string>
     <string name="multiplayer_hide_empty_rooms">Ocultar salas vazias</string>
-    <string name="multiplayer_tap_refresh_to_check_again">Toque atualizar para verificar novamente</string>
+    <string name="multiplayer_tap_refresh_to_check_again">Toque em atualizar para verificar novamente</string>
     <string name="multiplayer_search_public_lobbies">Procurar lobbies públicos...</string>
     <string name="multiplayer_game_name">Jogos preferidos</string>
     <string name="prefered_game_name">Jogo preferido</string>
     <string name="multiplayer_no_game">Nenhum jogo encontrado</string>
-    <string name="no_preference">Sem Preferência</string>
+    <string name="no_preference">Sem preferência</string>
 
     <string name="update_available">Atualização disponível</string>
-    <string name="update_available_description">Uma nova versão de Azahar está disponível (versão %1$s).\nVocê gostaria de baixá-la?</string>
+    <string name="update_available_description">Uma nova versão do Azahar está disponível (versão %1$s).\nVocê gostaria de baixá-la?</string>
     <string name="check_for_updates">Procurar atualizações</string>
-    <string name="check_for_updates_description">Mostrar uma notificação no aplicativo quando uma atualização estiver disponível para Azahar.</string>
-    <string name="update_check_channel">Canal de Atualização</string>
+    <string name="check_for_updates_description">Mostrar uma notificação no aplicativo quando uma atualização estiver disponível para o Azahar.</string>
+    <string name="update_check_channel">Canal de atualização</string>
     <string name="update_check_channel_description">Qual canal de atualização utilizar quando procurar atualizações.</string>
     <string name="update_check_channel_stable">Estável</string>
     <string name="update_check_channel_prerelease">Pré-lançamento</string>

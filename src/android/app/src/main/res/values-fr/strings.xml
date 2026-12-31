@@ -280,6 +280,8 @@
     <string name="use_limit_frames_ahead_of_gpu_description">Limite le nombre d\'images en avance sur la carte graphique qu\'il peut y avoir sur le thread d\'émulation. L\'activer peut diminuer la latence d\'entrée, mais peut réduire les performances.</string>
     <string name="shaders_accurate_mul">Multiplication précise</string>
     <string name="shaders_accurate_mul_description">Utilise une multiplication plus précise dans les shaders hardware, ce qui peut corriger certains bugs graphiques. Lorsqu\'elle est activée, la performance sera réduite.</string>
+    <string name="shaders_fast_precision">Précision rapide</string>
+    <string name="shaders_fast_precision_description">Réduit la précision des shaders pour plus d\'efficacité. Peut améliorer les performances quand utilisé lorsqu\'un upscaling est appliqué.</string>
     <string name="asynchronous_gpu">Activer l\'émulation asynchrone du GPU</string>
     <string name="asynchronous_gpu_description">Utilise une unité d’exécution séparée pour émuler le GPU de manière asynchrone. La performance sera améliorée.</string>
     <string name="frame_limit_enable">Limite de vitesse</string>
@@ -359,7 +361,7 @@
     <string name="simulate_headphones_plugged_description">Simule si des écouteurs sont branchés à la console 3DS émulée.</string>
     <string name="audio_input_type">Périphérique d\'entrée audio</string>
     <string name="sound_output_mode">Mode de sortie audio</string>
-    <string name="sound_output_mode_surround_description">Note: La sortie audio Surround nécéssite plus de puissance de calcul que Stereo et Mono.</string>
+    <string name="sound_output_mode_surround_description">Note: La sortie audio Surround nécessite plus de puissance de calcul que Stéréo et Mono.</string>
 
     <!-- Debug settings strings -->
     <string name="cpu_jit">CPU JIT</string>

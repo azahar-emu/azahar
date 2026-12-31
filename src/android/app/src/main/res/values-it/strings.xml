@@ -162,6 +162,8 @@
     <string name="button_combo">Combo Button</string>
     <string name="input_message_analog_only">Questo comando dev\'essere assegnato alla levetta analogica di un gamepad o a un asse dei tasti direzionali!</string>
     <string name="input_message_button_only">Questo comando dev\'essere assegnato a un pulsante del gamepad!</string>
+    <string name="turbo_toggle_hotkey">Turbo (Alterna)</string>
+    <string name="turbo_hold_hotkey">Turbo (Tieni premuto)</string>
     <string name="turbo_enabled_toast">Velocità Turbo abilitata</string>
     <string name="turbo_disabled_toast">Velocità Turbo disabilitata</string>
     <string name="combo_button_settings">Configura Combo Button</string>
@@ -278,6 +280,8 @@
     <string name="use_limit_frames_ahead_of_gpu_description">Limita il numero di fotogrammi in anticipo sulla GPU che il thread di emulazione può preparare. Abilitare questa opzione può ridurre l\'input lag, ma potrebbe peggiorare le prestazioni.</string>
     <string name="shaders_accurate_mul">Moltiplicazione accurata</string>
     <string name="shaders_accurate_mul_description">Utilizza una moltiplicazione più accurata degli shader hardware, che potrebbe correggere alcuni bug grafici. Se l\'opzione è abilitata, le prestazioni saranno ridotte.</string>
+    <string name="shaders_fast_precision">Precisione rapida</string>
+    <string name="shaders_fast_precision_description">Usa una precisione ridotta negli shader in cambio di maggiore portata ed efficienza. Può migliorare le prestazioni durante l\'upscaling.</string>
     <string name="asynchronous_gpu">Abilita l\'emulazione GPU asincrona</string>
     <string name="asynchronous_gpu_description">Usa un thread separato per l\'emulazione asincrona della GPU. Quando è abilitato le prestazioni saranno migliori.</string>
     <string name="frame_limit_enable">Limita velocità</string>
