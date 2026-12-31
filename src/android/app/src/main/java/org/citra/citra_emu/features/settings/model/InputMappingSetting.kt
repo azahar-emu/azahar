@@ -195,7 +195,8 @@ enum class InputMappingSetting(
 
     /** Parse a configuration string into an input binding */
     override fun valueFromString(string: String): Input {
-        if (string.isBlank()) return defaultValue
+        // A blank per-app binding explicitly unmaps the control
+        if (string.isBlank()) return Input()
 
         val params = string.split(",")
             .mapNotNull { part ->
