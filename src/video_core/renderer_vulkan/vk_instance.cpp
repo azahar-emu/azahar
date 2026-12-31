@@ -215,6 +215,21 @@ bool Instance::IsFormatHostCopySupported(vk::Format format, vk::ImageUsageFlags 
         return false;
     }
 
+#ifdef __APPLE__
+    // On MoltenVK, Device-Local Depth/Stencil/Depth-Stencil images are only allocated with
+    // private-memory(MTLResourceStorageModePrivate) and do not support any kind of direct
+    // host-copies. This manifests as vmaCreateImage returning VK_ERROR_FEATURE_NOT_PRESENT during
+    // image-creation due to "memoryTypeBits" having a value of 0 due to zero intersection between
+    // private and non-private memory-types.
+    // Issue reported here: https://github.com/KhronosGroup/MoltenVK/issues/2966
+
+    // Disable depth-stencil host-image-copy support images on MoltenVK
+    if (GetDriverID() == vk::DriverId::eMoltenvk &&
+        (usage & vk::ImageUsageFlagBits::eDepthStencilAttachment)) {
+        return false;
+    }
+#endif
+
     const vk::PhysicalDeviceImageFormatInfo2 format_info{
         .format = format,
         .type = vk::ImageType::e2D,
