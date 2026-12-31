@@ -564,12 +564,12 @@ static const char* android_config_default_file_content = (BOOST_HANA_STRING(R"(
 # 0: Disable sliding, 1 (default): Allow sliding
 )") DECLARE_KEY(overlay_dpad_sliding) BOOST_HANA_STRING(R"(
 
-# Whether the overlay buttons shoudl allow sliding from one button to another
+# Whether the overlay buttons should allow sliding from one button to another
 # Enabled means any button can be activated by sliding in and out of their area
 # Alternative means the first button is kept activated until released, further buttons
 # can be slid into to activate. So if you press A then slide into B, A+B is activated until
 # releasing your finger
-0: Disabled (default), 1: Enabled, 2: Alternative
+# 0: Disabled (default), 1: Enabled, 2: Alternative
 )") DECLARE_KEY(overlay_button_sliding) BOOST_HANA_STRING(R"(
 
 # Whether the controller overlay controls should give haptic feedback on presses
@@ -577,11 +577,11 @@ static const char* android_config_default_file_content = (BOOST_HANA_STRING(R"(
 )") DECLARE_KEY(overlay_haptic_feedback) BOOST_HANA_STRING(R"(
 
 # Configuration strings for controller overlay elements, with five parameters measured
-# of of 1000, where 1000 represents full width for x-values, full height for y-values,
+# oout of 1000, where 1000 represents full width for x-values, full height for y-values,
 # and the smaller dimension (portrait width) for the size value. Defaults are set
 # to reasonable values internally. Opacity is measured from 0-100 where 100 is fully opaque.
 
-# Example: "portraitX:810,portraitY:850,landscapeX:930,landscapeY:620,size:110,opacity:50"
+# Example: "portraitX:810,portraitY:850,landscapeX:930,landscapeY:620,size:110,opacity:50,visibility:true"
 
 )") DECLARE_KEY(overlay_button_a) BOOST_HANA_STRING(R"(
 )") DECLARE_KEY(overlay_button_b) BOOST_HANA_STRING(R"(
