@@ -52,6 +52,7 @@
 #include "core/hle/kernel/kernel.h"
 #include "core/hle/kernel/memory.h"
 #include "core/hle/kernel/process.h"
+#include "core/hle/service/cfg/cfg.h"
 #include "core/loader/loader.h"
 #include "core/memory.h"
 
@@ -459,6 +460,15 @@ static void setup_memory_maps() {
     }
 }
 
+static void ApplySystemLanguage() {
+    const auto cfg = Service::CFG::GetModule(Core::System::GetInstance());
+    cfg->SetSystemLanguage(LibRetro::settings.language_value);
+    cfg->UpdateConfigNANDSavegame();
+
+    // Read back the system language so that with automatic region selection it is precalculated.
+    (void)cfg->GetSystemLanguage();
+}
+
 static bool do_load_game() {
     const Core::System::ResultStatus load_result{
         Core::System::GetInstance().Load(*emu_instance->emu_window, LibRetro::settings.file_path)};
@@ -494,6 +504,8 @@ static bool do_load_game() {
             ("Unknown error: " + std::to_string(static_cast<int>(load_result))).c_str());
         return false;
     }
+
+    ApplySystemLanguage();
 
     u64 program_id{};
     Core::System::GetInstance().GetAppLoader().ReadProgramId(program_id);
