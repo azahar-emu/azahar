@@ -22,6 +22,7 @@ import android.view.View.OnTouchListener
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.scale
 import kotlin.math.min
+import kotlin.math.roundToInt
 import org.citra.citra_emu.NativeLibrary
 import org.citra.citra_emu.features.input.Hotkey
 import org.citra.citra_emu.features.input.InputOverlayElement
@@ -138,8 +139,8 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
         for (pointerIndex in pointerList) {
             val pointerId = event.getPointerId(pointerIndex)
 
-            var xPosition = event.getX(pointerIndex).toInt()
-            var yPosition = event.getY(pointerIndex).toInt()
+            var xPosition = event.getX(pointerIndex).roundToInt()
+            var yPosition = event.getY(pointerIndex).roundToInt()
 
             var hasActiveButtons = false
             for (button in overlayButtons) {
@@ -321,8 +322,8 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
 
     fun onTouchWhileEditing(event: MotionEvent): Boolean {
         val pointerIndex = event.actionIndex
-        val fingerPositionX = event.getX(pointerIndex).toInt()
-        val fingerPositionY = event.getY(pointerIndex).toInt()
+        val fingerPositionX = event.getX(pointerIndex).roundToInt()
+        val fingerPositionY = event.getY(pointerIndex).roundToInt()
 
         // Maybe combine Button and Joystick as subclasses of the same parent?
         // Or maybe create an interface like IMoveableHUDControl?
@@ -459,8 +460,8 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
     /** x and y here are in the view, so this converts to milles and saves the setting */
     private fun saveControlPosition(setting: InputOverlaySetting, x: Int, y: Int) {
         val currentValue = CitraSettings.activeSettings.get(setting) ?: setting.defaultValue
-        val xMilles = ((x.toFloat() / width) * 1000).toInt()
-        val yMilles = ((y.toFloat() / height) * 1000).toInt()
+        val xMilles = ((x.toFloat() / width) * 1000).roundToInt()
+        val yMilles = ((y.toFloat() / height) * 1000).roundToInt()
         val newValue = if (isPortrait) {
             currentValue.copy(portraitX = xMilles, portraitY = yMilles)
         } else {
@@ -505,7 +506,7 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
 
     /** Returns the size in pixels for this device, given the scaled size out of 1000 */
     private fun sizeInPixels(size: Int): Int =
-        (size / 1000f * min(width, height)).toInt().coerceAtLeast(2)
+        (size / 1000f * min(width, height)).roundToInt().coerceAtLeast(2)
 
     private val isPortrait get() = resources.configuration.orientation ==
         Configuration.ORIENTATION_PORTRAIT
@@ -513,7 +514,7 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
     private fun pixelPosition(element: InputOverlayElement): Pair<Int, Int> {
         val x = if (isPortrait) element.portraitX else element.landscapeX
         val y = if (isPortrait) element.portraitY else element.landscapeY
-        return Pair((x / 1000f * width).toInt(), (y / 1000f * height).toInt())
+        return Pair((x / 1000f * width).roundToInt(), (y / 1000f * height).roundToInt())
     }
 
     /**

@@ -51,6 +51,7 @@ import androidx.preference.PreferenceManager
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.slider.Slider
 import java.io.File
+import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import org.citra.citra_emu.CitraApplication
@@ -1398,10 +1399,10 @@ class EmulationFragment :
                 .toFloat()
                 .coerceIn(slider.valueFrom..slider.valueTo)
             @SuppressLint("SetTextI18n")
-            textValue.setText((slider.value).toInt().toString())
+            textValue.setText((slider.value).roundToInt().toString())
             textValue.addTextChangedListener(object : TextWatcher {
                 override fun afterTextChanged(s: Editable) {
-                    val value = s.toString().toIntOrNull()
+                    val value = s.toString().toFloatOrNull()?.roundToInt()
                     val realValue = value
                     if (realValue == null || realValue < sliderMin || realValue > sliderMax) {
                         textInput.error = "Inappropriate Value"
@@ -1421,28 +1422,51 @@ class EmulationFragment :
                         _: Boolean
                     ->
                     if (textValue.text.toString() !=
-                        (slider.value).toInt().toString()
+                        (slider.value).roundToInt().toString()
                     ) {
-                        textValue.setText((slider.value).toInt().toString())
+                        textValue.setText((slider.value).roundToInt().toString())
                         textValue.setSelection(textValue.length())
-                        setControlScale(slider.value.toInt(), setting)
+                        setControlScale(slider.value.roundToInt(), setting)
                     }
                 }
             )
             textInput.suffixText = "%"
         }
-        val previousProgress = sliderBinding.slider.value.toInt()
+        val previousProgress = sliderBinding.slider.value.roundToInt()
+        val targets = setting?.let { listOf(it) } ?: InputOverlaySetting.entries
+        val originals = targets.associateWith {
+            CitraSettings.activeSettings.get(it)
+        }
+
+        fun restoreOriginals() {
+            originals.forEach { (key, value) ->
+                CitraSettings.activeSettings.setByCurrentState(key, value)
+            }
+            binding.surfaceInputOverlay.refreshControls()
+        }
 
         MaterialAlertDialogBuilder(requireContext())
             .setTitle(R.string.emulation_control_scale)
             .setView(sliderBinding.root)
             .setNegativeButton(android.R.string.cancel) { _: DialogInterface?, _: Int ->
-                setControlScale(previousProgress, setting)
+                restoreOriginals()
             }
             .setPositiveButton(android.R.string.ok) { _: DialogInterface?, _: Int ->
-                setControlScale(sliderBinding.slider.value.toInt(), setting)
+                val scale = sliderBinding.slider.value.roundToInt()
+                if (scale ==
+                    previousProgress
+                ) {
+                    restoreOriginals()
+                } else {
+                    setControlScale(sliderBinding.slider.value.roundToInt(), setting)
+                }
             }
             .setNeutralButton(R.string.slider_default) { _: DialogInterface?, _: Int ->
+                if (setting == null) {
+                    targets.forEach { t ->
+                        setControlScale(100, setting)
+                    }
+                }
                 setControlScale(100, setting)
             }
             .show()
@@ -1523,7 +1547,7 @@ class EmulationFragment :
             } else {
                 it.defaultValue.size
             }
-            val newSize = (baseSize * factor).toInt()
+            val newSize = (baseSize * factor).roundToInt()
             CitraSettings.activeSettings.setByCurrentState(
                 it,
                 currentValue.copy(size = newSize)
