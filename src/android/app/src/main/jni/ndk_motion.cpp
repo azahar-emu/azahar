@@ -7,11 +7,11 @@
 
 #include <android/sensor.h>
 
+#include "common/android_utils.h"
 #include "common/assert.h"
 #include "common/logging/log.h"
 #include "common/vector_math.h"
 #include "jni/ndk_motion.h"
-#include "common/android_utils.h"
 
 namespace InputManager {
 
