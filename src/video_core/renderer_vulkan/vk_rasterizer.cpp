@@ -590,6 +590,7 @@ void RasterizerVulkan::DrawTriangles() {
     pipeline_cache.UseTrivialGeometryShader();
 
     Draw(false, false);
+    vertex_batch.clear();
 }
 
 bool RasterizerVulkan::Draw(bool accelerate, bool is_indexed) {
@@ -693,7 +694,6 @@ bool RasterizerVulkan::Draw(bool accelerate, bool is_indexed) {
         });
     }
 
-    vertex_batch.clear();
     return succeeded;
 }
 
