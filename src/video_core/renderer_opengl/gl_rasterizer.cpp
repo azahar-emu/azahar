@@ -566,6 +566,7 @@ void RasterizerOpenGL::DrawTriangles() {
     if (vertex_batch.empty())
         return;
     Draw(false, false);
+    vertex_batch.clear();
 }
 
 bool RasterizerOpenGL::Draw(bool accelerate, bool is_indexed) {
@@ -711,8 +712,6 @@ bool RasterizerOpenGL::Draw(bool accelerate, bool is_indexed) {
             runtime.ResolveTexture(depth_surface, framebuffer->depth_level);
         }
     }
-
-    vertex_batch.clear();
 
     if (color_storage) {
         glMemoryBarrier(
