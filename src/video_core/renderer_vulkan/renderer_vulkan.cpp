@@ -1477,6 +1477,7 @@ bool RendererVulkan::TryRenderScreenshotWithHostMemory() {
     }
 
     // Image data has been copied directly to host memory
+    vmaDestroyImage(instance.GetAllocator(), frame.image, frame.allocation);
     device.destroyFramebuffer(frame.framebuffer);
     device.destroyImageView(frame.image_view);
 
