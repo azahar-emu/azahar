@@ -110,6 +110,9 @@ private:
     void BindShadowCube(const Pica::TexturingRegs::FullTextureConfig& texture,
                         vk::DescriptorSet texture_set);
 
+    /// Binds null surfaces to the 6 faces of a disabled shadow cube
+    void BindNullShadowCube(vk::DescriptorSet texture_set);
+
     /// Binds a texture cube to texture unit 0
     void BindTextureCube(const Pica::TexturingRegs::FullTextureConfig& texture,
                          vk::DescriptorSet texture_set);
