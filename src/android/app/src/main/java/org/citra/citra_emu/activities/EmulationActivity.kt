@@ -9,6 +9,7 @@ import android.annotation.SuppressLint
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -19,14 +20,17 @@ import android.view.Window
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.net.toUri
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.NavOptions
 import androidx.navigation.fragment.NavHostFragment
+import kotlinx.coroutines.launch
 import org.citra.citra_emu.NativeLibrary
 import org.citra.citra_emu.R
 import org.citra.citra_emu.camera.StillImageCameraHelper.onFilePickerResult
@@ -48,8 +52,8 @@ import org.citra.citra_emu.ui.main.MainActivity
 import org.citra.citra_emu.utils.BuildUtil
 import org.citra.citra_emu.utils.CitraDirectoryUtils
 import org.citra.citra_emu.utils.DirectoryInitialization
-import org.citra.citra_emu.utils.EmulationLifecycleUtil
 import org.citra.citra_emu.utils.EmulationMenuSettings
+import org.citra.citra_emu.utils.EmulationState
 import org.citra.citra_emu.utils.FileBrowserHelper
 import org.citra.citra_emu.utils.GameHelper
 import org.citra.citra_emu.utils.Log
@@ -57,17 +61,15 @@ import org.citra.citra_emu.utils.NetPlayManager
 import org.citra.citra_emu.utils.PermissionsHandler
 import org.citra.citra_emu.utils.RefreshRateUtil
 import org.citra.citra_emu.utils.ThemeUtil
-import org.citra.citra_emu.viewmodel.EmulationViewModel
 
 class EmulationActivity : AppCompatActivity() {
-    var isActivityRecreated = false
-    val emulationViewModel: EmulationViewModel by viewModels()
     private lateinit var binding: ActivityEmulationBinding
     private lateinit var screenAdjustmentUtil: ScreenAdjustmentUtil
     private lateinit var gamepadEventHandler: GamepadEventHandler
     lateinit var secondaryDisplayManager: SecondaryDisplay
 
-    private val onShutdown = Runnable {
+    fun shutdown() {
+        EmulationState.stop()
         if (intent.getBooleanExtra("launchedFromShortcut", false)) {
             finishAffinity()
         } else {
@@ -81,10 +83,6 @@ class EmulationActivity : AppCompatActivity() {
                 supportFragmentManager.findFragmentById(R.id.fragment_container) as NavHostFragment
             return navHostFragment.getChildFragmentManager().fragments.last() as EmulationFragment
         }
-
-    private var isRotationBlocked: Boolean = true
-    private var isEmulationRunning: Boolean = false
-    private var isEmulationReady: Boolean = false
 
     private fun ensureUserDirectoryReady(): Boolean {
         if (DirectoryInitialization.areCitraDirectoriesReady()) return true
@@ -118,21 +116,15 @@ class EmulationActivity : AppCompatActivity() {
 
         // Block orientation until emulation is ready to prevent unneccesary
         // surface recreation until the renderer is ready.
-        isRotationBlocked = true
         requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LOCKED
 
         super.onCreate(savedInstanceState)
 
-        isActivityRecreated = savedInstanceState != null
-        if (!isActivityRecreated) processGame = null
-
-        processGame = processGame ?: GameHelper.getGameFromIntent(this, intent)
-        val game = processGame
-
-        loadGameSettings(game)
-
         secondaryDisplayManager = SecondaryDisplay(this)
         secondaryDisplayManager.updateDisplay()
+
+        launchGame(intent)
+        if (isFinishing) return
 
         NativeLibrary.initMultiplayer()
 
@@ -160,55 +152,79 @@ class EmulationActivity : AppCompatActivity() {
             displayRotation
         )
 
-        EmulationLifecycleUtil.addShutdownHook(onShutdown)
-
-        isEmulationRunning = true
         instance = this
 
         applyOrientationSettings() // Check for orientation settings at startup
 
-        // TODO: all 3dsx homebrew will have titleId = 0, so make this use something different
-        if (game != null && game.titleId != 0L) NativeLibrary.playTimeManagerStart(game.titleId)
+        lifecycleScope.launch {
+            var seenHelpToast = false
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                EmulationState.readyToEmulate.collect { ready ->
+                    if (ready) {
+                        applyOrientationSettings()
+                        if (!seenHelpToast) {
+                            Toast.makeText(
+                                applicationContext,
+                                getString(R.string.emulation_menu_help),
+                                Toast.LENGTH_SHORT
+                            ).show()
+                            seenHelpToast = true
+                        }
+                    } else {
+                        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LOCKED
+                    }
+                }
+            }
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        val launchUri = GameHelper.getLaunchUri(intent)
-        if (launchUri != null && launchUri != Uri.EMPTY &&
-            launchUri == GameHelper.getLaunchUri(this.intent)
-        ) {
-            Log.info("[EmulationActivity] Ignoring relaunch of the running game")
-            return
-        }
         setIntent(intent)
-
-        NativeLibrary.stopEmulation()
-        NativeLibrary.playTimeManagerStop()
-
-        isEmulationReady = false
-        isRotationBlocked = true
-        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LOCKED
-        emulationViewModel.setEmulationStarted(false)
-
-        processGame = GameHelper.getGameFromIntent(this, intent)
-        val game = processGame
-        loadGameSettings(game)
-
-        if (game != null && game.titleId != 0L) {
-            NativeLibrary.playTimeManagerStart(game.titleId)
-        }
-
         enableFullscreenImmersive()
-
-        val navHostFragment =
-            supportFragmentManager.findFragmentById(R.id.fragment_container) as NavHostFragment
-        navHostFragment.navController.navigate(
-            R.id.emulationFragment,
-            intent.extras,
-            NavOptions.Builder().setPopUpTo(R.id.emulationFragment, true).build()
-        )
-        isEmulationRunning = true
+        if (launchGame(intent)) {
+            val navHostFragment =
+                supportFragmentManager.findFragmentById(R.id.fragment_container) as NavHostFragment
+            navHostFragment.navController.navigate(
+                R.id.emulationFragment,
+                intent.extras,
+                NavOptions.Builder().setPopUpTo(R.id.emulationFragment, true).build()
+            )
+        }
         instance = this
+    }
+
+    /** Returns true if a new game was launched, false otherwise */
+    private fun launchGame(intent: Intent): Boolean {
+        // parse the game
+        var gameFd: Int? = null
+        val game = GameHelper.getGameFromIntent(this, intent)
+        if (game == null) {
+            Toast.makeText(this, R.string.no_game_present, Toast.LENGTH_SHORT).show()
+            finish()
+            return false
+        }
+        if (EmulationState.isSameGameRunning(game)) {
+            Log.info("[EmulationActivity] Received intent for already running game, ignoring")
+            return false
+        }
+        // A cached fd:// path points at a descriptor the activity already closed, so open a live one
+        var launchPath = game.path
+        if (launchPath.startsWith("fd://")) {
+            val uri = GameHelper.getLaunchUri(intent)
+            gameFd = uri?.let {
+                contentResolver.openFileDescriptor(it, "r")?.detachFd()
+            }
+            if (gameFd == null) {
+                Toast.makeText(this, R.string.no_game_present, Toast.LENGTH_SHORT).show()
+                finish()
+                return false
+            }
+            launchPath = "fd://$gameFd"
+        }
+        loadGameSettings(game)
+        EmulationState.prepareForLaunch(game, launchPath, gameFd)
+        return true
     }
 
     private fun loadGameSettings(game: Game?) {
@@ -243,26 +259,33 @@ class EmulationActivity : AppCompatActivity() {
         }
     }
 
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        enableFullscreenImmersive()
+        val displayRotation = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            display.rotation
+        } else {
+            @Suppress("DEPRECATION")
+            windowManager.defaultDisplay.rotation
+        }
+        NativeLibrary.swapScreens(EmulationMenuSettings.swapScreens, displayRotation)
+        super.onConfigurationChanged(newConfig)
+    }
+
     // On some devices, the system bars will not disappear on first boot or after some
     // rotations. Here we set full screen immersive repeatedly in onResume and in
     // onWindowFocusChanged to prevent the unwanted status bar state.
     override fun onResume() {
         enableFullscreenImmersive()
-        if (isEmulationReady) {
-            // If emulation is ready then unblock rotation
-            isRotationBlocked = false
-            applyOrientationSettings()
-            emulationViewModel.setEmulationStarted(true)
-        } else {
-            if (!isRotationBlocked) {
-                applyOrientationSettings()
-            }
-        }
         super.onResume()
     }
 
     override fun onStop() {
         secondaryDisplayManager.releasePresentation()
+        // treat swipe to home or sleep/wake as a user pause
+        if (!isChangingConfigurations && !isFinishing) {
+            Log.debug("[EmulationActivity] Sleeping or multitasking - enabling user pause")
+            EmulationState.userPause()
+        }
         super.onStop()
     }
 
@@ -282,32 +305,19 @@ class EmulationActivity : AppCompatActivity() {
         NativeLibrary.reloadCameraDevices()
     }
 
-    override fun onSaveInstanceState(outState: Bundle) {
-        super.onSaveInstanceState(outState)
-        outState.putBoolean("isEmulationRunning", isEmulationRunning)
-        outState.putBoolean("isEmulationReady", isEmulationReady)
-        outState.putBoolean("isRotationBlocked", isRotationBlocked)
-    }
-
-    override fun onRestoreInstanceState(savedInstanceState: Bundle) {
-        super.onRestoreInstanceState(savedInstanceState)
-        isEmulationRunning = savedInstanceState.getBoolean("isEmulationRunning", false)
-        isEmulationReady = savedInstanceState.getBoolean("isEmulationReady", false)
-        isRotationBlocked = savedInstanceState.getBoolean("isRotationBlocked", isRotationBlocked)
+    override fun finish() {
+        EmulationState.stop()
+        super.finish()
     }
 
     override fun onDestroy() {
-        EmulationLifecycleUtil.removeHook(onShutdown)
-        NativeLibrary.playTimeManagerStop()
-        isEmulationRunning = false
         instance = null
         secondaryDisplayManager.releasePresentation()
         secondaryDisplayManager.releaseVD()
 
         if (isFinishing) {
             CitraSettings.activeSettings.changeToGlobalContext()
-            processGame = null
-            NativeLibrary.stopEmulation()
+            EmulationState.stop()
         }
 
         super.onDestroy()
@@ -351,20 +361,6 @@ class EmulationActivity : AppCompatActivity() {
         }
     }
 
-    fun onEmulationStarted() {
-        emulationViewModel.setEmulationStarted(true)
-        isEmulationReady = true
-        if (isRotationBlocked) {
-            isRotationBlocked = false
-            applyOrientationSettings()
-        }
-        Toast.makeText(
-            applicationContext,
-            getString(R.string.emulation_menu_help),
-            Toast.LENGTH_LONG
-        ).show()
-    }
-
     fun displayMultiplayerDialog() {
         val dialog = NetPlayDialog(this)
         dialog.show()
@@ -404,7 +400,7 @@ class EmulationActivity : AppCompatActivity() {
     @SuppressLint("GestureBackNavigation")
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         // TODO: Move this check into native code - prevents crash if input pressed before starting emulation
-        if (!NativeLibrary.isRunning()) {
+        if (!EmulationState.isRunning) {
             return false
         }
 
@@ -451,7 +447,7 @@ class EmulationActivity : AppCompatActivity() {
 
     override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
         // TODO: Move this check into native code - prevents crash if input pressed before starting emulation
-        if (!NativeLibrary.isRunning() ||
+        if (!EmulationState.isRunning ||
             (event.source and InputDevice.SOURCE_CLASS_JOYSTICK == 0) ||
             emulationFragment.isDrawerOpen()
         ) {
@@ -489,7 +485,5 @@ class EmulationActivity : AppCompatActivity() {
 
     companion object {
         private var instance: EmulationActivity? = null
-        var processGame: Game? = null
-        fun isRunning(): Boolean = instance?.isEmulationRunning ?: false
     }
 }

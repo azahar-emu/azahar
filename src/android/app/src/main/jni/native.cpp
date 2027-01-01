@@ -100,6 +100,7 @@ jlong ptm_current_title_id = std::numeric_limits<jlong>::max(); // Arbitrary def
 
 std::atomic<bool> stop_run{true};
 std::atomic<bool> pause_emulation{false};
+std::atomic<bool> paused_needs_redraw{false};
 
 std::mutex paused_mutex;
 std::mutex running_mutex;
@@ -158,6 +159,11 @@ static bool HandleCoreError(Core::System::ResultStatus result, const std::string
     return env->CallStaticBooleanMethod(IDCache::GetNativeLibraryClass(), IDCache::GetOnCoreError(),
                                         ToJavaCoreError(result),
                                         env->NewStringUTF(details.c_str())) != JNI_FALSE;
+}
+
+static void NotifyNativeStarted() {
+    JNIEnv* env = IDCache::GetEnvForThread();
+    env->CallStaticVoidMethod(IDCache::GetNativeLibraryClass(), IDCache::GetNativeStarted());
 }
 
 static void LoadDiskCacheProgress(VideoCore::LoadCallbackStage stage, int progress, int max,
@@ -379,7 +385,7 @@ static Core::System::ResultStatus RunCitra(const std::string& filepath) {
 
     stop_run = false;
     pause_emulation = false;
-
+    NotifyNativeStarted();
     LoadDiskCacheProgress(VideoCore::LoadCallbackStage::Prepare, 0, 0, "");
 
     system.GPU().ApplyPerProgramSettings(program_id);
@@ -423,15 +429,30 @@ static Core::System::ResultStatus RunCitra(const std::string& filepath) {
             }
         } else {
             system.DSP().SetOutputPaused(true);
+
+            bool redraw = false;
             {
                 std::unique_lock pause_lock{paused_mutex};
-                running_cv.wait(pause_lock, [] { return !pause_emulation || stop_run; });
+                running_cv.wait(pause_lock,
+                                [] { return !pause_emulation || stop_run || paused_needs_redraw; });
+                redraw = paused_needs_redraw.exchange(false) && pause_emulation && !stop_run;
             }
-            system.DSP().SetOutputPaused(false);
+            if (redraw) {
+                // paused, but need to redraw one frame
+                // because we swapped screens, changed layouts, or rotated
+                std::scoped_lock surface_lock(surface_mutex);
+                if (s_surface && system.IsPoweredOn()) {
+                    system.GPU().Renderer().SwapBuffers();
+                }
+            }
+
+            if (!pause_emulation && !stop_run) {
+                system.DSP().SetOutputPaused(false);
+            }
+
             window->PollEvents();
         }
     }
-
     return Core::System::ResultStatus::Success;
 }
 
@@ -494,6 +515,10 @@ void Java_org_citra_citra_1emu_NativeLibrary_surfaceChanged(JNIEnv* env,
     auto& system = Core::System::GetInstance();
     if (notify && system.IsPoweredOn()) {
         system.GPU().Renderer().NotifySurfaceChanged(false);
+        if (pause_emulation) {
+            paused_needs_redraw = true;
+            running_cv.notify_all();
+        }
     }
 
     LOG_INFO(Frontend, "Surface changed");
@@ -532,6 +557,10 @@ void Java_org_citra_citra_1emu_NativeLibrary_secondarySurfaceChanged(JNIEnv* env
 
     if (notify && system.IsPoweredOn()) {
         system.GPU().Renderer().NotifySurfaceChanged(true);
+        if (pause_emulation) {
+            paused_needs_redraw = true;
+            running_cv.notify_all();
+        }
     }
 
     LOG_INFO(Frontend, "Secondary Surface changed");
@@ -583,6 +612,10 @@ void Java_org_citra_citra_1emu_NativeLibrary_updateFramebuffer([[maybe_unused]] 
     auto& system = Core::System::GetInstance();
     if (system.IsPoweredOn()) {
         system.GPU().Renderer().UpdateCurrentFramebufferLayout(is_portrait_mode);
+        if (pause_emulation) {
+            paused_needs_redraw = true;
+            running_cv.notify_all();
+        }
     }
 }
 
@@ -593,6 +626,10 @@ void Java_org_citra_citra_1emu_NativeLibrary_swapScreens([[maybe_unused]] JNIEnv
     auto& system = Core::System::GetInstance();
     if (system.IsPoweredOn()) {
         system.GPU().Renderer().UpdateCurrentFramebufferLayout(AndroidUtils::IsPortraitMode());
+        if (pause_emulation) {
+            paused_needs_redraw = true;
+            running_cv.notify_all();
+        }
     }
     InputManager::screen_rotation = rotation;
     Camera::NDK::g_rotation = rotation;

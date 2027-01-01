@@ -4,22 +4,22 @@
 
 package org.citra.citra_emu.features.input
 
-import android.content.Context
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.widget.Toast
 import kotlin.math.abs
 import org.citra.citra_emu.NativeLibrary
 import org.citra.citra_emu.R
+import org.citra.citra_emu.activities.EmulationActivity
 import org.citra.citra_emu.display.ScreenAdjustmentUtil
 import org.citra.citra_emu.utils.ComboHelper
-import org.citra.citra_emu.utils.EmulationLifecycleUtil
+import org.citra.citra_emu.utils.EmulationState
 import org.citra.citra_emu.utils.Log
 import org.citra.citra_emu.utils.TurboHelper
 
 class GamepadEventHandler(
     private val screenAdjustmentUtil: ScreenAdjustmentUtil,
-    private val context: Context
+    private val context: EmulationActivity
 ) {
 
     private val hotkeyButtons = Hotkey.entries.map { it.button }
@@ -154,9 +154,15 @@ class GamepadEventHandler(
 
             Hotkey.CYCLE_LAYOUT.button -> screenAdjustmentUtil.cycleLayouts()
 
-            Hotkey.CLOSE_GAME.button -> EmulationLifecycleUtil.closeGame()
+            Hotkey.CLOSE_GAME.button -> context.shutdown()
 
-            Hotkey.PAUSE_OR_RESUME.button -> EmulationLifecycleUtil.pauseOrResume()
+            Hotkey.PAUSE_OR_RESUME.button -> {
+                if (EmulationState.isUserPaused) {
+                    EmulationState.userResume()
+                } else {
+                    EmulationState.userPause()
+                }
+            }
 
             Hotkey.TURBO_TOGGLE.button -> TurboHelper.toggleTurbo(true)
 
