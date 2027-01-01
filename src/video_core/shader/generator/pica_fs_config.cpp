@@ -560,7 +560,8 @@ void LightConfig::Normalize() {
     // If all lights have shadowing disabled, then this should be considered as shadowing disabled
     // globally
     const auto is_any_light_shadowing = [this]() -> bool {
-        for (const Light& light : lights) {
+        for (u32 light_index = 0; light_index < src_num; ++light_index) {
+            const Light& light = lights[light_index];
             if (light.shadow_enable) {
                 return true;
             }
@@ -568,17 +569,21 @@ void LightConfig::Normalize() {
         return false;
     };
 
-    // Shadow alpha-compositing is only enabled if primary/secondary alpha-component is enabled
+    // Shadow alpha-compositing is applied regardless of the number of shadow-enabled lights and
+    // only actually does something if the primary/secondary alpha-components are enabled
     const bool is_shadowing_alpha_composited =
         shadow_alpha && (enable_primary_alpha || enable_secondary_alpha);
-    // Lighting is only actually masked by shadows if primary/secondary is enabled
-    const bool is_shadowing_composited =
-        shadow_primary || shadow_secondary || is_shadowing_alpha_composited;
+    // Lights only use the shadow-sample if shadow-primary/secondary is enabled
+    const bool is_shadowing_color_composited = shadow_primary || shadow_secondary;
 
-    if (!enable_shadow || !is_shadowing_composited || !is_any_light_shadowing()) {
-        // Disable shadows globally
+    const bool is_global_shadowing = is_shadowing_alpha_composited;
+    const bool is_light_shadowing = is_shadowing_color_composited && is_any_light_shadowing();
+
+    // If shadows don't actually have any effect, then fully disable shadows
+    if (!(enable_shadow && (is_global_shadowing || is_light_shadowing))) {
+        // Disable shadow sampling globally
         enable_shadow.Assign(0);
-        // Disable shadow for each light
+        // Disable shadow sampling for each light
         for (Light& light : lights) {
             light.shadow_enable.Assign(0);
         }
