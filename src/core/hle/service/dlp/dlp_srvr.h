@@ -165,9 +165,10 @@ private:
     bool SendNextCIAFragment(ClientState& cl, u8 block_frag_index);
 
     u8 GetSrvrState();
-    void InitializeSrvrCommon(u32 shared_mem_size, u8 max_clnts, u32 process_id, DLP_Username uname,
-                              std::shared_ptr<Kernel::SharedMemory> shared_mem,
-                              std::shared_ptr<Kernel::Event> event);
+    Result InitializeSrvrCommon(u32 shared_mem_size, u8 max_clnts, u32 process_id,
+                                DLP_Username uname,
+                                std::shared_ptr<Kernel::SharedMemory> shared_mem,
+                                std::shared_ptr<Kernel::Event> event);
     bool CacheContentFileInMemory(u32 process_id);
     void TitleBroadcastCallback(std::uintptr_t user_data, s64 cycles_late);
     void EnsureEndBroadcaster();
