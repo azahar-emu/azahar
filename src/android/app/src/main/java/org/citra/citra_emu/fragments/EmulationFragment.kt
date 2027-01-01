@@ -1375,6 +1375,14 @@ class EmulationFragment :
         }
     }
 
+    private var scaleAllBaseline: Map<InputOverlaySetting, Int> = emptyMap()
+
+    private fun captureScaleBaseline() {
+        scaleAllBaseline = InputOverlaySetting.entries.associateWith {
+            (CitraSettings.activeSettings.get(it) ?: it.defaultValue).size
+        }
+    }
+
     /**
      * Scales a control relative to it default value
      * Pass null to scale ALL controls, which will actually
@@ -1396,40 +1404,36 @@ class EmulationFragment :
             slider.valueFrom = sliderMin.toFloat()
             slider.valueTo = sliderMax.toFloat()
             slider.value = currentSliderValue
-                .toFloat()
                 .coerceIn(slider.valueFrom..slider.valueTo)
             @SuppressLint("SetTextI18n")
             textValue.setText((slider.value).roundToInt().toString())
             textValue.addTextChangedListener(object : TextWatcher {
                 override fun afterTextChanged(s: Editable) {
                     val value = s.toString().toFloatOrNull()?.roundToInt()
-                    val realValue = value
-                    if (realValue == null || realValue < sliderMin || realValue > sliderMax) {
+                    if (value == null || value < sliderMin || value > sliderMax) {
                         textInput.error = "Inappropriate Value"
                     } else {
                         textInput.error = null
-                        slider.value = realValue.toFloat()
+                        slider.value = value.toFloat()
                     }
                 }
 
                 override fun beforeTextChanged(p0: CharSequence?, p1: Int, p2: Int, p3: Int) {}
                 override fun onTextChanged(p0: CharSequence?, p1: Int, p2: Int, p3: Int) {}
             })
-            slider.addOnChangeListener(
-                Slider.OnChangeListener {
-                        slider: Slider,
-                        progress: Float,
-                        _: Boolean
-                    ->
-                    if (textValue.text.toString() !=
-                        (slider.value).roundToInt().toString()
-                    ) {
-                        textValue.setText((slider.value).roundToInt().toString())
-                        textValue.setSelection(textValue.length())
-                        setControlScale(slider.value.roundToInt(), setting)
-                    }
+            slider.addOnChangeListener {
+                    slider: Slider,
+                    _: Float,
+                    _: Boolean
+                ->
+                if (textValue.text.toString() !=
+                    (slider.value).roundToInt().toString()
+                ) {
+                    textValue.setText((slider.value).roundToInt().toString())
+                    textValue.setSelection(textValue.length())
+                    setControlScale(slider.value.roundToInt(), setting)
                 }
-            )
+            }
             textInput.suffixText = "%"
         }
         val previousProgress = sliderBinding.slider.value.roundToInt()
@@ -1450,6 +1454,7 @@ class EmulationFragment :
             .setView(sliderBinding.root)
             .setNegativeButton(android.R.string.cancel) { _: DialogInterface?, _: Int ->
                 restoreOriginals()
+                binding.surfaceInputOverlay.refreshControls()
             }
             .setPositiveButton(android.R.string.ok) { _: DialogInterface?, _: Int ->
                 val scale = sliderBinding.slider.value.roundToInt()
@@ -1459,17 +1464,59 @@ class EmulationFragment :
                     restoreOriginals()
                 } else {
                     setControlScale(sliderBinding.slider.value.roundToInt(), setting)
+                    binding.surfaceInputOverlay.refreshControls()
                 }
             }
             .setNeutralButton(R.string.slider_default) { _: DialogInterface?, _: Int ->
-                if (setting == null) {
-                    targets.forEach { t ->
-                        setControlScale(100, setting)
-                    }
+                targets.forEach { t ->
+                    val currentValue = CitraSettings.activeSettings.get(t) ?: t.defaultValue
+                    CitraSettings.activeSettings.setByCurrentState(
+                        t,
+                        currentValue.copy(size = t.defaultValue.size)
+                    )
                 }
-                setControlScale(100, setting)
+                binding.surfaceInputOverlay.refreshControls()
             }
             .show()
+    }
+
+    /** Pass null to set all controls scale
+     * Scale is from 50 to 300
+     * */
+    private fun setControlScale(scale: Int, setting: InputOverlaySetting?) {
+        val factor = scale.coerceIn(50, 300) / 100f
+        val targets = setting?.let { listOf(it) } ?: InputOverlaySetting.entries
+        targets.forEach {
+            val currentValue = CitraSettings.activeSettings.get(it) ?: it.defaultValue
+            val baseSize = if (setting == null) {
+                scaleAllBaseline[it] ?: it.defaultValue.size
+            } else {
+                it.defaultValue.size
+            }
+            // don't let it get too big
+            val newSize = (baseSize * factor).roundToInt().coerceIn(10, 1000)
+            CitraSettings.activeSettings.setByCurrentState(
+                it,
+                currentValue.copy(size = newSize)
+            )
+            saveOnDrawerClose = true
+        }
+        binding.surfaceInputOverlay.refreshControls()
+    }
+
+    private fun resetScale(setting: InputOverlaySetting, refresh: Boolean = true) {
+        val currentValue = CitraSettings.activeSettings.get(setting) ?: setting.defaultValue
+        CitraSettings.activeSettings.setByCurrentState(
+            setting,
+            currentValue.copy(size = setting.defaultValue.size)
+        )
+        saveOnDrawerClose = true
+        if (refresh) binding.surfaceInputOverlay.refreshControls()
+    }
+
+    private fun resetAllScales() {
+        InputOverlaySetting.entries.forEach { resetScale(it, false) }
+        binding.surfaceInputOverlay.refreshControls()
     }
 
     private fun showAdjustOpacityDialog() {
@@ -1524,53 +1571,6 @@ class EmulationFragment :
                 setAllOpacity(50)
             }
             .show()
-    }
-
-    private var scaleAllBaseline: Map<InputOverlaySetting, Int> = emptyMap()
-
-    private fun captureScaleBaseline() {
-        scaleAllBaseline = InputOverlaySetting.entries.associateWith {
-            (CitraSettings.activeSettings.get(it) ?: it.defaultValue).size
-        }
-    }
-
-    /** Pass null to set all controls scale
-     * Scale is from 50 to 300
-     * */
-    private fun setControlScale(scale: Int, setting: InputOverlaySetting?) {
-        val factor = scale.coerceIn(50, 300) / 100f
-        val targets = setting?.let { listOf(it) } ?: InputOverlaySetting.entries
-        targets.forEach {
-            val currentValue = CitraSettings.activeSettings.get(it) ?: it.defaultValue
-            val baseSize = if (setting == null) {
-                scaleAllBaseline[it] ?: it.defaultValue.size
-            } else {
-                it.defaultValue.size
-            }
-            val newSize = (baseSize * factor).roundToInt()
-            CitraSettings.activeSettings.setByCurrentState(
-                it,
-                currentValue.copy(size = newSize)
-            )
-            saveOnDrawerClose = true
-        }
-
-        binding.surfaceInputOverlay.refreshControls()
-    }
-
-    private fun resetScale(setting: InputOverlaySetting, refresh: Boolean = true) {
-        val currentValue = CitraSettings.activeSettings.get(setting) ?: setting.defaultValue
-        CitraSettings.activeSettings.setByCurrentState(
-            setting,
-            currentValue.copy(size = setting.defaultValue.size)
-        )
-        saveOnDrawerClose = true
-        if (refresh) binding.surfaceInputOverlay.refreshControls()
-    }
-
-    private fun resetAllScales() {
-        InputOverlaySetting.entries.forEach { resetScale(it, false) }
-        binding.surfaceInputOverlay.refreshControls()
     }
 
     // TODO: create an interface to set a single control's opacity, for now this is unused
