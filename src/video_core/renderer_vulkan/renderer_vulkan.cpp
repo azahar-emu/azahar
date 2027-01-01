@@ -1412,12 +1412,14 @@ bool RendererVulkan::TryRenderScreenshotWithHostImageDownload() {
     // Copy image directly into host memory
     const vk::Result copy_result = instance.GetDevice().copyImageToMemoryEXT(&copy_info);
 
-    // QImage::Format_RGB32 expects BGRA byte order. If the swapchain format is RGBA,
-    // swap R and B channels so the screenshot colors are correct.
-    if (main_present_window.GetSurfaceFormat() == vk::Format::eR8G8B8A8Unorm) {
-        u8* pixels = static_cast<u8*>(settings.screenshot_bits);
-        for (u32 i = 0; i < width * height; i++) {
-            std::swap(pixels[i * 4 + 0], pixels[i * 4 + 2]);
+    if (copy_result == vk::Result::eSuccess) {
+        // QImage::Format_RGB32 expects BGRA byte order. If the swapchain format is RGBA,
+        // swap R and B channels so the screenshot colors are correct.
+        if (main_present_window.GetSurfaceFormat() == vk::Format::eR8G8B8A8Unorm) {
+            u8* pixels = static_cast<u8*>(settings.screenshot_bits);
+            for (u32 i = 0; i < width * height; i++) {
+                std::swap(pixels[i * 4 + 0], pixels[i * 4 + 2]);
+            }
         }
     }
 
