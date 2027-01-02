@@ -1,4 +1,4 @@
-// Copyright 2023-2026 Citra Emulator Project / Azahar Emulator Project
+// Copyright 2023-2027 Citra Emulator Project / Azahar Emulator Project
 // Licensed under GPLv3 or any later version
 // Refer to the LICENSE.txt file included.
 
@@ -553,9 +553,12 @@ bool PipelineCache::BindPipeline(PipelineInfo& info, bool wait_built) {
             }
         }
 
+        const bool reset_vertex_input =
+            is_dirty || (pipeline_dirty && instance.LosesVertexInputOnPipelineChange());
+
         if (instance.IsVertexInputDynamicStateSupported() &&
             (std::memcmp(&vertex_layout, &current_vertex_layout, sizeof(VertexLayout)) != 0 ||
-             is_dirty)) {
+             reset_vertex_input)) {
             const VertexInputState vertex_input = MakeVertexInputState(instance, vertex_layout);
             cmdbuf.setVertexInputEXT(vertex_input.binding_count, vertex_input.bindings.data(),
                                      vertex_input.attribute_count, vertex_input.attributes.data());

@@ -1,4 +1,4 @@
-// Copyright 2022-2026 Citra Emulator Project / Azahar Emulator Project
+// Copyright 2022-2027 Citra Emulator Project / Azahar Emulator Project
 // Licensed under GPLv3 or any later version
 // Refer to the LICENSE.txt file included.
 
@@ -150,6 +150,11 @@ public:
     /// color attachments is bound
     bool LosesBlendStateOnColorlessPipeline() const {
         return loses_blend_state_on_colorless_pipeline;
+    }
+
+    /// Returns true when the vertex input must be set again after a new pipeline is bound
+    bool LosesVertexInputOnPipelineChange() const {
+        return loses_vertex_input_on_pipeline_change;
     }
 
     /// Returns true when VK_EXT_vertex_input_dynamic_state is supported
@@ -371,6 +376,7 @@ protected:
     bool extended_dynamic_state{};
     bool loses_dynamic_state_on_pipeline_change{};
     bool loses_blend_state_on_colorless_pipeline{};
+    bool loses_vertex_input_on_pipeline_change{};
     bool dynamic_blend_equation{};
     bool vertex_input_dynamic_state{};
     bool dynamic_color_write_mask{};
