@@ -148,7 +148,7 @@ public:
     void UploadCustom(const VideoCore::Material* material, u32 level);
 
     /// Downloads pixel data to staging from a rectangle region of the surface texture
-    void Download(const VideoCore::BufferTextureCopy& download,
+    bool Download(const VideoCore::BufferTextureCopy& download,
                   const VideoCore::StagingData& staging);
 
 #ifdef ENABLE_SURFACE_VIEWER
