@@ -88,6 +88,16 @@ enum class SmallScreenPosition : u32 {
     BelowLarge
 };
 
+/** Defines which corner of the main screen the picture-in-picture screen is anchored to
+ * when in Single Screen mode
+ */
+enum class PipPosition : u32 {
+    TopLeft,
+    TopRight,
+    BottomLeft,
+    BottomRight,
+};
+
 enum class StereoRenderOption : u32 {
     Off = 0,
     SideBySide = 1,
@@ -623,6 +633,11 @@ struct Values {
     Setting<u16> custom_bottom_width{640, Keys::custom_bottom_width};
     Setting<u16> custom_bottom_height{480, Keys::custom_bottom_height};
     Setting<u16> custom_second_layer_opacity{100, Keys::custom_second_layer_opacity};
+    // Picture-in-picture: overlays the other screen on top of the Single Screen layout
+    Setting<bool> pip_enabled{false, Keys::pip_enabled};
+    Setting<PipPosition> pip_position{PipPosition::BottomRight, Keys::pip_position};
+    Setting<u16> pip_size{30, Keys::pip_size};        // % of the main screen's height
+    Setting<u16> pip_opacity{100, Keys::pip_opacity}; // %
     SwitchableSetting<AspectRatio> aspect_ratio{AspectRatio::Default, Keys::aspect_ratio};
     SwitchableSetting<bool> screen_top_stretch{false, Keys::screen_top_stretch};
     Setting<u16> screen_top_leftright_padding{0, Keys::screen_top_leftright_padding};

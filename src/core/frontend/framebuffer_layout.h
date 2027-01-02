@@ -105,9 +105,12 @@ FramebufferLayout PortraitOriginalLayout(u32 width, u32 height, bool is_swapped,
  * @param height Window framebuffer height in pixels
  * @param is_swapped if true, the bottom screen will be displayed (and the top won't be displayed)
  * @param upright if true, the screens will be rotated 90 degrees anti-clockwise
+ * @param allow_pip if true and picture-in-picture is enabled, the other screen is overlaid in a
+ * corner of the displayed screen
  * @return Newly created FramebufferLayout object with default screen regions initialized
  */
-FramebufferLayout SingleFrameLayout(u32 width, u32 height, bool is_swapped, bool upright);
+FramebufferLayout SingleFrameLayout(u32 width, u32 height, bool is_swapped, bool upright,
+                                    bool allow_pip = false);
 
 /**
  * Factory method for constructing a Frame with differently sized top and bottom windows

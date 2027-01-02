@@ -241,7 +241,7 @@ void EmuWindow::UpdateCurrentFramebufferLayout(u32 width, u32 height, bool is_po
         case Settings::LayoutOption::SingleScreen:
             layout =
                 Layout::SingleFrameLayout(width, height, Settings::values.swap_screen.GetValue(),
-                                          Settings::values.upright_screen.GetValue());
+                                          Settings::values.upright_screen.GetValue(), true);
             break;
         case Settings::LayoutOption::LargeScreen:
             layout =

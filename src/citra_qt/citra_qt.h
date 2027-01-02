@@ -314,6 +314,7 @@ private slots:
     void UpdateSecondaryWindowVisibility();
     void ToggleScreenLayout();
     void OnSwapScreens();
+    void OnTogglePictureInPicture();
     void OnRotateScreens();
     void TriggerSwapScreens();
     void TriggerRotateScreens();

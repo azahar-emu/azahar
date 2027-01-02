@@ -154,6 +154,7 @@
      <addaction name="separator"/>
      <addaction name="action_Screen_Layout_Upright_Screens"/>
      <addaction name="action_Screen_Layout_Swap_Screens"/>
+     <addaction name="action_Screen_Layout_Picture_In_Picture"/>
      <widget class="QMenu" name="menu_Small_Screen_Position">
       <property name="enabled">
      <bool>true</bool>
@@ -724,6 +725,14 @@
    </property>
    <property name="text">
     <string>Swap Screens</string>
+   </property>
+  </action>
+  <action name="action_Screen_Layout_Picture_In_Picture">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
+   <property name="text">
+    <string>Picture-in-Picture</string>
    </property>
   </action>
   <action name="action_Screen_Layout_Upright_Screens">
