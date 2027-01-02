@@ -51,10 +51,11 @@ const std::array<std::array<int, 5>, Settings::NativeAnalog::NumAnalogs> QtConfi
     },
 }};
 
-// This shouldn't have anything except static initializers (no functions). So
-// QKeySequence(...).toString() is NOT ALLOWED HERE.
-// This must be in alphabetical order according to action name as it must have the same order as
-// UISetting::values.shortcuts, which is alphabetically ordered.
+// These will be alphabetized when displayed, but the order doesn't matter here.
+// All hotkeys left at default context of Qt::ApplicationShortcut for now
+// TODO: determine if some hotkeys should only be applied in certain widgets and update group and
+// context
+
 // clang-format off
 const std::vector<UISettings::Shortcut> QtConfig::default_hotkeys{ {
      {QStringLiteral("Advance Frame"),            QStringLiteral("Main Window"), {QStringLiteral(""),       QStringLiteral(""), Qt::ApplicationShortcut}},
@@ -104,7 +105,25 @@ const std::vector<UISettings::Shortcut> QtConfig::default_hotkeys{ {
      {QStringLiteral("Toggle Texture Dumping"),   QStringLiteral("Main Window"), {QStringLiteral(""),       QStringLiteral(""), Qt::ApplicationShortcut}},
      {QStringLiteral("Toggle Turbo Mode"),        QStringLiteral("Main Window"), {QStringLiteral(""),      QStringLiteral(""), Qt::ApplicationShortcut}},
      {QStringLiteral("Turbo Mode (Hold)"),        QStringLiteral("Main Window"), {QStringLiteral(""),       QStringLiteral(""), Qt::ApplicationShortcut}},
-    } };
+    // Navigation shortcuts will only be shown on the Controller Hotkeys pane, to duplicate keyboard navigation
+     // They will be ignored in the render_window and secondary_window at implementation, so still leave as default Qt::ApplicationShortcut context
+     {QStringLiteral("Move down (Down Arrow)"),     QStringLiteral("Navigation"), {QStringLiteral(""),
+            QStringLiteral("api:controller,button:12,engine:sdl,maptype:all,name:D-Pad Down")}},
+     {QStringLiteral("Move up (Up Arrow)"),     QStringLiteral("Navigation"), {QStringLiteral(""),
+            QStringLiteral("api:controller,button:11,engine:sdl,maptype:all,name:D-Pad Up")}},
+     {QStringLiteral("Move left (Left Arrow)"),     QStringLiteral("Navigation"), {QStringLiteral(""),
+            QStringLiteral("api:controller,button:13,engine:sdl,maptype:all,name:D-Pad Left")}},
+     {QStringLiteral("Move right (Right Arrow)"),     QStringLiteral("Navigation"), {QStringLiteral(""),
+            QStringLiteral("api:controller,button:14,engine:sdl,maptype:all,name:D-Pad Right")}},
+     {QStringLiteral("Confirm / Run game (Enter)"),     QStringLiteral("Navigation"), {QStringLiteral(""),
+            QStringLiteral("api:controller,button:0,engine:sdl,maptype:all,name:A / ✖ Button")}},
+     {QStringLiteral("Go back / Cancel (Esc)"),     QStringLiteral("Navigation"), {QStringLiteral(""),
+            QStringLiteral("api:controller,button:1,engine:sdl,maptype:all,name:B / ● Button")}},
+     {QStringLiteral("Change Focus Forward (Tab)"),     QStringLiteral("Navigation"), {QStringLiteral(""),
+            QStringLiteral("api:controller,button:10,engine:sdl,maptype:all,name:RB")}},
+     {QStringLiteral("Change Focus Backward (Shift+Tab)"),     QStringLiteral("Navigation"), {QStringLiteral(""),
+            QStringLiteral("api:controller,button:9,engine:sdl,maptype:all,name:LB")}},
+    }};
 // clang-format on
 
 void QtConfig::Initialize(const std::string& config_name) {
@@ -525,7 +544,8 @@ void QtConfig::ReadDataStorageValues() {
 void QtConfig::ReadDebuggingValues() {
     qt_config->beginGroup(QStringLiteral("Debugging"));
 
-    // Intentionally not using the QT default setting as this is intended to be changed in the ini
+    // Intentionally not using the QT default setting as this is intended to be changed in the
+    // ini
     Settings::values.record_frame_times =
         qt_config->value(Settings::QKeys::record_frame_times, false).toBool();
     ReadBasicSetting(Settings::values.use_gdbstub);
@@ -765,9 +785,9 @@ void QtConfig::ReadShortcutValues() {
     for (const auto& [name, group, shortcut] : default_hotkeys) {
         qt_config->beginGroup(group);
         qt_config->beginGroup(name);
-        // No longer using ReadSetting for shortcut.second as it innacurately returns a value of 1
-        // for WidgetWithChildrenShortcut which is a value of 3. Needed to fix shortcuts the open
-        // a file dialog in windowed mode
+        // No longer using ReadSetting for shortcut.second as it innacurately returns a value of
+        // 1 for WidgetWithChildrenShortcut which is a value of 3. Needed to fix shortcuts the
+        // open a file dialog in windowed mode
         UISettings::values.shortcuts.push_back(
             {name,
              group,
@@ -1128,7 +1148,8 @@ void QtConfig::SaveDataStorageValues() {
 void QtConfig::SaveDebuggingValues() {
     qt_config->beginGroup(QStringLiteral("Debugging"));
 
-    // Intentionally not using the QT default setting as this is intended to be changed in the ini
+    // Intentionally not using the QT default setting as this is intended to be changed in the
+    // ini
     qt_config->setValue(Settings::QKeys::record_frame_times, Settings::values.record_frame_times);
     WriteBasicSetting(Settings::values.use_gdbstub);
     WriteBasicSetting(Settings::values.gdbstub_port);
