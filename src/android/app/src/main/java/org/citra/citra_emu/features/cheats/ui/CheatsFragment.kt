@@ -84,6 +84,9 @@ class CheatsFragment :
                 override fun handleOnBackPressed() {
                     if (binding.slidingPaneLayout.isOpen) {
                         binding.slidingPaneLayout.close()
+                    } else if (childFragmentManager.backStackEntryCount > 0) {
+                        // return to cheats list when backing out of enabled-cheats
+                        childFragmentManager.popBackStack()
                     } else {
                         if (requireActivity() is MainActivity) {
                             view.findNavController().popBackStack()

@@ -742,6 +742,8 @@
     <!-- Cheats -->
     <string name="cheats">Cheats</string>
     <string name="cheats_add">Add Cheat</string>
+    <string name="cheats_enabled">Enabled Cheats</string>
+    <string name="cheats_show_enabled_only">Show enabled cheats only</string>
     <string name="cheats_name">Name</string>
     <string name="cheats_notes">Notes</string>
     <string name="cheats_code">Code</string>

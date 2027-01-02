@@ -14,14 +14,15 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
 import androidx.fragment.app.Fragment
+import androidx.fragment.app.FragmentTransaction
 import androidx.fragment.app.activityViewModels
+import androidx.fragment.app.commit
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.findNavController
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.google.android.material.divider.MaterialDividerItemDecoration
-import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import org.citra.citra_emu.R
 import org.citra.citra_emu.databinding.FragmentCheatListBinding
@@ -106,7 +107,23 @@ class CheatListFragment : Fragment() {
             }
         }
 
+        binding.toolbarCheatList.setOnMenuItemClickListener {
+            openEnabledCheats()
+            true
+        }
+
         setInsets()
+    }
+
+    private fun openEnabledCheats() {
+        // Deselect active cheat so user can't delete something by swiping left (would corrupt main cheat list index data)
+        cheatsViewModel.setSelectedCheat(null, -1)
+        parentFragmentManager.commit {
+            setReorderingAllowed(true)
+            setTransition(FragmentTransaction.TRANSIT_FRAGMENT_FADE)
+            replace(R.id.cheat_list_container, EnabledCheatsFragment::class.java, null)
+            addToBackStack(null)
+        }
     }
 
     private fun setInsets() {
