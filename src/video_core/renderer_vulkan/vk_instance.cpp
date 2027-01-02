@@ -1,4 +1,4 @@
-// Copyright 2023-2026 Citra Emulator Project / Azahar Emulator Project
+// Copyright 2023-2027 Citra Emulator Project / Azahar Emulator Project
 // Licensed under GPLv3 or any later version
 // Refer to the LICENSE.txt file included.
 
@@ -653,6 +653,14 @@ bool Instance::CreateDevice() {
     if (has_vertex_input_dynamic_state) {
         FEAT_SET(vk::PhysicalDeviceVertexInputDynamicStateFeaturesEXT, vertexInputDynamicState,
                  vertex_input_dynamic_state)
+        // Qualcomm driver bug. The vertex input set with vkCmdSetVertexInputEXT should stay valid
+        // when another pipeline is bound. The driver decides which attribute goes to each shader
+        // input when the first pipeline draws, and incorrectly reuses that for the next pipelines,
+        // which read the wrong attributes if they differ.
+        // For example, if the first pipeline uses attributes 0, 1, 2 and the next one uses 0, 5, 6,
+        // the next one gets the data of 1 and 2 instead of 5 and 6. To avoid it, set the vertex
+        // input again every time the pipeline changes.
+        loses_vertex_input_on_pipeline_change = is_qualcomm;
     } else {
         device_chain.unlink<vk::PhysicalDeviceVertexInputDynamicStateFeaturesEXT>();
     }
