@@ -1112,7 +1112,47 @@ void Surface::UploadCustom(const VideoCore::Material* material, u32 level) {
     const Common::Rectangle rect{0U, height, width, 0U};
 
     const auto upload = [&](Type type, VideoCore::CustomTexture* texture) {
-        const u32 custom_size = static_cast<u32>(texture->data.size());
+        // TODO(wunk): For immediate texture uploads, we need to make sure that the surface is not
+        // currently in-use by a previous frame without having to flush the whole frame for every
+        // surface upload. One way to do this is to check if the GPU scheduler is already all caught
+        // up to the previous tick. This is not as good as a synchronization mechanism where we know
+        // exactly what surfaces are used by which submit. This unfortunately means that only faster
+        // GPUs will benefit from faster uploads at the moment.
+        // Something like `SurfaceDebugTracking::last_used_frame` might be useful here.
+        const bool try_host_copy = instance.IsHostImageCopySupported() &&
+                                   traits.host_image_copy_support &&
+                                   scheduler.IsFree(scheduler.CurrentTick() - 1);
+        if (try_host_copy) {
+            const vk::MemoryToImageCopyEXT copy_region{
+                .pHostPointer = texture->data.data(),
+                .memoryRowLength = 0,
+                .memoryImageHeight = 0,
+                .imageSubresource{
+                    .aspectMask = vk::ImageAspectFlagBits::eColor,
+                    .mipLevel = level,
+                    .baseArrayLayer = 0,
+                    .layerCount = 1,
+                },
+                .imageOffset{static_cast<s32>(rect.left), static_cast<s32>(rect.bottom), 0},
+                .imageExtent{rect.GetWidth(), rect.GetHeight(), 1},
+            };
+
+            const vk::CopyMemoryToImageInfoEXT copy_info{
+                .flags = {},
+                .dstImage = Image(type),
+                .dstImageLayout = vk::ImageLayout::eGeneral,
+                .regionCount = 1,
+                .pRegions = &copy_region,
+            };
+            const vk::Result copy_result = instance.GetDevice().copyMemoryToImageEXT(&copy_info);
+            if (copy_result == vk::Result::eSuccess) {
+                // Image was immediately uploaded
+                return;
+            }
+
+            // host-image-copy failed, fallback to a regular staging-buffer upload
+        }
+
         const RecordParams params = {
             .aspect = vk::ImageAspectFlagBits::eColor,
             .pipeline_flags = PipelineStageFlags(),
@@ -1120,6 +1160,7 @@ void Surface::UploadCustom(const VideoCore::Material* material, u32 level) {
             .src_image = Image(type),
         };
 
+        const u32 custom_size = static_cast<u32>(texture->data.size());
         const auto [data, offset, invalidate] = runtime.upload_buffer.Map(custom_size, 0);
         std::memcpy(data, texture->data.data(), custom_size);
         runtime.upload_buffer.Commit(custom_size);
@@ -1136,8 +1177,8 @@ void Surface::UploadCustom(const VideoCore::Material* material, u32 level) {
                     .baseArrayLayer = 0,
                     .layerCount = 1,
                 },
-                .imageOffset = {static_cast<s32>(rect.left), static_cast<s32>(rect.bottom), 0},
-                .imageExtent = {rect.GetWidth(), rect.GetHeight(), 1},
+                .imageOffset{static_cast<s32>(rect.left), static_cast<s32>(rect.bottom), 0},
+                .imageExtent{rect.GetWidth(), rect.GetHeight(), 1},
             };
 
             const vk::ImageMemoryBarrier read_barrier = {
