@@ -998,14 +998,14 @@ void Surface::Upload(const VideoCore::BufferTextureCopy& upload,
     // exactly what surfaces are used by which submit. This unfortunately means that only faster
     // GPUs will benefit from faster uploads at the moment.
     // Something like `SurfaceDebugTracking::last_used_frame` might be useful here.
-    if (instance.IsHostImageCopySupported() && traits.host_image_copy_support &&
-        scheduler.IsFree(scheduler.CurrentTick() - 1)) {
-        if (HostImageUpload(upload, staging, Type::Base)) {
-            // Image was immediately uploaded, no need to call runtime.upload_buffer.Commit()!
-        } else {
-            // Error uploading surface data via host-image-copy
-        }
+    const bool try_host_copy = instance.IsHostImageCopySupported() &&
+                               traits.host_image_copy_support &&
+                               scheduler.IsFree(scheduler.CurrentTick() - 1);
+    if (try_host_copy && HostImageUpload(upload, staging, Type::Base)) {
+        // Image was immediately uploaded, no need to call runtime.upload_buffer.Commit()
     } else {
+        // Schedule a texture upload from the staging buffer
+
         // End render-pass to avoid adding pipeline barriers to an active render-pass
         runtime.renderpass_cache.EndRendering();
         scheduler.Record([buffer = runtime.upload_buffer.Handle(), format = traits.native, params,
@@ -1212,7 +1212,6 @@ void Surface::Download(const VideoCore::BufferTextureCopy& download,
             // Error uploading texture-data via host-image-copy, fall back to a regular
             // staging-buffer upload
         }
-        return;
     }
 
     // Flush and commit the download buffer with the image data as soon as we exit this function.
