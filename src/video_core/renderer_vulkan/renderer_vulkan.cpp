@@ -1,4 +1,4 @@
-// Copyright 2023-2026 Citra Emulator Project / Azahar Emulator Project
+// Copyright 2023-2027 Citra Emulator Project / Azahar Emulator Project
 // Licensed under GPLv3 or any later version
 // Refer to the LICENSE.txt file included.
 
@@ -6,6 +6,7 @@
 #include "common/logging/log.h"
 #include "common/memory_detect.h"
 #include "common/microprofile.h"
+#include "common/scope_exit.h"
 #include "common/settings.h"
 #include "core/core.h"
 #include "core/frontend/emu_window.h"
@@ -1185,8 +1186,12 @@ void RendererVulkan::RenderScreenshot() {
         return;
     }
 
-    if (!TryRenderScreenshotWithHostMemory()) {
-        RenderScreenshotWithStagingCopy();
+    // Try with VK_EXT_host_image_copy, then with VK_EXT_external_memory_host, before just using a
+    // normal staging-copy
+    if (!TryRenderScreenshotWithHostImageDownload()) {
+        if (!TryRenderScreenshotWithHostMemory()) {
+            RenderScreenshotWithStagingCopy();
+        }
     }
 
     settings.screenshot_complete_callback(false);
@@ -1317,6 +1322,108 @@ void RendererVulkan::RenderScreenshotWithStagingCopy() {
     vmaDestroyImage(instance.GetAllocator(), frame.image, frame.allocation);
     device.destroyFramebuffer(frame.framebuffer);
     device.destroyImageView(frame.image_view);
+}
+
+bool RendererVulkan::TryRenderScreenshotWithHostImageDownload() {
+    if (!instance.IsHostImageCopySupported()) {
+        // VK_EXT_host_image_copy not supported
+        return false;
+    }
+
+    if (!main_present_window.IsSurfaceHostImageCopySupported()) {
+        // The format that the presentation engine is using does not support host-image-copies
+        return false;
+    }
+
+    const vk::Device device = instance.GetDevice();
+
+    const Layout::FramebufferLayout layout{settings.screenshot_framebuffer_layout};
+    const u32 width = layout.width;
+    const u32 height = layout.height;
+    Frame frame{};
+    main_present_window.RecreateFrame(&frame, width, height);
+
+    SCOPE_EXIT({
+        device.destroyFramebuffer(frame.framebuffer);
+        device.destroyImageView(frame.image_view);
+    });
+
+    if (!frame.host_image_copy_supported) {
+        // This frame's format does not support VK_FORMAT_FEATURE_2_HOST_IMAGE_TRANSFER_BIT_EXT
+        return false;
+    }
+    DrawScreens(&frame, layout, false);
+
+    // PresentWindow::CreateRenderpass outputs the frame-image as
+    // VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL. If the instance does not support host-copies from a
+    // VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL image then it needs to be transitioned to
+    // VK_IMAGE_LAYOUT_GENERAL
+    if (!instance.IsImageLayoutHostCopySrc(vk::ImageLayout::eTransferSrcOptimal)) {
+        // Ensure all previous writes have finished and transition image to VK_IMAGE_LAYOUT_GENERAL
+        // since this is guaranteed to be supported by host-image-copies.
+        scheduler.Record([source_image = frame.image](vk::CommandBuffer cmdbuf) {
+            const vk::ImageMemoryBarrier read_barrier = {
+                .srcAccessMask = vk::AccessFlagBits::eMemoryWrite,
+                .dstAccessMask = vk::AccessFlagBits::eHostRead,
+                .oldLayout = vk::ImageLayout::eTransferSrcOptimal,
+                .newLayout = vk::ImageLayout::eGeneral,
+                .srcQueueFamilyIndex = vk::QueueFamilyIgnored,
+                .dstQueueFamilyIndex = vk::QueueFamilyIgnored,
+                .image = source_image,
+                .subresourceRange{
+                    .aspectMask = vk::ImageAspectFlagBits::eColor,
+                    .baseMipLevel = 0,
+                    .levelCount = vk::RemainingMipLevels,
+                    .baseArrayLayer = 0,
+                    .layerCount = vk::RemainingArrayLayers,
+                },
+            };
+            cmdbuf.pipelineBarrier(vk::PipelineStageFlagBits::eAllCommands,
+                                   vk::PipelineStageFlagBits::eHost,
+                                   vk::DependencyFlagBits::eByRegion, {}, {}, read_barrier);
+        });
+    }
+
+    // Ensure all previously scheduled work is fully completed before saving the screenshot
+    scheduler.Finish();
+
+    const vk::ImageToMemoryCopyEXT copy_region{
+        .pHostPointer = settings.screenshot_bits,
+        .memoryRowLength = 0u,
+        .memoryImageHeight = 0u,
+        .imageSubresource{
+            .aspectMask = vk::ImageAspectFlagBits::eColor,
+            .mipLevel = 0u,
+            .baseArrayLayer = 0u,
+            .layerCount = 1u,
+        },
+        .imageOffset{0u, 0u, 0u},
+        .imageExtent{width, height, 1},
+    };
+
+    const vk::CopyImageToMemoryInfoEXT copy_info{
+        .flags = {},
+        .srcImage = frame.image,
+        .srcImageLayout = vk::ImageLayout::eGeneral,
+        .regionCount = 1,
+        .pRegions = &copy_region,
+    };
+
+    // Copy image directly into host memory
+    const vk::Result copy_result = instance.GetDevice().copyImageToMemoryEXT(&copy_info);
+
+    if (copy_result == vk::Result::eSuccess) {
+        // QImage::Format_RGB32 expects BGRA byte order. If the swapchain format is RGBA,
+        // swap R and B channels so the screenshot colors are correct.
+        if (main_present_window.GetSurfaceFormat() == vk::Format::eR8G8B8A8Unorm) {
+            u8* pixels = static_cast<u8*>(settings.screenshot_bits);
+            for (u32 i = 0; i < width * height; i++) {
+                std::swap(pixels[i * 4 + 0], pixels[i * 4 + 2]);
+            }
+        }
+    }
+
+    return copy_result == vk::Result::eSuccess;
 }
 
 bool RendererVulkan::TryRenderScreenshotWithHostMemory() {

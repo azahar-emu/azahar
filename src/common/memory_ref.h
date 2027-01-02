@@ -1,6 +1,6 @@
-// Copyright 2020-2026 Citra Emulator Project / Azahar Emulator Project
-// Licensed under GPLv2 or any later version
-// Refer to the misc/licenses/gplv2.txt file included.
+// Copyright 2023-2027 Citra Emulator Project / Azahar Emulator Project
+// Licensed under GPLv3 or any later version
+// Refer to the LICENSE.txt file included.
 
 #pragma once
 
@@ -90,23 +90,15 @@ public:
         return cptr != nullptr;
     }
 
-    operator u8*() {
+    operator u8*() const {
         return cptr;
     }
 
-    u8* GetPtr() {
+    u8* GetPtr() const {
         return cptr;
     }
 
-    operator const u8*() const {
-        return cptr;
-    }
-
-    const u8* GetPtr() const {
-        return cptr;
-    }
-
-    std::span<u8> GetWriteBytes(std::size_t size) {
+    std::span<u8> GetWriteBytes(std::size_t size) const {
         return std::span{cptr, std::min(size, csize)};
     }
 

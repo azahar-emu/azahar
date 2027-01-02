@@ -1,4 +1,4 @@
-// Copyright 2026 Citra Emulator Project / Azahar Emulator Project
+// Copyright 2026-2027 Citra Emulator Project / Azahar Emulator Project
 // Licensed under GPLv3 or any later version
 // Refer to the LICENSE.txt file included.
 
@@ -124,6 +124,12 @@ bool CreateVulkanDevice(struct retro_vulkan_context* context, VkInstance instanc
         AddExtensionIfAvailable(enabled_exts, available_exts, VK_EXT_ROBUSTNESS_2_EXTENSION_NAME);
     const bool has_pipeline_creation_cache_control = AddExtensionIfAvailable(
         enabled_exts, available_exts, VK_EXT_PIPELINE_CREATION_CACHE_CONTROL_EXTENSION_NAME);
+    const bool has_copy_commands2 = AddExtensionIfAvailable(enabled_exts, available_exts,
+                                                            VK_KHR_COPY_COMMANDS_2_EXTENSION_NAME);
+    const bool has_format_feature_flags2 = AddExtensionIfAvailable(
+        enabled_exts, available_exts, VK_KHR_FORMAT_FEATURE_FLAGS_2_EXTENSION_NAME);
+    const bool has_host_image_copy = AddExtensionIfAvailable(enabled_exts, available_exts,
+                                                             VK_EXT_HOST_IMAGE_COPY_EXTENSION_NAME);
     const bool has_fragment_shader_barycentric = AddExtensionIfAvailable(
         enabled_exts, available_exts, VK_KHR_FRAGMENT_SHADER_BARYCENTRIC_EXTENSION_NAME);
     const bool has_shader_float16 = AddExtensionIfAvailable(
@@ -249,6 +255,12 @@ bool CreateVulkanDevice(struct retro_vulkan_context* context, VkInstance instanc
         VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PIPELINE_CREATION_CACHE_CONTROL_FEATURES_EXT};
     if (has_pipeline_creation_cache_control) {
         enable_supported_features(cache_control_features);
+    }
+
+    VkPhysicalDeviceHostImageCopyFeaturesEXT host_image_copy_features{
+        VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_HOST_IMAGE_COPY_FEATURES_EXT};
+    if (has_copy_commands2 && has_format_feature_flags2 && has_host_image_copy) {
+        enable_supported_features(host_image_copy_features);
     }
 
     VkPhysicalDeviceFragmentShaderBarycentricFeaturesKHR barycentric_features{
@@ -557,6 +569,18 @@ void PresentWindow::CreateOutputTexture(u32 width, u32 height) {
     output_width = width;
     output_height = height;
 
+    vk::ImageUsageFlags image_usage = vk::ImageUsageFlagBits::eColorAttachment | // For rendering
+                                      vk::ImageUsageFlagBits::eTransferDst |     // For clearing
+                                      vk::ImageUsageFlagBits::eTransferSrc | // Required by LibRetro
+                                      vk::ImageUsageFlagBits::eSampled;      // Required by LibRetro
+
+    const bool supports_host_image_copy =
+        instance.IsFormatHostCopySupported(output_format, image_usage);
+    if (supports_host_image_copy) {
+        image_usage |= vk::ImageUsageFlagBits::eHostTransferEXT;
+    }
+    output_host_image_copy_supported = supports_host_image_copy;
+
     // Create output image with LibRetro requirements
     const vk::ImageCreateInfo image_info = {
         .imageType = vk::ImageType::e2D,
@@ -566,10 +590,7 @@ void PresentWindow::CreateOutputTexture(u32 width, u32 height) {
         .arrayLayers = 1,
         .samples = vk::SampleCountFlagBits::e1,
         .tiling = vk::ImageTiling::eOptimal,
-        .usage = vk::ImageUsageFlagBits::eColorAttachment | // For rendering
-                 vk::ImageUsageFlagBits::eTransferSrc |     // Required by LibRetro
-                 vk::ImageUsageFlagBits::eSampled |         // Required by LibRetro
-                 vk::ImageUsageFlagBits::eTransferDst,      // For clearing
+        .usage = image_usage,
         .sharingMode = vk::SharingMode::eExclusive,
         .initialLayout = vk::ImageLayout::eUndefined,
     };
@@ -596,21 +617,19 @@ void PresentWindow::CreateOutputTexture(u32 width, u32 height) {
         .image = output_image,
         .viewType = vk::ImageViewType::e2D,
         .format = output_format,
-        .components =
-            {
-                .r = vk::ComponentSwizzle::eIdentity,
-                .g = vk::ComponentSwizzle::eIdentity,
-                .b = vk::ComponentSwizzle::eIdentity,
-                .a = vk::ComponentSwizzle::eIdentity,
-            },
-        .subresourceRange =
-            {
-                .aspectMask = vk::ImageAspectFlagBits::eColor,
-                .baseMipLevel = 0,
-                .levelCount = 1,
-                .baseArrayLayer = 0,
-                .layerCount = 1,
-            },
+        .components{
+            .r = vk::ComponentSwizzle::eIdentity,
+            .g = vk::ComponentSwizzle::eIdentity,
+            .b = vk::ComponentSwizzle::eIdentity,
+            .a = vk::ComponentSwizzle::eIdentity,
+        },
+        .subresourceRange{
+            .aspectMask = vk::ImageAspectFlagBits::eColor,
+            .baseMipLevel = 0,
+            .levelCount = 1,
+            .baseArrayLayer = 0,
+            .layerCount = 1,
+        },
     };
     output_image_view = device.createImageView(output_view_create_info);
 
@@ -636,6 +655,7 @@ void PresentWindow::DestroyOutputTexture() {
     }
 
     output_image = nullptr;
+    output_host_image_copy_supported = false;
     output_width = 0;
     output_height = 0;
 }
@@ -711,6 +731,7 @@ void PresentWindow::CreateFrameResources() {
         frame.image_view = output_image_view;
         frame.allocation = {}; // VMA allocation handled separately
         frame.cmdbuf = command_buffers[i];
+        frame.host_image_copy_supported = output_host_image_copy_supported;
         frame.render_ready = device.createSemaphore({});
         frame.present_done = device.createFence({.flags = vk::FenceCreateFlagBits::eSignaled});
 

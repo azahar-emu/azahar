@@ -1,4 +1,4 @@
-// Copyright 2023-2026 Citra Emulator Project / Azahar Emulator Project
+// Copyright 2023-2027 Citra Emulator Project / Azahar Emulator Project
 // Licensed under GPLv3 or any later version
 // Refer to the LICENSE.txt file included.
 
@@ -851,15 +851,44 @@ Surface::Surface(TextureRuntime& runtime_, const VideoCore::SurfaceParams& param
 
     current = res_scale != 1 ? Type::Scaled : Type::Base;
 
-    runtime.renderpass_cache.EndRendering();
-    scheduler.Record([raw_images, aspect = traits.aspect](vk::CommandBuffer cmdbuf) {
-        std::array<vk::ImageMemoryBarrier, 4> barriers;
-        MakeInitBarriers(aspect, raw_images, barriers);
-        cmdbuf.pipelineBarrier(vk::PipelineStageFlagBits::eTopOfPipe,
-                               vk::PipelineStageFlagBits::eTopOfPipe,
-                               vk::DependencyFlagBits::eByRegion, 0, nullptr, 0, nullptr,
-                               raw_images.size(), barriers.data());
-    });
+    // In the case of HostImageCopy support, immediately convert the image into its initial format.
+    // Otherwise, submit a command-buffer that transfers the image into its initial layout.
+    if (instance.IsHostImageCopySupported() && traits.host_image_copy_support) {
+        boost::container::static_vector<vk::HostImageLayoutTransitionInfoEXT, 3> transition_infos;
+        static_assert(decltype(raw_images)::static_capacity ==
+                          decltype(transition_infos)::static_capacity,
+                      "host layout transitions and raw image list must have matching capacities");
+
+        const vk::ImageSubresourceRange whole_subresource_range{
+            .aspectMask = traits.aspect,
+            .baseMipLevel = 0,
+            .levelCount = vk::RemainingMipLevels,
+            .baseArrayLayer = 0,
+            .layerCount = vk::RemainingArrayLayers,
+        };
+
+        for (const vk::Image& image : raw_images) {
+            transition_infos.emplace_back(vk::HostImageLayoutTransitionInfoEXT{
+                .image = image,
+                .oldLayout = vk::ImageLayout::eUndefined,
+                .newLayout = vk::ImageLayout::eGeneral,
+                .subresourceRange = whole_subresource_range,
+            });
+        }
+
+        instance.GetDevice().transitionImageLayoutEXT({transition_infos});
+    } else {
+        // End render-pass to avoid adding pipeline barriers to an active render-pass.
+        runtime.renderpass_cache.EndRendering();
+        scheduler.Record([raw_images, aspect = traits.aspect](vk::CommandBuffer cmdbuf) {
+            std::array<vk::ImageMemoryBarrier, 4> barriers;
+            MakeInitBarriers(aspect, raw_images, barriers);
+            cmdbuf.pipelineBarrier(vk::PipelineStageFlagBits::eTopOfPipe,
+                                   vk::PipelineStageFlagBits::eTopOfPipe,
+                                   vk::DependencyFlagBits::eByRegion, 0, nullptr, 0, nullptr,
+                                   raw_images.size(), barriers.data());
+        });
+    }
 }
 
 Surface::Surface(TextureRuntime& runtime_, const VideoCore::SurfaceBase& surface,
@@ -910,15 +939,44 @@ Surface::Surface(TextureRuntime& runtime_, const VideoCore::SurfaceBase& surface
 
     current = res_scale != 1 ? Type::Scaled : Type::Base;
 
-    runtime.renderpass_cache.EndRendering();
-    scheduler.Record([raw_images, aspect = traits.aspect](vk::CommandBuffer cmdbuf) {
-        std::array<vk::ImageMemoryBarrier, 4> barriers;
-        MakeInitBarriers(aspect, raw_images, barriers);
-        cmdbuf.pipelineBarrier(vk::PipelineStageFlagBits::eTopOfPipe,
-                               vk::PipelineStageFlagBits::eTopOfPipe,
-                               vk::DependencyFlagBits::eByRegion, 0, nullptr, 0, nullptr,
-                               raw_images.size(), barriers.data());
-    });
+    // In the case of HostImageCopy support, immediately convert the image into its initial format.
+    // Otherwise, submit a command-buffer that transfers the image into its initial layout.
+    if (instance.IsHostImageCopySupported() && traits.host_image_copy_support) {
+        boost::container::static_vector<vk::HostImageLayoutTransitionInfoEXT, 4> transition_infos;
+        static_assert(decltype(raw_images)::static_capacity ==
+                          decltype(transition_infos)::static_capacity,
+                      "host layout transitions and raw image list must have matching capacities");
+
+        const vk::ImageSubresourceRange whole_subresource_range{
+            .aspectMask = traits.aspect,
+            .baseMipLevel = 0,
+            .levelCount = vk::RemainingMipLevels,
+            .baseArrayLayer = 0,
+            .layerCount = vk::RemainingArrayLayers,
+        };
+
+        for (const vk::Image& image : raw_images) {
+            transition_infos.emplace_back(vk::HostImageLayoutTransitionInfoEXT{
+                .image = image,
+                .oldLayout = vk::ImageLayout::eUndefined,
+                .newLayout = vk::ImageLayout::eGeneral,
+                .subresourceRange = whole_subresource_range,
+            });
+        }
+
+        instance.GetDevice().transitionImageLayoutEXT({transition_infos});
+    } else {
+        // End render-pass to avoid adding pipeline barriers to an active render-pass.
+        runtime.renderpass_cache.EndRendering();
+        scheduler.Record([raw_images, aspect = traits.aspect](vk::CommandBuffer cmdbuf) {
+            std::array<vk::ImageMemoryBarrier, 4> barriers;
+            MakeInitBarriers(aspect, raw_images, barriers);
+            cmdbuf.pipelineBarrier(vk::PipelineStageFlagBits::eTopOfPipe,
+                                   vk::PipelineStageFlagBits::eTopOfPipe,
+                                   vk::DependencyFlagBits::eByRegion, 0, nullptr, 0, nullptr,
+                                   raw_images.size(), barriers.data());
+        });
+    }
 
     custom_format = mat->format;
     material = mat;
@@ -926,8 +984,6 @@ Surface::Surface(TextureRuntime& runtime_, const VideoCore::SurfaceBase& surface
 
 void Surface::Upload(const VideoCore::BufferTextureCopy& upload,
                      const VideoCore::StagingData& staging) {
-    runtime.renderpass_cache.EndRendering();
-
     const RecordParams params = {
         .aspect = Aspect(),
         .pipeline_flags = PipelineStageFlags(),
@@ -935,68 +991,88 @@ void Surface::Upload(const VideoCore::BufferTextureCopy& upload,
         .src_image = Image(Type::Base),
     };
 
-    scheduler.Record([buffer = runtime.upload_buffer.Handle(), format = traits.native, params,
-                      staging, upload](vk::CommandBuffer cmdbuf) {
-        boost::container::static_vector<vk::BufferImageCopy, 2> buffer_image_copies;
+    // TODO(wunk): For immediate texture uploads, we need to make sure that the surface is not
+    // currently in-use by a previous frame without having to flush the whole frame for every
+    // surface upload. One way to do this is to check if the GPU scheduler is already all caught up
+    // to the previous tick. This is not as good as a synchronization mechanism where we know
+    // exactly what surfaces are used by which submit. This unfortunately means that only faster
+    // GPUs will benefit from faster uploads at the moment.
+    // Something like `SurfaceDebugTracking::last_used_frame` might be useful here.
+    const bool try_host_copy = instance.IsHostImageCopySupported() &&
+                               traits.host_image_copy_support &&
+                               scheduler.IsFree(scheduler.CurrentTick() - 1);
+    if (try_host_copy && HostImageUpload(upload, staging, Type::Base)) {
+        // Image was immediately uploaded, no need to call runtime.upload_buffer.Commit()
+    } else {
+        // Schedule a texture upload from the staging buffer
 
-        const auto rect = upload.texture_rect;
-        buffer_image_copies.emplace_back(vk::BufferImageCopy{
-            .bufferOffset = upload.buffer_offset,
-            .bufferRowLength = rect.GetWidth(),
-            .bufferImageHeight = rect.GetHeight(),
-            .imageSubresource{
-                .aspectMask = params.aspect,
-                .mipLevel = upload.texture_level,
-                .baseArrayLayer = 0,
-                .layerCount = 1,
-            },
-            .imageOffset = {static_cast<s32>(rect.left), static_cast<s32>(rect.bottom), 0},
-            .imageExtent = {rect.GetWidth(), rect.GetHeight(), 1},
+        // End render-pass to avoid adding pipeline barriers to an active render-pass
+        runtime.renderpass_cache.EndRendering();
+        scheduler.Record([buffer = runtime.upload_buffer.Handle(), format = traits.native, params,
+                          staging, upload](vk::CommandBuffer cmdbuf) {
+            boost::container::static_vector<vk::BufferImageCopy, 2> buffer_image_copies;
+
+            const auto& rect = upload.texture_rect;
+            buffer_image_copies.emplace_back(vk::BufferImageCopy{
+                .bufferOffset = upload.buffer_offset,
+                .bufferRowLength = rect.GetWidth(),
+                .bufferImageHeight = rect.GetHeight(),
+                .imageSubresource{
+                    .aspectMask = params.aspect,
+                    .mipLevel = upload.texture_level,
+                    .baseArrayLayer = 0,
+                    .layerCount = 1,
+                },
+                .imageOffset = {static_cast<s32>(rect.left), static_cast<s32>(rect.bottom), 0},
+                .imageExtent = {rect.GetWidth(), rect.GetHeight(), 1},
+            });
+
+            if (params.aspect & vk::ImageAspectFlagBits::eStencil) {
+                buffer_image_copies[0].imageSubresource.aspectMask =
+                    vk::ImageAspectFlagBits::eDepth;
+
+                vk::BufferImageCopy& stencil_copy =
+                    buffer_image_copies.emplace_back(buffer_image_copies[0]);
+                stencil_copy = buffer_image_copies[0];
+                stencil_copy.bufferOffset += UnpackDepthStencil(staging, format);
+                stencil_copy.imageSubresource.aspectMask = vk::ImageAspectFlagBits::eStencil;
+            }
+
+            const vk::ImageMemoryBarrier read_barrier = {
+                .srcAccessMask = params.src_access,
+                .dstAccessMask = vk::AccessFlagBits::eTransferWrite,
+                .oldLayout = vk::ImageLayout::eGeneral,
+                .newLayout = vk::ImageLayout::eTransferDstOptimal,
+                .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+                .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+                .image = params.src_image,
+                .subresourceRange = MakeSubresourceRange(params.aspect, upload.texture_level),
+            };
+            const vk::ImageMemoryBarrier write_barrier = {
+                .srcAccessMask = vk::AccessFlagBits::eTransferWrite,
+                .dstAccessMask = params.src_access,
+                .oldLayout = vk::ImageLayout::eTransferDstOptimal,
+                .newLayout = vk::ImageLayout::eGeneral,
+                .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+                .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+                .image = params.src_image,
+                .subresourceRange = MakeSubresourceRange(params.aspect, upload.texture_level),
+            };
+
+            cmdbuf.pipelineBarrier(params.pipeline_flags, vk::PipelineStageFlagBits::eTransfer,
+                                   vk::DependencyFlagBits::eByRegion, {}, {}, read_barrier);
+
+            cmdbuf.copyBufferToImage(buffer, params.src_image, vk::ImageLayout::eTransferDstOptimal,
+                                     buffer_image_copies);
+
+            cmdbuf.pipelineBarrier(vk::PipelineStageFlagBits::eTransfer, params.pipeline_flags,
+                                   vk::DependencyFlagBits::eByRegion, {}, {}, write_barrier);
         });
 
-        if (params.aspect & vk::ImageAspectFlagBits::eStencil) {
-            buffer_image_copies[0].imageSubresource.aspectMask = vk::ImageAspectFlagBits::eDepth;
+        runtime.upload_buffer.Commit(staging.size);
+    }
 
-            vk::BufferImageCopy& stencil_copy =
-                buffer_image_copies.emplace_back(buffer_image_copies[0]);
-            stencil_copy = buffer_image_copies[0];
-            stencil_copy.bufferOffset += UnpackDepthStencil(staging, format);
-            stencil_copy.imageSubresource.aspectMask = vk::ImageAspectFlagBits::eStencil;
-        }
-
-        const vk::ImageMemoryBarrier read_barrier = {
-            .srcAccessMask = params.src_access,
-            .dstAccessMask = vk::AccessFlagBits::eTransferWrite,
-            .oldLayout = vk::ImageLayout::eGeneral,
-            .newLayout = vk::ImageLayout::eTransferDstOptimal,
-            .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
-            .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
-            .image = params.src_image,
-            .subresourceRange = MakeSubresourceRange(params.aspect, upload.texture_level),
-        };
-        const vk::ImageMemoryBarrier write_barrier = {
-            .srcAccessMask = vk::AccessFlagBits::eTransferWrite,
-            .dstAccessMask = params.src_access,
-            .oldLayout = vk::ImageLayout::eTransferDstOptimal,
-            .newLayout = vk::ImageLayout::eGeneral,
-            .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
-            .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
-            .image = params.src_image,
-            .subresourceRange = MakeSubresourceRange(params.aspect, upload.texture_level),
-        };
-
-        cmdbuf.pipelineBarrier(params.pipeline_flags, vk::PipelineStageFlagBits::eTransfer,
-                               vk::DependencyFlagBits::eByRegion, {}, {}, read_barrier);
-
-        cmdbuf.copyBufferToImage(buffer, params.src_image, vk::ImageLayout::eTransferDstOptimal,
-                                 buffer_image_copies);
-
-        cmdbuf.pipelineBarrier(vk::PipelineStageFlagBits::eTransfer, params.pipeline_flags,
-                               vk::DependencyFlagBits::eByRegion, {}, {}, write_barrier);
-    });
-
-    runtime.upload_buffer.Commit(staging.size);
-
+    // Upscale the uploaded image into the scaled-image
     if (res_scale != 1) {
         ASSERT_MSG(handles[Type::Scaled], "Scaled allocation missing during upload");
 
@@ -1012,6 +1088,7 @@ void Surface::Upload(const VideoCore::BufferTextureCopy& upload,
         }
     }
 
+    // Blit the upscaled image into the multisampled-image
     if (sample_count != 1) {
         ASSERT_MSG(handles[Type::MultiSampled], "Multisampled allocation missing during upload");
 
@@ -1035,7 +1112,47 @@ void Surface::UploadCustom(const VideoCore::Material* material, u32 level) {
     const Common::Rectangle rect{0U, height, width, 0U};
 
     const auto upload = [&](Type type, VideoCore::CustomTexture* texture) {
-        const u32 custom_size = static_cast<u32>(texture->data.size());
+        // TODO(wunk): For immediate texture uploads, we need to make sure that the surface is not
+        // currently in-use by a previous frame without having to flush the whole frame for every
+        // surface upload. One way to do this is to check if the GPU scheduler is already all caught
+        // up to the previous tick. This is not as good as a synchronization mechanism where we know
+        // exactly what surfaces are used by which submit. This unfortunately means that only faster
+        // GPUs will benefit from faster uploads at the moment.
+        // Something like `SurfaceDebugTracking::last_used_frame` might be useful here.
+        const bool try_host_copy = instance.IsHostImageCopySupported() &&
+                                   traits.host_image_copy_support &&
+                                   scheduler.IsFree(scheduler.CurrentTick() - 1);
+        if (try_host_copy) {
+            const vk::MemoryToImageCopyEXT copy_region{
+                .pHostPointer = texture->data.data(),
+                .memoryRowLength = 0,
+                .memoryImageHeight = 0,
+                .imageSubresource{
+                    .aspectMask = vk::ImageAspectFlagBits::eColor,
+                    .mipLevel = level,
+                    .baseArrayLayer = 0,
+                    .layerCount = 1,
+                },
+                .imageOffset{static_cast<s32>(rect.left), static_cast<s32>(rect.bottom), 0},
+                .imageExtent{rect.GetWidth(), rect.GetHeight(), 1},
+            };
+
+            const vk::CopyMemoryToImageInfoEXT copy_info{
+                .flags = {},
+                .dstImage = Image(type),
+                .dstImageLayout = vk::ImageLayout::eGeneral,
+                .regionCount = 1,
+                .pRegions = &copy_region,
+            };
+            const vk::Result copy_result = instance.GetDevice().copyMemoryToImageEXT(&copy_info);
+            if (copy_result == vk::Result::eSuccess) {
+                // Image was immediately uploaded
+                return;
+            }
+
+            // host-image-copy failed, fallback to a regular staging-buffer upload
+        }
+
         const RecordParams params = {
             .aspect = vk::ImageAspectFlagBits::eColor,
             .pipeline_flags = PipelineStageFlags(),
@@ -1043,6 +1160,7 @@ void Surface::UploadCustom(const VideoCore::Material* material, u32 level) {
             .src_image = Image(type),
         };
 
+        const u32 custom_size = static_cast<u32>(texture->data.size());
         const auto [data, offset, invalidate] = runtime.upload_buffer.Map(custom_size, 0);
         std::memcpy(data, texture->data.data(), custom_size);
         runtime.upload_buffer.Commit(custom_size);
@@ -1059,8 +1177,8 @@ void Surface::UploadCustom(const VideoCore::Material* material, u32 level) {
                     .baseArrayLayer = 0,
                     .layerCount = 1,
                 },
-                .imageOffset = {static_cast<s32>(rect.left), static_cast<s32>(rect.bottom), 0},
-                .imageExtent = {rect.GetWidth(), rect.GetHeight(), 1},
+                .imageOffset{static_cast<s32>(rect.left), static_cast<s32>(rect.bottom), 0},
+                .imageExtent{rect.GetWidth(), rect.GetHeight(), 1},
             };
 
             const vk::ImageMemoryBarrier read_barrier = {
@@ -1103,18 +1221,12 @@ void Surface::UploadCustom(const VideoCore::Material* material, u32 level) {
 
 void Surface::Download(const VideoCore::BufferTextureCopy& download,
                        const VideoCore::StagingData& staging) {
-    SCOPE_EXIT({
-        scheduler.Finish();
-        runtime.download_buffer.Commit(staging.size);
-    });
 
+    // Close out current render-pass before downloading the surface data
     runtime.renderpass_cache.EndRendering();
 
-    if (pixel_format == PixelFormat::D24S8) {
-        runtime.blit_helper.DepthToBuffer(*this, runtime.download_buffer.Handle(), download);
-        return;
-    }
-
+    // If the surface is scaled, schedule a blit to the base-image from the upscaled-image before
+    // downloading the surface data.
     if (res_scale != 1) {
         const VideoCore::TextureBlit blit = {
             .src_level = download.texture_level,
@@ -1126,12 +1238,57 @@ void Surface::Download(const VideoCore::BufferTextureCopy& download,
         BlitScale(blit, false);
     }
 
+    // Try to download image using host-image-copy
+    if (instance.IsHostImageCopySupported() && traits.host_image_copy_support &&
+        pixel_format != PixelFormat::D24S8) {
+        // Flush all in-flight rendering and wait for it to complete before downloading the surface
+        // data
+        scheduler.Finish();
+
+        if (HostImageDownload(download, staging, Type::Base)) {
+            // Image was able to be immediately downloaded
+            runtime.download_buffer.Commit(staging.size);
+            return;
+        } else {
+            // Error uploading texture-data via host-image-copy, fall back to a regular
+            // staging-buffer upload
+        }
+    }
+
+    // Flush and commit the download buffer with the image data as soon as we exit this function.
+    SCOPE_EXIT({
+        scheduler.Finish();
+        runtime.download_buffer.Commit(staging.size);
+    });
+
+    if (pixel_format == PixelFormat::D24S8) {
+        runtime.blit_helper.DepthToBuffer(*this, runtime.download_buffer.Handle(), download);
+        return;
+    }
+
     RecordDownload(Type::Base, download);
 }
 
 #ifdef ENABLE_SURFACE_VIEWER
 void Surface::DownloadScaledForDebug(const VideoCore::BufferTextureCopy& download,
                                      const VideoCore::StagingData& staging) {
+
+    // Try to download image using host-image-copy
+    if (instance.IsHostImageCopySupported() && traits.host_image_copy_support) {
+        // Flush all in-flight rendering and wait for it to complete before downloading the surface
+        // data
+        scheduler.Finish();
+
+        if (HostImageDownload(download, staging, Type::Scaled)) {
+            // Image was immediately uploaded to the surface
+            runtime.download_buffer.Commit(staging.size);
+            return;
+        } else {
+            // Error uploading texture-data via host-image-copy, fall back to a regular
+            // staging-buffer upload
+        }
+    }
+
     SCOPE_EXIT({
         scheduler.Finish();
         runtime.download_buffer.Commit(staging.size);
@@ -1152,7 +1309,7 @@ void Surface::RecordDownload(Type image_type, const VideoCore::BufferTextureCopy
 
     scheduler.Record(
         [buffer = runtime.download_buffer.Handle(), params, download](vk::CommandBuffer cmdbuf) {
-            const auto rect = download.texture_rect;
+            const auto& rect = download.texture_rect;
             const vk::BufferImageCopy buffer_image_copy = {
                 .bufferOffset = download.buffer_offset,
                 .bufferRowLength = rect.GetWidth(),
@@ -1202,6 +1359,77 @@ void Surface::RecordDownload(Type image_type, const VideoCore::BufferTextureCopy
                                    vk::DependencyFlagBits::eByRegion, memory_write_barrier, {},
                                    image_write_barrier);
         });
+}
+
+bool Surface::HostImageUpload(const VideoCore::BufferTextureCopy& upload,
+                              const VideoCore::StagingData& staging, Type image_type) const {
+    DEBUG_ASSERT_MSG(instance.IsHostImageCopySupported(),
+                     "Attempting to host-image-copy upload on a platform without "
+                     "'VK_EXT_host_image_copy support' support");
+    DEBUG_ASSERT_MSG(traits.host_image_copy_support,
+                     "Attempting to host-image-copy from an unsupported format '%s'",
+                     vk::to_string(traits.native).c_str());
+
+    const Common::Rectangle<u32>& rect = upload.texture_rect;
+    const vk::MemoryToImageCopyEXT copy_region{
+        .pHostPointer = staging.mapped.data(),
+        .memoryRowLength = 0u,
+        .memoryImageHeight = 0u,
+        .imageSubresource{
+            .aspectMask = Aspect(),
+            .mipLevel = upload.texture_level,
+            .baseArrayLayer = 0u,
+            .layerCount = 1u,
+        },
+        .imageOffset{static_cast<s32>(rect.left), static_cast<s32>(rect.bottom), 0},
+        .imageExtent{rect.GetWidth(), rect.GetHeight(), 1},
+    };
+
+    const vk::CopyMemoryToImageInfoEXT copy_info{
+        .flags = {},
+        .dstImage = Image(image_type),
+        .dstImageLayout = vk::ImageLayout::eGeneral,
+        .regionCount = 1,
+        .pRegions = &copy_region,
+    };
+    const vk::Result copy_result = instance.GetDevice().copyMemoryToImageEXT(&copy_info);
+    return copy_result == vk::Result::eSuccess;
+}
+
+bool Surface::HostImageDownload(const VideoCore::BufferTextureCopy& download,
+                                const VideoCore::StagingData& staging, Type image_type) const {
+    DEBUG_ASSERT_MSG(instance.IsHostImageCopySupported(),
+                     "Attempting to host-image-copy download on a platform without "
+                     "'VK_EXT_host_image_copy support' support");
+    DEBUG_ASSERT_MSG(traits.host_image_copy_support,
+                     "Attempting to host-image-copy from an unsupported format '%s'",
+                     vk::to_string(traits.native).c_str());
+
+    const Common::Rectangle<u32>& rect = download.texture_rect;
+    const vk::ImageToMemoryCopyEXT copy_region{
+        .pHostPointer = staging.mapped.data(),
+        .memoryRowLength = 0u,
+        .memoryImageHeight = 0u,
+        .imageSubresource{
+            .aspectMask = Aspect(),
+            .mipLevel = download.texture_level,
+            .baseArrayLayer = 0u,
+            .layerCount = 1u,
+        },
+        .imageOffset{static_cast<s32>(rect.left), static_cast<s32>(rect.bottom), 0},
+        .imageExtent{rect.GetWidth(), rect.GetHeight(), 1},
+    };
+
+    const vk::CopyImageToMemoryInfoEXT copy_info{
+        .flags = {},
+        .srcImage = Image(image_type),
+        .srcImageLayout = vk::ImageLayout::eGeneral,
+        .regionCount = 1,
+        .pRegions = &copy_region,
+    };
+
+    const vk::Result copy_result = instance.GetDevice().copyImageToMemoryEXT(&copy_info);
+    return copy_result == vk::Result::eSuccess;
 }
 
 void Surface::ScaleUp(u32 new_scale, u8 new_sample_count) {

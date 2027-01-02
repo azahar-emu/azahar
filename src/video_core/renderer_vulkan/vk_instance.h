@@ -1,4 +1,4 @@
-// Copyright 2022-2026 Citra Emulator Project / Azahar Emulator Project
+// Copyright 2022-2027 Citra Emulator Project / Azahar Emulator Project
 // Licensed under GPLv3 or any later version
 // Refer to the LICENSE.txt file included.
 
@@ -24,6 +24,7 @@ namespace Vulkan {
 
 struct FormatTraits {
     bool transfer_support = false;
+    bool host_image_copy_support = false;
     bool blit_support = false;
     bool attachment_support = false;
     bool storage_support = false;
@@ -202,6 +203,11 @@ public:
         return shader_stencil_export;
     }
 
+    /// Returns true when VK_EXT_host_image_copy is supported
+    bool IsHostImageCopySupported() const {
+        return host_image_copy;
+    }
+
     /// Returns true when VK_EXT_external_memory_host is supported
     bool IsExternalMemoryHostSupported() const {
         return external_memory_host;
@@ -320,6 +326,20 @@ public:
                driver_id == vk::DriverIdKHR::eQualcommProprietary;
     }
 
+    /// Returns true if the format and usage is a valid candidate for VK_EXT_host_image_copy usage
+    /// Use this to determine if VK_IMAGE_USAGE_HOST_TRANSFER_BIT_EXT should be added to an image's
+    /// usage to allow host-image-copy operations. cpu_optimal and gpu_optimal allow for determining
+    /// if cpu-side or gpu-side tradeoffs are allowed in determining this support. Returns false if
+    /// the the image is not a candidate for host-image-copies or if VK_EXT_host_image_copy is not
+    /// supported
+    bool IsFormatHostCopySupported(vk::Format format, vk::ImageUsageFlags usage,
+                                   bool cpu_optimal = true, bool gpu_optimal = true) const;
+
+    /// Returns true if the image layout is able to be used directly as a source operand during a
+    /// host-copy operation. Returns false if the layout does not support host-copy operations or if
+    /// VK_EXT_host_image_copy is not supported
+    bool IsImageLayoutHostCopySrc(vk::ImageLayout layout) const;
+
 protected:
     /// Returns the optimal supported usage for the requested format
     [[nodiscard]] FormatTraits DetermineTraits(VideoCore::PixelFormat pixel_format,
@@ -385,6 +405,8 @@ protected:
     bool fragment_shader_barycentric{};
     bool shader_float16{};
     bool shader_stencil_export{};
+    bool host_image_copy{};
+    std::vector<vk::ImageLayout> host_image_copy_src_layouts{};
     bool external_memory_host{};
     u64 min_imported_host_pointer_alignment{};
     bool layered_rendering_supported{true};

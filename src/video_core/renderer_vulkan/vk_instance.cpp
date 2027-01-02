@@ -1,4 +1,4 @@
-// Copyright 2023-2026 Citra Emulator Project / Azahar Emulator Project
+// Copyright 2023-2027 Citra Emulator Project / Azahar Emulator Project
 // Licensed under GPLv3 or any later version
 // Refer to the LICENSE.txt file included.
 
@@ -209,6 +209,78 @@ std::string Instance::GetDriverVersionName() {
     return GetReadableVersion(version);
 }
 
+bool Instance::IsFormatHostCopySupported(vk::Format format, vk::ImageUsageFlags usage,
+                                         bool cpu_optimal, bool gpu_optimal) const {
+    if (!IsHostImageCopySupported()) {
+        return false;
+    }
+
+#ifdef __APPLE__
+    // On MoltenVK, Device-Local Depth/Stencil/Depth-Stencil images are only allocated with
+    // private-memory(MTLResourceStorageModePrivate) and do not support any kind of direct
+    // host-copies. This manifests as vmaCreateImage returning VK_ERROR_FEATURE_NOT_PRESENT during
+    // image-creation due to "memoryTypeBits" having a value of 0 due to zero intersection between
+    // private and non-private memory-types.
+    // Issue reported here: https://github.com/KhronosGroup/MoltenVK/issues/2966
+
+    // Disable depth-stencil host-image-copy support images on MoltenVK
+    if (GetDriverID() == vk::DriverId::eMoltenvk &&
+        (usage & vk::ImageUsageFlagBits::eDepthStencilAttachment)) {
+        return false;
+    }
+#endif
+
+    const vk::PhysicalDeviceImageFormatInfo2 format_info{
+        .format = format,
+        .type = vk::ImageType::e2D,
+        .tiling = vk::ImageTiling::eOptimal,
+        .usage = usage | vk::ImageUsageFlagBits::eHostTransferEXT,
+        .flags = {},
+    };
+
+    vk::StructureChain<vk::ImageFormatProperties2, vk::HostImageCopyDevicePerformanceQueryEXT>
+        format_properties_chain{};
+    const auto& format_host_copy_properties =
+        format_properties_chain.get<vk::HostImageCopyDevicePerformanceQueryEXT>();
+
+    const vk::Result format_result =
+        physical_device.getImageFormatProperties2(&format_info, &format_properties_chain.get());
+
+    if (format_result != vk::Result::eSuccess) {
+        // Format, with this usage, is not supported
+        return false;
+    }
+
+    if (cpu_optimal && gpu_optimal) {
+        // Truly cpu+gpu optimal host-copies is if both the memory-layout is completely unchanged(no
+        // cpu-side swizzling) AND the implementation has indicated that there is no GPU-side
+        // performance-penalty as well
+        return format_host_copy_properties.identicalMemoryLayout &&
+               format_host_copy_properties.optimalDeviceAccess;
+    } else if (cpu_optimal) {
+        // We only want to use host-copies for this format and usage if the memory-layout is
+        // completely unchanged(no cpu-side swizzling) and avoids a CPU-side swizzle. This is
+        // possibly sub-optimal on the GPU.
+        return format_host_copy_properties.identicalMemoryLayout;
+    } else if (gpu_optimal) {
+        // We only want to use host-copies for this format and if the implementation has indicated
+        // that there is no GPU-side performance-penalty
+        return format_host_copy_properties.optimalDeviceAccess;
+    }
+
+    // Format is supported, but may require CPU-side swizzling or sub-optimal GPU layout
+    return true;
+}
+
+bool Instance::IsImageLayoutHostCopySrc(vk::ImageLayout layout) const {
+    if (!IsHostImageCopySupported()) {
+        return false;
+    }
+
+    return std::find(host_image_copy_src_layouts.cbegin(), host_image_copy_src_layouts.cend(),
+                     layout) != host_image_copy_src_layouts.cend();
+}
+
 FormatTraits Instance::DetermineTraits(VideoCore::PixelFormat pixel_format, vk::Format format) {
     const vk::ImageAspectFlags format_aspect = MakeAspect(VideoCore::GetFormatType(pixel_format));
     const vk::FormatProperties format_properties = physical_device.getFormatProperties(format);
@@ -256,8 +328,14 @@ FormatTraits Instance::DetermineTraits(VideoCore::PixelFormat pixel_format, vk::
         best_usage |= vk::ImageUsageFlagBits::eStorage;
     }
 
+    const bool supports_host_image_copy = IsFormatHostCopySupported(format, best_usage);
+    if (supports_host_image_copy) {
+        best_usage |= vk::ImageUsageFlagBits::eHostTransferEXT;
+    }
+
     return FormatTraits{
         .transfer_support = supports_transfer,
+        .host_image_copy_support = supports_host_image_copy,
         .blit_support = supports_blit,
         .attachment_support = supports_attachment,
         .storage_support = supports_storage,
@@ -337,9 +415,15 @@ void Instance::CreateCustomFormatTable() {
                           vk::ImageUsageFlagBits::eTransferSrc;
         }
 
+        const bool supports_host_image_copy = IsFormatHostCopySupported(format, best_usage);
+        if (supports_host_image_copy) {
+            best_usage |= vk::ImageUsageFlagBits::eHostTransferEXT;
+        }
+
         const u32 index = static_cast<u32>(custom_format);
         custom_format_table[index] = FormatTraits{
             .transfer_support = supports_transfer,
+            .host_image_copy_support = supports_host_image_copy,
             .usage = best_usage,
             .aspect = vk::ImageAspectFlagBits::eColor,
             .native = format,
@@ -405,13 +489,15 @@ bool Instance::CreateDevice() {
         vk::PhysicalDeviceRobustness2FeaturesEXT,
         vk::PhysicalDeviceFragmentShaderInterlockFeaturesEXT,
         vk::PhysicalDevicePipelineCreationCacheControlFeaturesEXT,
+        vk::PhysicalDeviceHostImageCopyFeaturesEXT,
         vk::PhysicalDeviceFragmentShaderBarycentricFeaturesKHR,
         vk::PhysicalDeviceShaderFloat16Int8FeaturesKHR>();
     const vk::StructureChain properties_chain =
         physical_device
             .getProperties2<vk::PhysicalDeviceProperties2, vk::PhysicalDeviceDriverProperties,
                             vk::PhysicalDevicePortabilitySubsetPropertiesKHR,
-                            vk::PhysicalDeviceExternalMemoryHostPropertiesEXT>();
+                            vk::PhysicalDeviceExternalMemoryHostPropertiesEXT,
+                            vk::PhysicalDeviceHostImageCopyPropertiesEXT>();
     const vk::PhysicalDeviceDriverProperties driver =
         properties_chain.get<vk::PhysicalDeviceDriverProperties>();
 
@@ -491,6 +577,13 @@ bool Instance::CreateDevice() {
     const bool has_pipeline_creation_cache_control =
         add_extension(VK_EXT_PIPELINE_CREATION_CACHE_CONTROL_EXTENSION_NAME, is_nvidia,
                       "it is broken on Nvidia drivers");
+
+    const bool has_copy_commands2 = add_extension(VK_KHR_COPY_COMMANDS_2_EXTENSION_NAME);
+    const bool has_format_feature_flags2 =
+        add_extension(VK_KHR_FORMAT_FEATURE_FLAGS_2_EXTENSION_NAME);
+    const bool has_host_image_copy = has_copy_commands2 && has_format_feature_flags2 &&
+                                     add_extension(VK_EXT_HOST_IMAGE_COPY_EXTENSION_NAME);
+
     const bool has_fragment_shader_barycentric =
         add_extension(VK_KHR_FRAGMENT_SHADER_BARYCENTRIC_EXTENSION_NAME, is_moltenvk,
                       "the PerVertexKHR attribute is not supported by MoltenVK");
@@ -557,6 +650,7 @@ bool Instance::CreateDevice() {
         vk::PhysicalDeviceRobustness2FeaturesEXT{},
         vk::PhysicalDeviceFragmentShaderInterlockFeaturesEXT{},
         vk::PhysicalDevicePipelineCreationCacheControlFeaturesEXT{},
+        vk::PhysicalDeviceHostImageCopyFeaturesEXT{},
         vk::PhysicalDeviceFragmentShaderBarycentricFeaturesKHR{},
         vk::PhysicalDeviceShaderFloat16Int8FeaturesKHR{},
     };
@@ -671,6 +765,26 @@ bool Instance::CreateDevice() {
                  pipelineCreationCacheControl, pipeline_creation_cache_control)
     } else {
         device_chain.unlink<vk::PhysicalDevicePipelineCreationCacheControlFeaturesEXT>();
+    }
+
+    if (has_host_image_copy) {
+        FEAT_SET(vk::PhysicalDeviceHostImageCopyFeaturesEXT, hostImageCopy, host_image_copy);
+
+        vk::StructureChain<vk::PhysicalDeviceProperties2,
+                           vk::PhysicalDeviceHostImageCopyPropertiesEXT>
+            host_image_copy_properties_chain;
+        auto& host_image_copy_properties =
+            host_image_copy_properties_chain.get<vk::PhysicalDeviceHostImageCopyPropertiesEXT>();
+
+        host_image_copy_properties_chain.get<vk::PhysicalDeviceHostImageCopyPropertiesEXT>() =
+            properties_chain.get<vk::PhysicalDeviceHostImageCopyPropertiesEXT>();
+
+        host_image_copy_src_layouts.resize(host_image_copy_properties.copySrcLayoutCount);
+        host_image_copy_properties.pCopySrcLayouts = host_image_copy_src_layouts.data();
+
+        physical_device.getProperties2(&host_image_copy_properties_chain.get());
+    } else {
+        device_chain.unlink<vk::PhysicalDeviceHostImageCopyFeaturesEXT>();
     }
 
     if (external_memory_host) {

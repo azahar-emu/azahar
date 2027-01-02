@@ -1,4 +1,4 @@
-// Copyright 2026 Citra Emulator Project / Azahar Emulator Project
+// Copyright 2026-2027 Citra Emulator Project / Azahar Emulator Project
 // Licensed under GPLv3 or any later version
 // Refer to the LICENSE.txt file included.
 
@@ -94,6 +94,7 @@ struct Frame {
     vk::Semaphore render_ready;
     vk::Fence present_done;
     vk::CommandBuffer cmdbuf;
+    bool host_image_copy_supported : 1;
 };
 
 /// LibRetro-specific PresentWindow implementation (same interface as desktop version)
@@ -130,6 +131,10 @@ public:
         return output_format;
     }
 
+    bool IsSurfaceHostImageCopySupported() const {
+        return output_host_image_copy_supported;
+    }
+
 private:
     /// Creates the render pass for LibRetro output
     vk::RenderPass CreateRenderpass();
@@ -157,6 +162,7 @@ private:
     VmaAllocation output_allocation{};
     vk::Format output_format{vk::Format::eR8G8B8A8Unorm};
     vk::ImageViewCreateInfo output_view_create_info{};
+    bool output_host_image_copy_supported{};
 
     // Frame management
     vk::RenderPass present_renderpass{};

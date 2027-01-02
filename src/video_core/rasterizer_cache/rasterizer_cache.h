@@ -1,4 +1,4 @@
-// Copyright 2015-2026 Citra Emulator Project / Azahar Emulator Project
+// Copyright 2015-2027 Citra Emulator Project / Azahar Emulator Project
 // Licensed under GPLv3 or any later version
 // Refer to the LICENSE.txt file included.
 
@@ -1218,14 +1218,21 @@ void RasterizerCache<T>::UploadSurface(Surface& surface, SurfaceInterval interva
     ASSERT(load_info.addr >= surface.addr && load_info.end <= surface.end);
 
     const u32 upload_size = load_info.width * load_info.height * surface.GetInternalBytesPerPixel();
-    const auto staging = runtime.FindStaging(upload_size, true);
+    const StagingData staging = runtime.FindStaging(upload_size, true);
 
-    MemoryRef source_ptr = memory.GetPhysicalRef(load_info.addr);
+    const MemoryRef source_ptr = memory.GetPhysicalRef(load_info.addr);
     if (!source_ptr) [[unlikely]] {
         return;
     }
 
-    const auto upload_data = source_ptr.GetWriteBytes(load_info.end - load_info.addr);
+    const std::span<u8> upload_data = source_ptr.GetWriteBytes(load_info.end - load_info.addr);
+
+    // TODO(wunk): Detect moments where little actual decoding-work was done and the image can be
+    // uploaded directly from guest-memory rather than through mapped staging memory. Mapped
+    // staging-memory may be slower to access than guest memory(such as if it is using uncached
+    // memory that is writable by the GPU). This is possible when the guest writes to a surface in a
+    // format that matches the host's internal format such as in the case of surfaces that are
+    // implicitly RGBA.
     DecodeTexture(load_info, load_info.addr, load_info.end, upload_data, staging.mapped,
                   runtime.NeedsConversion(surface));
 
@@ -1237,7 +1244,7 @@ void RasterizerCache<T>::UploadSurface(Surface& surface, SurfaceInterval interva
         custom_tex_manager.DumpTexture(load_info, level, upload_data, hash);
     }
 
-    const BufferTextureCopy upload = {
+    const BufferTextureCopy upload{
         .buffer_offset = staging.offset,
         .buffer_size = staging.size,
         .texture_rect = surface.GetSubRect(load_info),
@@ -1281,7 +1288,7 @@ bool RasterizerCache<T>::UploadCustomSurface(SurfaceId surface_id, SurfaceInterv
         return false;
     }
 
-    const auto upload_data = source_ptr.GetWriteBytes(load_info.end - load_info.addr);
+    const std::span<u8> upload_data = source_ptr.GetWriteBytes(load_info.end - load_info.addr);
     const u64 hash = ComputeHash(load_info, upload_data);
 
     const u32 level = surface.LevelOf(load_info.addr);
@@ -1330,7 +1337,7 @@ bool RasterizerCache<T>::UploadCustomSurface(SurfaceId surface_id, SurfaceInterv
 
         // Guest pixels can change without a new surface. Drop the material when they no longer
         // match the hash captured at queue time
-        MemoryRef source_ptr = memory.GetPhysicalRef(load_info.addr);
+        const MemoryRef source_ptr = memory.GetPhysicalRef(load_info.addr);
         if (!source_ptr) {
             return false;
         }
@@ -1433,7 +1440,7 @@ void RasterizerCache<T>::DownloadSurface(Surface& surface, SurfaceInterval inter
 
     const u32 download_size =
         flush_info.width * flush_info.height * surface.GetInternalBytesPerPixel();
-    const auto staging = runtime.FindStaging(download_size, false);
+    const StagingData staging = runtime.FindStaging(download_size, false);
 
     const BufferTextureCopy download = {
         .buffer_offset = staging.offset,
@@ -1444,12 +1451,12 @@ void RasterizerCache<T>::DownloadSurface(Surface& surface, SurfaceInterval inter
     surface.Download(download, staging);
     RecordDebugTransfer(SurfaceOp::Download, surface, flush_start, flush_end, download_size);
 
-    MemoryRef dest_ptr = memory.GetPhysicalRef(flush_start);
+    const MemoryRef dest_ptr = memory.GetPhysicalRef(flush_start);
     if (!dest_ptr) [[unlikely]] {
         return;
     }
 
-    const auto download_dest = dest_ptr.GetWriteBytes(flush_end - flush_start);
+    const std::span<u8> download_dest = dest_ptr.GetWriteBytes(flush_end - flush_start);
     EncodeTexture(flush_info, flush_start, flush_end, staging.mapped, download_dest,
                   runtime.NeedsConversion(surface));
 }
@@ -1461,7 +1468,7 @@ void RasterizerCache<T>::DownloadFillSurface(Surface& surface, SurfaceInterval i
     const u32 flush_end = boost::icl::last_next(interval);
     ASSERT(flush_start >= surface.addr && flush_end <= surface.end);
 
-    MemoryRef dest_ptr = memory.GetPhysicalRef(surface.addr);
+    const MemoryRef dest_ptr = memory.GetPhysicalRef(surface.addr);
     if (!dest_ptr) [[unlikely]] {
         return;
     }
